@@ -1,6 +1,6 @@
-# Quant Lab
+# ReEquity
 
-Quant Lab is a local Python and Dash quantitative research platform for market visualization, historical replay, strategy scripting, backtesting, walk-forward validation, paper-trading simulation, structured market research, and experiment management.
+ReEquity is a local Python and Dash equity research platform for market visualization, historical replay, strategy scripting, backtesting, walk-forward validation, paper-trading simulation, structured market research, and experiment management.
 
 > **Research and simulation only.** The research, Auto Lab, walk-forward, and paper-review workflows do not place live broker orders. This project is not financial advice and is not production trading infrastructure.
 
@@ -14,9 +14,9 @@ The main application runs from `Live/app.py` and provides one browser-based work
 - **AI Auto Lab**: symbol discovery, multi-symbol Universe testing, strategy mutation/ranking, walk-forward and stress validation, progress tracking, run reports, and manual paper-review activation.
 - **Settings**: market-data, AI/provider, runtime, and application configuration diagnostics.
 - **Data Library**: artifact scanning, catalog search, metadata filtering, previews, ingestion, and database status.
-- **Quant Dashboard**: quantitative experiment, strategy, backtest, walk-forward, universe, feature, risk, and data-quality views, plus a simulation-only Research Loop launcher.
+- **Equity Dashboard**: equity experiment, strategy, backtest, walk-forward, universe, feature, risk, and data-quality views, plus a simulation-only Research Loop launcher.
 
-Data Library and Quant Dashboard are attached to the main Dash tab layout during application startup.
+Data Library and Equity Dashboard are attached to the main Dash tab layout during application startup.
 
 ## Major Features
 
@@ -61,7 +61,7 @@ Auto Lab is an automated, simulation-only research workflow built around the exi
 - **Symbol Explorer** keeps user seed symbols and rotates through peer- and theme-relevant exploration candidates.
 - **Universe Auto Lab** evaluates strategy families and mutations across multiple symbols.
 - Candidate ranking uses normalized scorecards, objective progress, return, Sharpe-related metrics, drawdown, and robustness across symbols.
-- Capital controls support configurable starting cash, target cash, sizing mode, cash exposure, and fixed quantity assumptions.
+- Capital controls support configurable starting cash, target cash, sizing mode, cash exposure, and fixed equity assumptions.
 - **Walk-Forward Validation** consumes the exact candidate packet produced by the associated Universe run.
 - Validation separates training, unseen testing, rolling windows, fee/slippage stress, and a final untouched holdout.
 - Exact-result caching includes candidate-packet identity to avoid stale or cross-run strategy reuse.
@@ -87,14 +87,14 @@ Auto Lab is an automated, simulation-only research workflow built around the exi
 - SQLite is the default local database backend.
 - PostgreSQL is optional and uses centralized configuration and connection management.
 - Automated schema migrations support both database backends.
-- Typed quantitative schema includes symbols, experiments, strategy runs, backtests, walk-forward runs, universe runs, feature snapshots, risk snapshots, model candidates, and data-quality events.
-- Quant Dashboard provides read-only views over normalized research and experiment records; its explicit **Run Research Loop** action generates candidates and persists a new simulation result.
+- Typed equity schema includes symbols, experiments, strategy runs, backtests, walk-forward runs, universe runs, feature snapshots, risk snapshots, model candidates, and data-quality events.
+- Equity Dashboard provides read-only views over normalized research and experiment records; its explicit **Run Research Loop** action generates candidates and persists a new simulation result.
 
 ### Research Loop
 
 - Simulation-only candidate generation and evaluation pipeline.
 - Strategy candidate generation, bar adapters, backtest adapters, scoring, and memory feedback.
-- Persisted experiment/result capture through the quantitative schema.
+- Persisted experiment/result capture through the equity schema.
 - No broker calls or live-order placement.
 
 ## Technology
@@ -157,7 +157,7 @@ AlgoTrader/
     |   |-- data_catalog/        # Artifact scanning, catalog, preview, and ingestion
     |   |-- database/            # SQLite/PostgreSQL backend and migrations
     |   |-- quant_schema/        # Typed experiment persistence and repositories
-    |   |-- quant_dashboard/     # Quant Dashboard queries, callbacks, and UI
+    |   |-- quant_dashboard/     # t Dashboard queries, callbacks, and UI
     |   |-- artifacts/           # Managed artifact registry/writers
     |   |-- market_data/         # Provider-based market-data services
     |   |-- market_calendar/     # Trading-session/calendar helpers
@@ -300,7 +300,7 @@ python Live/app.py
 
 Open `http://127.0.0.1:8050/` in a browser.
 
-The app is designed to start from one command. Users should not need to run layout-validation commands or launch separate terminals for Auto Lab, Data Library, or Quant Dashboard.
+The app is designed to start from one command. Users should not need to run layout-validation commands or launch separate terminals for Auto Lab, Data Library, or t Dashboard.
 
 ## Common Workflows
 
@@ -324,7 +324,7 @@ The app is designed to start from one command. Users should not need to run layo
 ### Data and experiment review
 
 1. Open **Data Library** to scan, search, preview, or ingest generated artifacts.
-2. Open **Quant Dashboard** to inspect normalized experiments, strategies, backtests, universes, walk-forward results, and quality records.
+2. Open **t Dashboard** to inspect normalized experiments, strategies, backtests, universes, walk-forward results, and quality records.
 3. Use **Settings** to confirm the selected SQLite/PostgreSQL backend and provider status.
 
 ## Verification and Development
@@ -357,7 +357,7 @@ python Live/services/ai/auto_lab_orchestrator/walk_forward_self_test.py --contra
 python Live/services/ai/auto_lab_orchestrator/auto_lab_main_ui_self_test.py
 ```
 
-Additional module-specific `*_self_test.py` scripts are colocated with Research Loop, Data Library, Quant Dashboard, quantitative schema, and Auto Lab modules.
+Additional module-specific `*_self_test.py` scripts are colocated with Research Loop, Data Library, t Dashboard, titative schema, and Auto Lab modules.
 
 ## Generated and Local Files
 
