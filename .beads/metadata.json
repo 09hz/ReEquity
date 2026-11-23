@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "ReEquity",
+  "project_id": "7d40dec6-6da2-476a-9879-f5151ee574fa"
+}
