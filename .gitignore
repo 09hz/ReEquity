@@ -71,6 +71,9 @@ current_strategy_context.json\n\n# Local research/newsroom exports\n/research_br
 # Research Autolab generated data/artifacts
 Live/data/autolab_bars/
 Live/data/autolab_macro/
+!Live/data/nasdaq_symbol_names_filled.csv
+!Live/data/nasdaq_tickers_simple.txt
+
 
 Live/data/autolab_results/autolab_results.json
 Live/data/autolab_results/autolab_macro_results.json
@@ -84,7 +87,7 @@ Live/data/autolab_report/autolab_detailed_report.md
 Live/data/autolab_payload/autolab_detailed_payload.json
 Live/data/autolab_journal/autolab_strategy_journal.csv
 Live/autolab_strategy_cards/
-Live/data
+Live/data/catalog/
 .agents
 docs/.context
 
