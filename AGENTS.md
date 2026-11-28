@@ -47,6 +47,108 @@ cp -rf source dest          # NOT: cp -r source dest
 - `apt-get` - use `-y` flag
 - `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1` env var
 
+## Development Rules — Read Before Changing Code
+
+These rules exist because of a measured problem in this repository's history,
+not as style preference. **Violating them is how the current defects were
+created.**
+
+### Why these rules exist
+
+This codebase was built by a long series of individual patches, each applied
+without a test net and without a consolidation pass. The measured result:
+
+- **204 patch notes** across `Live/docs/patches/` and `docs/patches/`
+- **72 of them (35%)** are remedial — named *fix, hotfix, repair, restore,
+  revert, guard, workaround, fallback*
+- **8 patches fix a self-test** rather than the code the test covers
+- single features required long hotfix chains: **patch 36 took 20 patches**,
+  **patch 37 took 13**, **patch 34 took 10**
+- `Live/app.py` carries **4** `# BEGIN vXX.X` blocks and **7** distinct
+  generations of version-prefixed private names (`_v23_4_*`, `_v24_8_3_*`,
+  `_v24_9_1_*`, …)
+- **48 of 213 commits** touch `Live/app.py`
+
+A third of all work in this repo has been repairing the previous work. Each
+rule below closes one of the specific mechanisms that produced that.
+
+### The rules
+
+**1. Never append a feature block to `Live/app.py`.**
+New subsystems expose `build_<name>_layout()` and
+`register_<name>_callbacks(app)` from their own package, and `app.py` imports
+them declaratively. Follow `services/research/newsroom_callbacks.py` and
+`ui/auto_lab_ui.py`, which do this correctly — **not** the runtime-injected
+Data Library and Quant Dashboard tabs, which are the anti-pattern.
+*Mechanism closed: three generations of tab-injection code in one file, and the
+Data Library being wired twice.*
+
+**2. No version-prefixed identifiers in code.**
+Never `_v24_8_3_build_panel` or `_v23_4_1_attach_to_tabs`. Git records when
+code was added. A name that encodes a patch number guarantees the next patch
+adds a parallel function instead of editing yours.
+
+**3. No version-stamped test files.**
+Never `self_test_v24_9_5.py`. A test is named for the behaviour it protects.
+There are currently 9 version-stamped self-tests; several fail, and four assert
+only on the *source text* of `app.py` rather than on behaviour.
+
+**4. A patch is not done until it is integrated.**
+Integrated means: wired into a live call path, covered by a test, **and the old
+path deleted**. Shipping a correct module that nothing imports is not progress.
+*Cautionary case in this repo:* `services/research_loop/bars_adapter.py` is
+correct, shipped, and imported by nothing except its own failing self-test —
+which is the entire reason the Research Loop still cannot run a real backtest.
+
+**5. Never fix a failing test by editing the test to match the code.**
+Eight patch notes here do exactly that. If a test is genuinely wrong, say why
+in the bead and change it deliberately — but assume first that the test is
+right and the code is broken.
+
+**6. Two implementations of one concept is a bug, not a migration.**
+Finish the switch in the same change, or do not start it. Half-finished
+migrations are why this repo has two artifact registries with incompatible id
+schemes, two modules claiming to be the Quant Dashboard, and two unrelated
+subsystems both called "autolab".
+
+**7. `patches/` is a historical log, never current design.**
+Both patch directories contain designs that were later reverted, superseded, or
+never wired. Do not orient from them. Current design lives in `docs/` and in
+the project vault.
+
+**8. Agent-written changes run in a git worktree and pass the gate before merge.**
+Never the main checkout — a `--yolo` agent has previously moved a main checkout
+onto a feature branch mid-task. The gate is: the test suite, plus the boot
+smoke test, plus a manual pass over any affected tab. Afterwards check
+`git worktree list`, `git status` and `git reflog`.
+
+### Verification
+
+```bash
+.venv/bin/python -m pytest                       # the suite (see bd ReEquity-37j.1)
+.venv/bin/python -m py_compile Live/app.py Live/callbacks.py   # parses only — NOT a test
+.venv/bin/python Live/app.py                     # then READ the startup output
+```
+
+**Always read the startup console output.** Every subsystem registers inside a
+`try/except` that prints one line on failure, and the app sets
+`suppress_callback_exceptions=True`. A substantially broken app therefore looks
+like a working one. A line such as
+`[NEWSROOM] callback registration skipped: ...` is a failure, not a notice.
+
+**Do not run** `Live/services/data_catalog/self_test.py` or
+`data_library_self_test.py` — both write to the real catalog database at
+`Live/data/catalog/data_catalog.sqlite`.
+
+### Naming
+
+ReEquity is the product name and the default everywhere a name is defaulted.
+"Quant Lab" and "AlgoTrader" are dead names being retired. But **"quantitative"
+as an ordinary English adjective is correct domain vocabulary and must
+survive** — a blind `quant` → `equity` replace turns "quantitative experiment"
+into "equityitative experiment". What is being removed is `Quant` as a *brand*
+and `quant_` as an *identifier prefix*.
+
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker
 

@@ -58,20 +58,106 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 <!-- END BEADS INTEGRATION -->
 
 
+## Development Rules
+
+**Read the "Development Rules" section of [AGENTS.md](AGENTS.md) before changing
+code.** It is the single source of truth and is not duplicated here. In short:
+never append a feature block to `Live/app.py`; no version-prefixed identifiers
+or version-stamped test files; a patch is not done until the old path is
+deleted; never fix a failing test by editing the test; two implementations of
+one concept is a bug. Those rules exist because 35% of this repo's 204 patch
+notes are remedial — they encode specific mistakes already made here.
+
 ## Build & Test
 
-_Add your build and test commands here_
-
 ```bash
-# Example:
-# npm install
-# npm test
+.venv/bin/python -m pip install -r Live/docs/requirements.txt   # app deps
+.venv/bin/python -m pip install -r requirements-dev.txt         # test deps
+
+.venv/bin/python -m pytest                                      # THE suite
+.venv/bin/python -m pytest -m smoke                             # boot smoke only
+.venv/bin/python -m py_compile Live/app.py Live/callbacks.py     # parses only, NOT a test
+
+.venv/bin/python Live/app.py                                    # run; serves 127.0.0.1:8050
 ```
+
+**Always read the startup console output.** Every subsystem registers inside a
+`try/except` that prints one line on failure, and the app sets
+`suppress_callback_exceptions=True`, so a substantially broken app looks like a
+working one. `[X] callback registration skipped: ...` is a failure.
+
+**Do not run** `Live/services/data_catalog/self_test.py` or
+`data_library_self_test.py` — they write to the real catalog database.
 
 ## Architecture Overview
 
-_Add a brief overview of your project architecture_
+One Python process. Dash (Flask + React) serves a single-window workspace of
+seven tabs on `127.0.0.1:8050`. Long work (replay range loads, Auto Lab runs)
+executes on background threads in the same process, with job managers exposing
+progress that callbacks poll via `dcc.Interval`.
+
+```
+Live/
+├── app.py          layout + callback registration + (legacy) runtime tab injection
+├── callbacks.py    4193 lines: dashboard, watch, replay, strategy, paper
+├── config.py       defaults (APP_TITLE, symbol, timeframe, UI interval)
+├── core/           engines — NO Dash imports, but NOT side-effect free (see below)
+├── services/       orchestration, I/O, persistence, adapters
+├── ui/             Dash layout builders (build_*_tab / build_*_layout)
+├── renderers/      Plotly figure construction
+└── assets/         style.workstation.css (587 lines, hand-written, no build step)
+```
+
+Intended dependency direction is `ui → services → core`. It holds in `core/`
+(no Dash dependency) and is violated in `app.py`, which contains inline
+component construction and callback bodies for the Quant Dashboard.
+
+Persistence is two stores: filesystem artifacts under `Live/data/` (gitignored)
+and a relational database (SQLite default at
+`Live/data/catalog/data_catalog.sqlite`; PostgreSQL optional via
+`ALGOTRADER_DB_*`).
+
+Full detail: the project vault at
+`/home/jesusg/Documents/AgentKnowledge/ReEquity/` — start at `README.md`, then
+`02-architecture.md`, `40-roadmap.md` and `41-rework-method.md`.
 
 ## Conventions & Patterns
 
-_Add your project-specific conventions here_
+- **Application wiring.** A subsystem owns a package exposing
+  `build_<name>_layout()` and `register_<name>_callbacks(app)`. `app.py` imports
+  and calls them. Newsroom and Auto Lab are the models to copy.
+- **Defensive registration is deliberate.** The `try/except` around each
+  registration is why the app always boots — keep it. Fix *visibility*, not the
+  pattern.
+- **Nonce stores for idempotent events.** Dash has no idempotent event model,
+  so `watch-load-request` and `strategy-script-store` carry a `nonce` the
+  consumer compares to ignore repeats. Preserve this in any refactor.
+- **Separate render from metrics.** Chart redraw is decoupled from
+  frequently-changing metrics via dedicated trigger stores
+  (`replay-render-trigger`, `watch-ui-refresh-trigger`). This was a real
+  performance fix.
+- **Chart state survives re-render.** `{mode, range_key, x_range, y_range}` is
+  held in a store so pan/zoom is not lost.
+- **Provider abstraction.** Market data goes through
+  `services/market_data/base.py`; `ibkr_provider` and `csv_provider` implement
+  it. The CSV path is what makes the app runnable with no broker connection —
+  do not bypass the factory.
+- **`Live/core/` has hidden persistence.** `StrategyEngine.py:1496` and
+  `BackTestEngine.py:449` carry appended "v24.6 direct producer wiring" blocks
+  that monkey-patch the module at import time, so **every** `run()` call writes
+  a JSON artifact under `Live/data/managed_artifacts/` and inserts
+  `experiment_runs` + `strategy_runs` rows. One unguarded 25-test run produced
+  102 of each. Disable with `ALGOTRADER_ENABLE_QUANT_WIRING=0` and
+  `ALGOTRADER_ENABLE_DIRECT_PRODUCER_WIRING=0` (both set in
+  `tests/conftest.py`). Tracked as `bd ReEquity-0ih.9` — do not call an engine
+  from a script or test without the guards.
+- **Typing.** `from __future__ import annotations` at module top; modern hints
+  (`str | None`, `list[dict[str, Any]]`).
+- **Simulation-only is a product guarantee, not a default.** `RiskGuard` is
+  constructed with `live_trading_enabled=False`, and `safety/ai_policy.py` plus
+  `research_loop/sim_guard.py` enforce the boundary. Never add a live-order
+  path, even behind a flag.
+- **Naming.** ReEquity is the product name and the default everywhere. "Quant
+  Lab" and "AlgoTrader" are being retired — but *"quantitative"* as an English
+  adjective is correct domain vocabulary and must survive. Never blanket-replace
+  `quant` → `equity`.

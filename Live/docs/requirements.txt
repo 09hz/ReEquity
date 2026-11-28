@@ -1,9 +1,47 @@
-lightweight-charts
-yfinance
-pandas_ta
-pandas
-nest-asyncio
-ib_async
-plotly
-dash
-requests
+# ReEquity application dependencies.
+#
+# Versions are PINNED deliberately. Three of these can silently break the app:
+#   - pandas_ta is sensitive to the pandas/numpy major versions
+#   - dash can rename component classes, and the legacy runtime tab-injection
+#     code in Live/app.py identifies the Tabs component by its lowercased class
+#     name, so a dash upgrade can silently DETACH two tabs
+#   - yfinance is an unofficial scraper that changes behaviour without notice
+#
+# Pinned from the known-good installed environment (Python 3.13.18) on
+# 2026-11-27. Before bumping any of these, run `.venv/bin/python -m pytest`
+# and read the startup output of `.venv/bin/python Live/app.py`.
+#
+# Install:  .venv/bin/python -m pip install -r Live/docs/requirements.txt
+# Test deps live in requirements-dev.txt at the repo root.
+
+yfinance==1.8.0
+pandas==3.1.1
+pandas_ta==0.4.71b0
+numpy==2.2.6
+nest-asyncio==1.6.0
+ib_async==2.1.0
+plotly==7.2.0
+dash==4.5.2
+requests==2.34.2
+
+# Parquet engines for replay caches. These are REQUIRED, not optional — the
+# replay cache path depends on them. Both are listed because pandas picks an
+# engine at runtime and the two disagree on edge cases (nullable dtypes,
+# timezone-aware timestamps), so having both available avoids a cache written
+# by one engine failing to read back under the other.
+pyarrow==26.0.1
+fastparquet==2026.11.0
+
+# --- Optional extras, installed by hand when needed -------------------------
+#
+# PostgreSQL backend (SQLite is the default and needs nothing):
+#   .venv/bin/python -m pip install "psycopg[binary]"
+#
+# --- Removed -----------------------------------------------------------------
+#
+# lightweight-charts: removed 2026-11-27. It was declared here but NO module
+# imported it — verified by grepping Live/ for the import, not just the name.
+# All charting is Plotly. (bd ReEquity-37j.9)
+#
+# numpy was previously unpinned and only arrived transitively via pandas. It is
+# now explicit because pandas_ta's behaviour depends on it.

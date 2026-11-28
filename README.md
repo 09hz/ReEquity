@@ -221,10 +221,11 @@ Optional packages:
 ```powershell
 # PostgreSQL backend
 python -m pip install "psycopg[binary]"
-
-# Faster parquet replay caches
-python -m pip install pyarrow fastparquet
 ```
+
+`pyarrow` and `fastparquet` are **required** and are installed by
+`requirements.txt` — the replay cache path depends on them. They are no longer
+an optional extra.
 
 ### 3. Symbol files
 

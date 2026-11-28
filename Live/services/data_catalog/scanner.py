@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import uuid
+from datetime import datetime, timezone
 
 from .artifact_registry import classify_artifact, infer_symbol, infer_theme, source_module, tags_for
 from .markdown_index import parse_markdown
@@ -22,6 +23,29 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _iso_from_timestamp(value: float | None) -> str:
+    """Format a stat() epoch timestamp as a UTC ISO string.
+
+    Matches utc_now_iso()'s format so created_at, modified_at and indexed_at
+    are directly comparable and sortable as text in SQL.
+
+    These two columns were previously hardcoded to "" even though the caller
+    had already taken a stat(). That made the Data Library's
+    `ORDER BY modified_at DESC, indexed_at DESC, file_name ASC` collapse to
+    indexed_at (near-identical across one scan) and then alphabetical — so
+    "show my most recent research output", the main point of the tab, did not
+    work. See bd ReEquity-5ut.4.
+    """
+    if value is None:
+        return ""
+    try:
+        return datetime.fromtimestamp(float(value), timezone.utc).isoformat()
+    except (OverflowError, OSError, ValueError):
+        # Some filesystems report nonsense birth times; an empty string is the
+        # documented "unknown" value for these columns.
+        return ""
 
 
 def _rel(path: Path, live_root: Path) -> str:
@@ -115,8 +139,10 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
                 "extension": path.suffix.lower().lstrip("."),
                 "size_bytes": int(stat.st_size),
                 "sha256": sha,
-                "created_at": "",
-                "modified_at": "",
+                "created_at": _iso_from_timestamp(
+                    getattr(stat, "st_birthtime", None) or stat.st_ctime
+                ),
+                "modified_at": _iso_from_timestamp(stat.st_mtime),
                 "indexed_at": utc_now_iso(),
                 "source_module": source_module(path),
                 "symbol": infer_symbol(path),
