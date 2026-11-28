@@ -4,6 +4,7 @@ from pathlib import Path
 import csv
 import hashlib
 import json
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -53,6 +54,39 @@ def _rel(path: Path, live_root: Path) -> str:
         return str(path.relative_to(live_root)).replace("\\", "/")
     except Exception:
         return str(path).replace("\\", "/")
+
+
+MANAGED_DIR = "managed_artifacts"
+# The Artifact Writer's id is a 24-char slice of a sha256 hex digest
+# (artifact_writer.make_path), appended as the final underscore-separated
+# component of the filename stem.
+_MANAGED_ID_RE = re.compile(r"^[0-9a-f]{24}$")
+
+
+def managed_artifact_id(path: Path) -> str:
+    """Recover the Artifact Writer's own id from a managed artifact's filename.
+
+    Returns "" for anything that is not clearly an Artifact Writer file, so the
+    caller falls back to the content hash.
+
+    WHY: the typed quant_schema tables store the Artifact Writer's id, while the
+    Data Library reads this catalog. The catalog used to mint its OWN
+    content-derived id for every file, including the ones under
+    Live/data/managed_artifacts/ that the writer had already registered. One
+    physical file therefore had two ids in two databases, and resolving an
+    experiment's artifact from the Data Library was impossible — it returned
+    zero rows rather than failing loudly. See bd ReEquity-5ut.11.
+
+    artifact_writer.make_path builds the stem as
+    ``<utc_timestamp>_[prefix_][symbol_][theme_]<artifact_id>``, so the id is
+    the last component. The match is deliberately strict — exactly 24 lowercase
+    hex characters — because adopting a WRONG id would be worse than minting a
+    new one: it would silently point a catalog row at another run's artifact.
+    """
+    if MANAGED_DIR not in path.parts:
+        return ""
+    candidate = path.stem.rsplit("_", 1)[-1]
+    return candidate if _MANAGED_ID_RE.match(candidate) else ""
 
 
 def _skip(path: Path) -> bool:
@@ -131,8 +165,15 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
                 continue
             stat = path.stat()
             sha = _sha256(path)
+            managed_id = managed_artifact_id(path)
             row = {
-                "artifact_id": sha[:24],
+                # One physical file must have ONE id. For files the Artifact
+                # Writer produced, adopt ITS id instead of minting a second,
+                # content-derived one — otherwise the typed quant_schema tables
+                # (which store the writer's id) can never be joined to the Data
+                # Library (which reads this catalog), and the join fails as an
+                # empty result rather than an error. See bd ReEquity-5ut.11.
+                "artifact_id": managed_id or sha[:24],
                 "artifact_type": artifact_type,
                 "file_path": _rel(path, live_root),
                 "file_name": path.name,

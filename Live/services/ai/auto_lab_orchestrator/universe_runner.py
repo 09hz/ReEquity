@@ -565,6 +565,28 @@ def main() -> int:
         symbol_results=symbol_results,
     )
     artifacts = write_universe_artifacts(payload, out_dir)
+
+    # Explicit capture at the orchestration site. This is a deliberate research
+    # run: main() was invoked with a symbol universe and has just written its
+    # artifacts, so recording it is correct here in a way it never was inside
+    # the engines. See bd ReEquity-0ih.9.
+    from services.quant_schema.capture_api import capture_research_run
+
+    capture = capture_research_run(
+        category="universe",
+        payload=payload,
+        reason="universe run completed via universe_runner.main()",
+        source="auto_lab_orchestrator.universe_runner",
+        extra={
+            "universe_run_id": universe_run_id,
+            "symbols_requested": len(symbols),
+            "symbols_completed": sum(
+                1 for r in symbol_results if r.get("status") == "ok"
+            ),
+            "errors": len(errors),
+        },
+    )
+
     _emit_progress(99, "finalizing", "Finalizing universe research artifacts")
 
     print("AI Auto Lab universe run complete.")
@@ -574,6 +596,12 @@ def main() -> int:
     print(f"errors: {len(errors)}")
     for key, value in artifacts.items():
         print(f"{key}: {value}")
+    # Make capture visible. A silent capture is how the old wiring hid both its
+    # successes and its failures.
+    if capture is None:
+        print("capture: disabled by environment")
+    else:
+        print(f"capture: {capture.status}" + (f" ({capture.error})" if capture.error else ""))
 
     return 1 if errors and not args.continue_on_error else 0
 
@@ -581,10 +609,14 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 
-# BEGIN v24.6 direct producer wiring
-try:
-    from services.quant_schema.producer_runtime import wire_current_module
-    wire_current_module(__name__, globals())
-except Exception as _v24_6_direct_wiring_exc:
-    print(f"[v24.6 direct producer wiring] disabled for {__name__}: {type(_v24_6_direct_wiring_exc).__name__}: {_v24_6_direct_wiring_exc}")
-# END v24.6 direct producer wiring
+# The "v24.6 direct producer wiring" block was DELETED on 2026-11-27.
+#
+# It called producer_runtime.wire_current_module(__name__, globals()) at import
+# time, monkey-patching this module so results were persisted as a side effect
+# of any call. It could not distinguish a research run from a test run.
+#
+# Capture is now an EXPLICIT call at the orchestration site:
+#   services.quant_schema.capture_api.capture_research_run(
+#       category=..., payload=..., reason=..., source=...)
+# See bd ReEquity-0ih.9. Do not reintroduce import-time wiring: AGENTS.md
+# rule 1 forbids appended wiring blocks, rule 6 forbids parallel mechanisms.

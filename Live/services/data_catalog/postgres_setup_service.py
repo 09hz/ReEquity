@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
-import os
 import re
 
 
@@ -76,41 +74,30 @@ def validate_setup_identifiers(creds: PostgresUiCredentials) -> None:
     validate_identifier(creds.admin_user, "admin user")
 
 
-@contextmanager
-def temporary_postgres_env(creds: PostgresUiCredentials):
-    """Temporarily expose typed credentials as env vars for existing v24.0 services.
+def connection_overrides(creds: PostgresUiCredentials) -> dict[str, Any]:
+    """Build a per-call overrides dict from typed UI credentials.
 
-    The previous environment is restored when the callback finishes.
+    Replaces ``temporary_postgres_env``, which applied the same values by
+    mutating ``os.environ`` and restoring them in a finally block. The restore
+    was correct, but the mutation was PROCESS-GLOBAL while Dash serves
+    callbacks concurrently, so one request could observe another request's
+    credentials. Returning a plain dict keeps them on the call stack.
+
+    Pass the result as ``load_database_config(..., overrides=...)``, or to
+    ``get_postgres_status`` / ``ingest_catalog_to_database``, both of which
+    forward it. See bd ReEquity-5ut.6.
     """
-    keys = {
-        "ALGOTRADER_DB_BACKEND": "postgres",
-        "ALGOTRADER_DB_HOST": creds.host,
-        "ALGOTRADER_DB_PORT": str(creds.port),
-        "ALGOTRADER_DB_NAME": creds.database,
-        "ALGOTRADER_DB_USER": creds.app_user,
-        "ALGOTRADER_DB_SCHEMA": creds.schema,
-        "ALGOTRADER_DB_PASSWORD": creds.app_password or "",
+    return {
+        "backend": "postgres",
+        "host": creds.host,
+        "port": creds.port,
+        "database": creds.database,
+        "user": creds.app_user,
+        "schema": creds.schema,
+        "password": creds.app_password or "",
+        # Force the discrete fields to win over any ambient DSN.
+        "database_url": "",
     }
-    old = {key: os.environ.get(key) for key in keys}
-    old_url = os.environ.get("ALGOTRADER_DATABASE_URL")
-    try:
-        for key, value in keys.items():
-            if value == "":
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
-        os.environ.pop("ALGOTRADER_DATABASE_URL", None)
-        yield
-    finally:
-        for key, previous in old.items():
-            if previous is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = previous
-        if old_url is None:
-            os.environ.pop("ALGOTRADER_DATABASE_URL", None)
-        else:
-            os.environ["ALGOTRADER_DATABASE_URL"] = old_url
 
 
 def test_app_connection(creds: PostgresUiCredentials) -> PostgresSetupResult:

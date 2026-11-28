@@ -30,6 +30,23 @@ class ResearchLoopConfig:
     seed: str = "v24_9_0"
     repo_root: str | None = None
 
+    # Position sizing for real-engine evaluations. bd ReEquity-7ti.10.
+    #
+    # These are NOT optional polish. BackTestEngine defaults to
+    # sizing_mode="fixed_quantity" with quantity=1, which buys ONE SHARE
+    # against initial_cash and reports a return near zero: measured on 502
+    # bars of real AMD data, the same 16 trades returned 0.0395% at one share
+    # versus 41.65% at 95% cash exposure. Inheriting the engine default made
+    # every real evaluation look worthless next to the proxy's fabricated 19%.
+    #
+    # percent_cash_exposure at 95 rather than max_affordable_shares (100%)
+    # leaves headroom for commission and adverse slippage, so entry signals
+    # are less likely to go unfilled — the engine tracks that as
+    # unfilled_signal_count / fill_rate_pct.
+    initial_cash: float = 100_000.0
+    sizing_mode: str = "percent_cash_exposure"
+    cash_exposure_pct: float = 95.0
+
     def normalized_symbols(self) -> list[str]:
         out: list[str] = []
         for symbol in self.symbols:

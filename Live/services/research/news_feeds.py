@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
 import re
@@ -20,6 +20,53 @@ class NewsItem:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+@dataclass
+class FeedError:
+    """A feed that could not be fetched.
+
+    Kept OUT of the news list deliberately. An outage is not evidence.
+    """
+
+    source: str
+    url: str
+    error: str
+    failed_at: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class FeedResult:
+    """News items and feed failures on separate channels.
+
+    ``fetch_default_news`` used to append a synthetic NewsItem titled
+    "Feed unavailable: <source>" to its RESULTS list when a feed raised, with
+    ``published`` set to ``datetime.now()``. A DNS failure or timeout therefore
+    entered the research pipeline as a news item — and because it was stamped
+    with the current time it sorted as the FRESHEST item in the set, so
+    anything that counted items, scored coverage or gated evidence quality
+    treated an outage as the most recent evidence available.
+
+    See bd ReEquity-liz.1.
+    """
+
+    items: list[NewsItem]
+    errors: list[FeedError]
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "items": [i.to_dict() for i in self.items],
+            "errors": [e.to_dict() for e in self.errors],
+            "feeds_attempted": len(self.items) + len(self.errors),
+            "ok": self.ok,
+        }
 
 
 DEFAULT_FEEDS: list[dict[str, str]] = [
@@ -106,18 +153,36 @@ def fetch_rss_feed(url: str, source: str = "", per_feed: int = 5, timeout: float
     return items
 
 
-def fetch_default_news(per_feed: int = 3, timeout: float = 12) -> list[NewsItem]:
-    results: list[NewsItem] = []
+def fetch_default_news(per_feed: int = 3, timeout: float = 12) -> FeedResult:
+    """Fetch every default feed, separating items from failures.
+
+    Returns a :class:`FeedResult`. Failures are reported in ``errors`` and are
+    NEVER mixed into ``items``: a timestamped "Feed unavailable" pseudo-item
+    used to be appended to the results list, which made an outage look like the
+    freshest evidence in the set. See bd ReEquity-liz.1.
+    """
+    items: list[NewsItem] = []
+    errors: list[FeedError] = []
     for feed in DEFAULT_FEEDS:
         try:
-            results.extend(fetch_rss_feed(feed["url"], source=feed["source"], per_feed=per_feed, timeout=timeout))
-        except Exception as exc:
-            results.append(
-                NewsItem(
-                    title=f"Feed unavailable: {feed['source']}",
+            items.extend(
+                fetch_rss_feed(
+                    feed["url"],
                     source=feed["source"],
-                    summary=str(exc),
-                    published=datetime.now().isoformat(timespec="seconds"),
+                    per_feed=per_feed,
+                    timeout=timeout,
                 )
             )
-    return results
+        except Exception as exc:
+            errors.append(
+                FeedError(
+                    source=feed["source"],
+                    url=feed["url"],
+                    error=f"{type(exc).__name__}: {exc}",
+                    # Timezone-aware, unlike the naive datetime.now() the old
+                    # pseudo-item used. This is the time of the FAILURE, and it
+                    # is deliberately not called "published".
+                    failed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                )
+            )
+    return FeedResult(items=items, errors=errors)

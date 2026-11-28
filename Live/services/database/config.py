@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -43,26 +44,77 @@ def _repo_root_path(repo_root: str | Path | None) -> Path | None:
     return Path(repo_root).resolve()
 
 
-def load_database_config(repo_root: str | Path | None = None, backend: str | None = None) -> DatabaseConfig:
-    selected = (backend or os.environ.get("ALGOTRADER_DB_BACKEND") or "sqlite").strip().lower()
+def load_database_config(
+    repo_root: str | Path | None = None,
+    backend: str | None = None,
+    overrides: Mapping[str, Any] | None = None,
+) -> DatabaseConfig:
+    """Build a DatabaseConfig from the environment, with optional per-call overrides.
+
+    ``overrides`` lets a caller supply credentials for ONE call without touching
+    ``os.environ``. Recognised keys mirror the dataclass fields: backend, host,
+    port, database, user, password, schema, database_url, sqlite_path. A key
+    whose value is None or "" is ignored, so a partial override still inherits
+    the rest from the environment.
+
+    WHY THIS EXISTS: the Data Library's PostgreSQL panel used to apply typed
+    credentials by mutating os.environ inside a context manager
+    (``temporary_postgres_env``) and restoring it in a finally block. The
+    restore was correct, but the mutation is PROCESS-GLOBAL and Dash serves
+    callbacks concurrently, so one request could observe another request's
+    credentials. Passing them per call removes the shared mutable state
+    entirely. See bd ReEquity-5ut.6.
+    """
+    ov: Mapping[str, Any] = overrides or {}
+
+    def pick(key: str, env_value):
+        candidate = ov.get(key)
+        if candidate is None or candidate == "":
+            return env_value
+        return candidate
+
+    def pick_exact(key: str, env_value):
+        """Honour an explicitly-present key even when its value is empty.
+
+        Needed for database_url: a caller supplying discrete host/port/user
+        fields must be able to CLEAR an ambient ALGOTRADER_DATABASE_URL, or the
+        DSN silently wins and the typed fields are ignored. The env-mutating
+        predecessor did this by popping the variable outright.
+        """
+        if key not in ov:
+            return env_value
+        return ov[key] or None
+
+    selected = (
+        ov.get("backend")
+        or backend
+        or os.environ.get("ALGOTRADER_DB_BACKEND")
+        or "sqlite"
+    )
+    selected = str(selected).strip().lower()
     if selected == "postgresql":
         selected = "postgres"
 
     root = _repo_root_path(repo_root)
-    sqlite_path = os.environ.get("ALGOTRADER_SQLITE_DB_PATH")
+    sqlite_path = ov.get("sqlite_path") or os.environ.get("ALGOTRADER_SQLITE_DB_PATH")
     if not sqlite_path and root is not None:
         sqlite_path = str(root / "Live" / "data" / "catalog" / "data_catalog.sqlite")
+
+    port = ov.get("port")
+    port = int(port) if port not in (None, "") else _int_env("ALGOTRADER_DB_PORT", 5432)
 
     return DatabaseConfig(
         backend=selected,
         sqlite_path=sqlite_path,
-        database_url=os.environ.get("ALGOTRADER_DATABASE_URL") or None,
-        host=os.environ.get("ALGOTRADER_DB_HOST") or "localhost",
-        port=_int_env("ALGOTRADER_DB_PORT", 5432),
-        database=os.environ.get("ALGOTRADER_DB_NAME") or "algotrader",
-        user=os.environ.get("ALGOTRADER_DB_USER") or "algotrader_app",
-        password=os.environ.get("ALGOTRADER_DB_PASSWORD") or None,
-        schema=os.environ.get("ALGOTRADER_DB_SCHEMA") or "algotrader",
+        database_url=pick_exact(
+            "database_url", os.environ.get("ALGOTRADER_DATABASE_URL") or None
+        ),
+        host=pick("host", os.environ.get("ALGOTRADER_DB_HOST") or "localhost"),
+        port=port,
+        database=pick("database", os.environ.get("ALGOTRADER_DB_NAME") or "algotrader"),
+        user=pick("user", os.environ.get("ALGOTRADER_DB_USER") or "algotrader_app"),
+        password=pick("password", os.environ.get("ALGOTRADER_DB_PASSWORD") or None),
+        schema=pick("schema", os.environ.get("ALGOTRADER_DB_SCHEMA") or "algotrader"),
     )
 
 

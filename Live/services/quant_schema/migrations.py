@@ -3,6 +3,15 @@ from __future__ import annotations
 from typing import Any
 
 
+#: The typed tables this schema owns. SINGLE definition — quant_dashboard
+#: imports this list rather than keeping its own copy (AGENTS.md rule 6).
+#:
+#: feature_snapshots, risk_snapshots and model_candidates were DROPPED on
+#: 2026-11-28 (bd ReEquity-e9s.1, owner decision). They had an insert helper
+#: that NOTHING called — zero writers of any kind — so the dashboard counted
+#: and tiled three tables that could never contain data, reporting on
+#: capability that did not exist. Rule 4: shipping neither a producer nor a
+#: deletion is not progress.
 QUANT_TABLES = [
     "symbols",
     "experiment_runs",
@@ -10,9 +19,6 @@ QUANT_TABLES = [
     "backtest_runs",
     "walk_forward_runs",
     "universe_runs",
-    "feature_snapshots",
-    "risk_snapshots",
-    "model_candidates",
     "data_quality_events",
 ]
 
@@ -169,47 +175,6 @@ def _required_columns(db: Any) -> dict[str, dict[str, str]]:
             "selected_count": int_t,
             "symbols_json": json_t,
             "ranking_json": json_t,
-            "status": "TEXT",
-            "created_at": ts_t,
-        },
-        "feature_snapshots": {
-            "feature_snapshot_id": "TEXT",
-            "artifact_id": "TEXT",
-            "symbol": "TEXT",
-            "as_of": "TEXT",
-            "timeframe": "TEXT",
-            "feature_set_name": "TEXT",
-            "features_json": json_t,
-            "source_module": "TEXT",
-            "created_at": ts_t,
-        },
-        "risk_snapshots": {
-            "risk_snapshot_id": "TEXT",
-            "artifact_id": "TEXT",
-            "symbol": "TEXT",
-            "as_of": "TEXT",
-            "portfolio_value": real_t,
-            "position_value": real_t,
-            "exposure": real_t,
-            "volatility": real_t,
-            "var_95": real_t,
-            "expected_shortfall": real_t,
-            "max_drawdown": real_t,
-            "sizing_method": "TEXT",
-            "risk_json": json_t,
-            "created_at": ts_t,
-        },
-        "model_candidates": {
-            "model_candidate_id": "TEXT",
-            "experiment_id": "TEXT",
-            "artifact_id": "TEXT",
-            "symbol": "TEXT",
-            "model_name": "TEXT",
-            "model_type": "TEXT",
-            "target_name": "TEXT",
-            "feature_set_name": "TEXT",
-            "features_json": json_t,
-            "metrics_json": json_t,
             "status": "TEXT",
             "created_at": ts_t,
         },
@@ -408,53 +373,6 @@ def _statements(db: Any) -> list[str]:
         )
         """,
         f"""
-        CREATE TABLE IF NOT EXISTS feature_snapshots (
-            feature_snapshot_id TEXT PRIMARY KEY,
-            artifact_id TEXT,
-            symbol TEXT,
-            as_of TEXT,
-            timeframe TEXT,
-            feature_set_name TEXT,
-            features_json {json_t},
-            source_module TEXT,
-            created_at {ts_t}
-        )
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS risk_snapshots (
-            risk_snapshot_id TEXT PRIMARY KEY,
-            artifact_id TEXT,
-            symbol TEXT,
-            as_of TEXT,
-            portfolio_value {real_t},
-            position_value {real_t},
-            exposure {real_t},
-            volatility {real_t},
-            var_95 {real_t},
-            expected_shortfall {real_t},
-            max_drawdown {real_t},
-            sizing_method TEXT,
-            risk_json {json_t},
-            created_at {ts_t}
-        )
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS model_candidates (
-            model_candidate_id TEXT PRIMARY KEY,
-            experiment_id TEXT,
-            artifact_id TEXT,
-            symbol TEXT,
-            model_name TEXT,
-            model_type TEXT,
-            target_name TEXT,
-            feature_set_name TEXT,
-            features_json {json_t},
-            metrics_json {json_t},
-            status TEXT,
-            created_at {ts_t}
-        )
-        """,
-        f"""
         CREATE TABLE IF NOT EXISTS data_quality_events (
             event_id TEXT PRIMARY KEY,
             artifact_id TEXT,
@@ -478,8 +396,6 @@ def _statements(db: Any) -> list[str]:
         "CREATE INDEX IF NOT EXISTS idx_walk_forward_runs_symbol ON walk_forward_runs(symbol)",
         "CREATE INDEX IF NOT EXISTS idx_walk_forward_runs_strategy ON walk_forward_runs(strategy_name)",
         "CREATE INDEX IF NOT EXISTS idx_universe_runs_theme ON universe_runs(theme)",
-        "CREATE INDEX IF NOT EXISTS idx_feature_snapshots_symbol ON feature_snapshots(symbol)",
-        "CREATE INDEX IF NOT EXISTS idx_risk_snapshots_symbol ON risk_snapshots(symbol)",
         "CREATE INDEX IF NOT EXISTS idx_data_quality_events_symbol ON data_quality_events(symbol)",
         "CREATE INDEX IF NOT EXISTS idx_data_quality_events_severity ON data_quality_events(severity)",
     ]

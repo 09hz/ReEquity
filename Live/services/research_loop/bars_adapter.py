@@ -159,17 +159,64 @@ def _synthetic_rows(symbol: str, timeframe: str, count: int = 250) -> list[dict[
     return rows
 
 
-def _rows_to_engine_input(rows: list[dict[str, Any]], symbol: str, timeframe: str, source_path: str, note: str) -> Any:
-    return {
-        "symbol": symbol,
-        "timeframe": timeframe,
-        "source_path": source_path,
-        "note": note,
-        "rows": rows,
-    }
+def _rows_to_engine_frame(rows: list[dict[str, Any]]) -> Any:
+    """Build the DataFrame that ``BackTestEngine.run`` actually consumes.
+
+    bd ReEquity-7ti.1 (D1). This replaced a dict payload
+    ``{symbol, timeframe, source_path, note, rows: [...]}``, which the engine
+    could never accept: ``run()`` calls ``bars.empty`` and ``_clean_bars``, and
+    the latter raises ``ValueError`` on a missing open/high/low/close column.
+    The dict form is deliberately GONE rather than kept alongside this one —
+    two representations of one concept is the defect AGENTS.md rule 6 forbids,
+    and the metadata it carried lives on ``BarsPayload`` already.
+
+    A ``time`` column is supplied because ``_clean_bars`` treats it specially
+    (it parses and drops NaT rows), and because ``BacktestTrade`` records
+    entry/exit times that are otherwise meaningless.
+    """
+    import pandas as pd
+
+    frame = pd.DataFrame(rows)
+    if frame.empty:
+        return frame
+
+    if "date" in frame.columns:
+        parsed = pd.to_datetime(frame["date"], errors="coerce", format="mixed")
+        # Synthetic rows use a non-date label ("2020-01-01_3"), so fall back to
+        # a positional index rather than handing the engine a column of NaT
+        # that _clean_bars would silently drop every row for.
+        frame["time"] = parsed if parsed.notna().all() else range(len(frame))
+    else:
+        frame["time"] = range(len(frame))
+
+    return frame
 
 
-def build_engine_bars(repo_root: str | Path, symbol: str, timeframe: str = "1d", max_rows: int = 5000) -> BarsPayload:
+def build_engine_bars(
+    repo_root: str | Path,
+    symbol: str,
+    timeframe: str = "1d",
+    max_rows: int = 5000,
+    allow_synthetic: bool = False,
+) -> BarsPayload | None:
+    """Load real bars for ``symbol``, or return None.
+
+    bd ReEquity-7ti.6 (D4). ``allow_synthetic`` defaults to FALSE and the
+    function returns ``None`` when no CSV is found. It previously fell back to
+    ``_synthetic_rows`` — a seeded random walk — without being asked, and the
+    caller then labelled the backtest of those invented prices
+    ``evaluation_source='real_backtest_engine_adapter'`` with ``data_quality``
+    0.94, the project's highest confidence rating. Measured against the real
+    repo root, synthetic was the DEFAULT outcome for AMD, not an edge case.
+
+    Returning None rather than an empty payload is deliberate: it makes the
+    no-data case impossible for a caller to use by accident, which is what the
+    old silent fallback allowed.
+
+    ``allow_synthetic=True`` remains available for fixtures and demos, and the
+    result is always marked ``note='synthetic_fallback'`` so no caller can
+    mistake it for ``loaded_from_csv``.
+    """
     repo = _repo_root(repo_root)
     symbol = str(symbol or "").strip().upper()
     timeframe = str(timeframe or "1d").strip().lower()
@@ -181,29 +228,42 @@ def build_engine_bars(repo_root: str | Path, symbol: str, timeframe: str = "1d",
             continue
 
         if rows:
-            engine_input = _rows_to_engine_input(rows, symbol=symbol, timeframe=timeframe, source_path=str(path), note="loaded_from_csv")
             return BarsPayload(
                 symbol=symbol,
                 timeframe=timeframe,
                 source_path=str(path),
                 row_count=len(rows),
                 columns=list(rows[0].keys()),
-                engine_input=engine_input,
+                engine_input=_rows_to_engine_frame(rows),
                 note="loaded_from_csv",
             )
 
+    if not allow_synthetic:
+        return None
+
     rows = _synthetic_rows(symbol=symbol, timeframe=timeframe, count=min(max_rows, 250))
-    engine_input = _rows_to_engine_input(rows, symbol=symbol, timeframe=timeframe, source_path="synthetic", note="synthetic_fallback")
     return BarsPayload(
         symbol=symbol,
         timeframe=timeframe,
         source_path="synthetic",
         row_count=len(rows),
         columns=list(rows[0].keys()) if rows else [],
-        engine_input=engine_input,
+        engine_input=_rows_to_engine_frame(rows),
         note="synthetic_fallback",
     )
 
 
-def build_engine_bars_input(repo_root: str | Path, symbol: str, timeframe: str = "1d") -> Any:
-    return build_engine_bars(repo_root=repo_root, symbol=symbol, timeframe=timeframe).engine_input
+def build_engine_bars_input(
+    repo_root: str | Path,
+    symbol: str,
+    timeframe: str = "1d",
+    allow_synthetic: bool = False,
+) -> Any:
+    """The engine-ready DataFrame alone, or None when there is no real data."""
+    payload = build_engine_bars(
+        repo_root=repo_root,
+        symbol=symbol,
+        timeframe=timeframe,
+        allow_synthetic=allow_synthetic,
+    )
+    return payload.engine_input if payload is not None else None

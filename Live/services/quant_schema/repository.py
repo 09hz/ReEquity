@@ -304,120 +304,15 @@ def insert_universe_run(
     return universe_run_id
 
 
-def insert_feature_snapshot(
-    db: Any,
-    *,
-    feature_snapshot_id: str | None = None,
-    artifact_id: str | None = None,
-    symbol: str,
-    as_of: str,
-    timeframe: str | None = None,
-    feature_set_name: str | None = None,
-    features: dict[str, Any] | None = None,
-    source_module: str | None = None,
-    commit: bool = True,
-) -> str:
-    feature_snapshot_id = feature_snapshot_id or _id("feat")
-    symbol = symbol.upper().strip()
-    now = utc_now()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO feature_snapshots
-            (feature_snapshot_id, artifact_id, symbol, as_of, timeframe, feature_set_name, features_json, source_module, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO feature_snapshots
-            (feature_snapshot_id, artifact_id, symbol, as_of, timeframe, feature_set_name, features_json, source_module, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?)
-        """
-    _execute(db, sql, (feature_snapshot_id, artifact_id, symbol, as_of, timeframe, feature_set_name, _json(features), source_module, now))
-    if commit:
-        _commit(db)
-    return feature_snapshot_id
-
-
-def insert_risk_snapshot(
-    db: Any,
-    *,
-    risk_snapshot_id: str | None = None,
-    artifact_id: str | None = None,
-    symbol: str | None = None,
-    as_of: str,
-    portfolio_value: float | None = None,
-    position_value: float | None = None,
-    exposure: float | None = None,
-    volatility: float | None = None,
-    var_95: float | None = None,
-    expected_shortfall: float | None = None,
-    max_drawdown: float | None = None,
-    sizing_method: str | None = None,
-    risk: dict[str, Any] | None = None,
-    commit: bool = True,
-) -> str:
-    risk_snapshot_id = risk_snapshot_id or _id("risk")
-    if symbol:
-        symbol = symbol.upper().strip()
-    now = utc_now()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO risk_snapshots
-            (risk_snapshot_id, artifact_id, symbol, as_of, portfolio_value, position_value, exposure, volatility,
-             var_95, expected_shortfall, max_drawdown, sizing_method, risk_json, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO risk_snapshots
-            (risk_snapshot_id, artifact_id, symbol, as_of, portfolio_value, position_value, exposure, volatility,
-             var_95, expected_shortfall, max_drawdown, sizing_method, risk_json, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        """
-    _execute(db, sql, (risk_snapshot_id, artifact_id, symbol, as_of, portfolio_value, position_value, exposure, volatility, var_95, expected_shortfall, max_drawdown, sizing_method, _json(risk), now))
-    if commit:
-        _commit(db)
-    return risk_snapshot_id
-
-
-def insert_model_candidate(
-    db: Any,
-    *,
-    model_candidate_id: str | None = None,
-    experiment_id: str | None = None,
-    artifact_id: str | None = None,
-    symbol: str | None = None,
-    model_name: str,
-    model_type: str | None = None,
-    target_name: str | None = None,
-    feature_set_name: str | None = None,
-    features: list[str] | None = None,
-    metrics: dict[str, Any] | None = None,
-    status: str = "created",
-    commit: bool = True,
-) -> str:
-    model_candidate_id = model_candidate_id or _id("model")
-    if symbol:
-        symbol = symbol.upper().strip()
-    now = utc_now()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO model_candidates
-            (model_candidate_id, experiment_id, artifact_id, symbol, model_name, model_type, target_name,
-             feature_set_name, features_json, metrics_json, status, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO model_candidates
-            (model_candidate_id, experiment_id, artifact_id, symbol, model_name, model_type, target_name,
-             feature_set_name, features_json, metrics_json, status, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-        """
-    _execute(db, sql, (model_candidate_id, experiment_id, artifact_id, symbol, model_name, model_type, target_name, feature_set_name, _json(features or []), _json(metrics), status, now))
-    if commit:
-        _commit(db)
-    return model_candidate_id
+# insert_feature_snapshot, insert_risk_snapshot and insert_model_candidate were
+# DELETED on 2026-11-28 (bd ReEquity-e9s.1, owner decision) along with their
+# three tables. Each had ZERO callers — verified by grepping both the function
+# name and the import — so three of the ten typed tables could never contain
+# data while the dashboard still counted and tiled them.
+#
+# Keeping the helpers after dropping the tables would be AGENTS.md rule 4 over
+# again: a shipped function nothing imports is not progress. If a real producer
+# is ever needed, add the table and the helper together with its call site.
 
 
 def insert_data_quality_event(

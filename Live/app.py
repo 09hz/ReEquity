@@ -5,7 +5,11 @@ try:
 
     load_app_env(override=True, verbose=True)
 except Exception as _env_load_exc:
-    print(f"[ENV] local .env load skipped: {_env_load_exc}")
+    # Recorded later: platform_health cannot be imported this early (it sits
+    # below the sys.path setup), so the message is held and replayed.
+    _ENV_LOAD_ERROR = f"{type(_env_load_exc).__name__}: {_env_load_exc}"
+else:
+    _ENV_LOAD_ERROR = ""
 
 
 import sys
@@ -18,6 +22,18 @@ if sys.platform.startswith("win"):
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from callbacks import register_callbacks
+
+# bd ReEquity-37j.3. Imported before any subsystem registration so every
+# outcome can be recorded. Deliberately dash-free, so this cannot itself be the
+# import that fails.
+from services.platform_health import STARTUP_HEALTH, STATUS_FAILED, STATUS_REGISTERED
+
+# Replay the .env outcome captured before this module was importable.
+if _ENV_LOAD_ERROR:
+    STARTUP_HEALTH.record("ENV (.env load)", STATUS_FAILED, _ENV_LOAD_ERROR)
+else:
+    STARTUP_HEALTH.record("ENV (.env load)", STATUS_REGISTERED)
+
 from config import (
     APP_TITLE,
     DEFAULT_REPLAY_INDEX,
@@ -270,95 +286,53 @@ register_callbacks(
 )
 
 # =============================================================================
-# AI Advisor callback registration
+# Subsystem callback registration
+#
+# Every block below is guarded: a failure records and continues, so the app
+# always boots (the long-standing, deliberate behaviour). What changed under bd
+# ReEquity-37j.3 is that SUCCESSES are recorded too, in ONE format, and a
+# summary is printed at the end — previously a success printed nothing and the
+# six failure messages each had their own wording, so "11 of 13 registered" was
+# indistinguishable from "8 of 13".
 # =============================================================================
-try:
+with STARTUP_HEALTH.guard("AI ADVISOR"):
     from services.ai.advisor_callbacks import register_ai_advisor_callbacks
 
     register_ai_advisor_callbacks(app)
-except Exception as exc:
-    print(f"[AI ADVISOR] callback registration skipped: {exc}")
 
-try:
+with STARTUP_HEALTH.guard("STRATEGY AI CONTEXT"):
     from services.ai.strategy_context_callbacks import register_strategy_ai_context_callbacks
 
     register_strategy_ai_context_callbacks(app)
-except Exception as exc:
-    print(f"[STRATEGY AI CONTEXT] callback registration skipped: {exc}")
-# =============================================================================
-# End AI Advisor callback registration
-# =============================================================================
 
-
-# =============================================================================
-# Newsroom callback registration
-# =============================================================================
-try:
+with STARTUP_HEALTH.guard("NEWSROOM"):
     from services.research.newsroom_callbacks import register_newsroom_callbacks
 
     register_newsroom_callbacks(app)
-except Exception as exc:
-    print(f"[NEWSROOM] callback registration skipped: {exc}")
-# =============================================================================
-# End Newsroom callback registration
-# =============================================================================
 
-# =============================================================================
-# Watch live-day guard callback registration
-# =============================================================================
-try:
+with STARTUP_HEALTH.guard("WATCH LIVE GUARD"):
     from services.watch.live_guard_callbacks import register_watch_live_guard_callbacks
 
     register_watch_live_guard_callbacks(app)
-except Exception as exc:
-    print(f"[WATCH LIVE GUARD] callback registration skipped: {exc}")
-# =============================================================================
-# End Watch live-day guard callback registration
-# =============================================================================
 
-
-# =============================================================================
-# Watch live/replay mode guard callback registration
-# =============================================================================
-try:
+with STARTUP_HEALTH.guard("WATCH LIVE/REPLAY GUARD"):
     from services.watch.live_replay_guard_callbacks import (
         register_live_replay_guard_callbacks,
     )
 
     register_live_replay_guard_callbacks(app)
-except Exception as exc:
-    print(f"[WATCH LIVE/REPLAY GUARD] callback registration skipped: {exc}")
-# =============================================================================
-# End Watch live/replay mode guard callback registration
-# =============================================================================
-try:
+
+with STARTUP_HEALTH.guard("RESEARCH ANALYST"):
     from services.ai.research_analyst_callbacks import register_research_analyst_callbacks
 
     register_research_analyst_callbacks(app)
-except Exception as research_analyst_callbacks_exc:
-    print(
-        f"[RESEARCH ANALYST CALLBACKS WARNING] {research_analyst_callbacks_exc}",
-        flush=True,
-    )
 
-
-# =============================================================================
-# Research Autolab callback registration
-# =============================================================================
-try:
+with STARTUP_HEALTH.guard("RESEARCH AUTOLAB"):
     from services.ai.research_autolab.ui_callbacks import register_research_autolab_callbacks
 
     register_research_autolab_callbacks(app)
-except Exception as exc:
-    print(f"[RESEARCH AUTOLAB] callback registration skipped: {exc}", flush=True)
-# =============================================================================
-# End Research Autolab callback registration
-# =============================================================================
 
-# =============================================================================
-# AI Auto Lab callback registration
-# =============================================================================
-try:
+with STARTUP_HEALTH.guard("AI AUTO LAB"):
     from services.ai.auto_lab_orchestrator.auto_lab_main_callbacks import (
         register_auto_lab_main_callbacks,
     )
@@ -367,10 +341,8 @@ try:
         app,
         paper_trading_service=paper_trading_service,
     )
-except Exception as exc:
-    print(f"[WARN] AI Auto Lab callbacks not registered: {exc}", flush=True)
 # =============================================================================
-# End AI Auto Lab callback registration
+# End subsystem callback registration
 # =============================================================================
 
 try:
@@ -523,19 +495,32 @@ try:
             pass
 
         _v23_4_1_register_data_library_callbacks(app)
-        print("v23.4.1 Data Library runtime wiring loaded.")
+        STARTUP_HEALTH.record(
+            "DATA LIBRARY", STATUS_REGISTERED, "v23.4.1 runtime tab injection"
+        )
 
 except Exception as _v23_4_1_data_library_error:
-    print(f"v23.4.1 Data Library Runtime Wiring Fix failed: {_v23_4_1_data_library_error}")
+    STARTUP_HEALTH.record(
+        "DATA LIBRARY",
+        STATUS_FAILED,
+        f"{type(_v23_4_1_data_library_error).__name__}: {_v23_4_1_data_library_error}",
+    )
 # --- end v23.4.1 Data Library Runtime Wiring Fix ---
 
-# BEGIN v24.5 quant output wiring
-try:
-    from services.quant_schema.runtime_wiring import install_quant_output_hooks
-    install_quant_output_hooks()
-except Exception as _v24_5_quant_wiring_exc:
-    print(f"[v24.5 quant wiring] disabled: {type(_v24_5_quant_wiring_exc).__name__}: {_v24_5_quant_wiring_exc}")
-# END v24.5 quant output wiring
+# The "v24.5 quant output wiring" block was DELETED on 2026-11-27 together with
+# services/quant_schema/runtime_wiring.py, the module it installed.
+#
+# That module monkey-patched any function whose NAME contained backtest /
+# walk_forward / universe / auto_lab / strategy across six modules, wrapping it
+# to capture its return value. It was the third parallel mechanism for one
+# concept, it could not tell a research run from a test run, and its own
+# docstring warned it "can wrap too many functions during Dash startup". It was
+# also already inert: it required ALGOTRADER_ENABLE_BROAD_RUNTIME_HOOKS=1, which
+# defaults to 0, so it returned disabled_by_env in normal operation.
+#
+# Capture is now an explicit call at the orchestration site, via
+# services.quant_schema.capture_api.capture_research_run(). See bd
+# ReEquity-0ih.10 and AGENTS.md rule 6.
 
 
 # BEGIN v24.8.3 native quant dashboard tab
@@ -655,12 +640,23 @@ try:
             return _v24_8_3_html.Div("No quant table counts available yet.", className="quant-native-muted")
         tiles = []
         for table, value in counts.items():
+            # bd ReEquity-e9s.1: -1 means the table does not exist, which is a
+            # different statement from "0 rows". Rendering the raw sentinel
+            # would just move the confusion rather than remove it.
+            try:
+                missing = int(value) < 0
+            except (TypeError, ValueError):
+                missing = False
+            display = "not created" if missing else str(value)
+            value_class = "quant-native-count-value"
+            if missing:
+                value_class += " quant-native-count-missing"
             tiles.append(
                 _v24_8_3_html.Div(
                     className="quant-native-count-tile",
                     children=[
                         _v24_8_3_html.Div(str(table).replace("_", " ").title(), className="quant-native-count-label"),
-                        _v24_8_3_html.Div(str(value), className="quant-native-count-value"),
+                        _v24_8_3_html.Div(display, className=value_class),
                     ],
                 )
             )
@@ -838,12 +834,13 @@ try:
 
     _v24_8_3_install_native_quant_dashboard_tab()
     _v24_8_3_register_native_quant_dashboard_callbacks()
+    STARTUP_HEALTH.record("QUANT DASHBOARD", STATUS_REGISTERED, "v24.8.3 native tab")
 
 except Exception as _v24_8_3_native_quant_dashboard_exc:
-    print(
-        f"[v24.8.3 native quant dashboard tab] disabled: "
+    STARTUP_HEALTH.record(
+        "QUANT DASHBOARD",
+        STATUS_FAILED,
         f"{type(_v24_8_3_native_quant_dashboard_exc).__name__}: {_v24_8_3_native_quant_dashboard_exc}",
-        flush=True,
     )
 # END v24.8.3 native quant dashboard tab
 
@@ -1126,14 +1123,22 @@ try:
 
     _v24_9_1_install_research_loop_panel()
     _v24_9_1_register_research_loop_callbacks()
+    STARTUP_HEALTH.record("RESEARCH LOOP CONTROLS", STATUS_REGISTERED, "v24.9.1 controls")
 
 except Exception as _v24_9_1_research_loop_controls_exc:
-    print(
-        f"[v24.9.1 research loop controls] disabled: "
+    STARTUP_HEALTH.record(
+        "RESEARCH LOOP CONTROLS",
+        STATUS_FAILED,
         f"{type(_v24_9_1_research_loop_controls_exc).__name__}: {_v24_9_1_research_loop_controls_exc}",
-        flush=True,
     )
 # END v24.9.1 research loop controls in quant dashboard
+
+# bd ReEquity-37j.3. Printed BEFORE the __main__ guard so it is the last thing
+# a user sees before the server banner. Note that the v23.4 block below this
+# guard only runs on IMPORT (app.run blocks), so its records land after this
+# print — the Settings panel reads the live collector and does show them.
+# Tracked as bd ReEquity-68o.5.
+STARTUP_HEALTH.print_report()
 
 if __name__ == "__main__":
     app.run(debug=False)
@@ -1247,9 +1252,16 @@ try:
             app.layout = _v23_4_attach_data_library(app.layout)
 
         _v23_4_register_data_library_callbacks(app)
+        STARTUP_HEALTH.record(
+            "DATA LIBRARY", STATUS_REGISTERED, "v23.4 trailing integration block"
+        )
 
 except Exception as _v23_4_data_library_error:
-    print(f"v23.4 Data Library UI Integration failed: {_v23_4_data_library_error}")
+    STARTUP_HEALTH.record(
+        "DATA LIBRARY",
+        STATUS_FAILED,
+        f"v23.4 trailing block: {type(_v23_4_data_library_error).__name__}: {_v23_4_data_library_error}",
+    )
 # --- end v23.4 Data Library UI Integration ---
 
 # The "v24.6 direct producer wiring" block was DELETED on 2026-11-27.

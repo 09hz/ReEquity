@@ -259,3 +259,77 @@ class TestLayoutIntegrity:
             f"only {count} callbacks registered (expected >= 50). A subsystem "
             "probably failed to register — read the startup console output."
         )
+
+# ---------------------------------------------------------------------------
+# Startup health report (bd ReEquity-37j.3)
+# ---------------------------------------------------------------------------
+
+
+def test_every_subsystem_registered_at_startup(app_module):
+    """The health report must show a fully-registered app.
+
+    This is the assertion that turns "the app booted" into "the app booted
+    WITH all its subsystems". Before the health collector existed, a dead tab
+    was one console line among many and nothing failed.
+
+    If this test fails, read the failing subsystem's detail and fix the wiring.
+    Do NOT relax the assertion — a silently dead tab is the exact defect this
+    whole file exists to catch.
+    """
+    health = app_module.STARTUP_HEALTH
+    payload = health.to_dict()
+
+    assert payload["subsystems"], (
+        "no subsystem outcomes were recorded; the health collector is no longer "
+        "wired into Live/app.py startup"
+    )
+    assert not health.failures, (
+        "subsystems failed to register at startup:\n  "
+        + "\n  ".join(f"{r.name}: {r.error_type}: {r.detail}" for r in health.failures)
+    )
+
+
+def test_startup_health_covers_the_known_subsystems(app_module):
+    """Guards against the collector silently losing coverage.
+
+    A refactor that dropped a guard() call would leave this app looking
+    healthy while reporting on fewer subsystems than it has.
+    """
+    recorded = {r.name for r in app_module.STARTUP_HEALTH.subsystems}
+
+    expected = {
+        "ENV (.env load)",
+        "AI ADVISOR",
+        "STRATEGY AI CONTEXT",
+        "NEWSROOM",
+        "WATCH LIVE GUARD",
+        "WATCH LIVE/REPLAY GUARD",
+        "RESEARCH ANALYST",
+        "RESEARCH AUTOLAB",
+        "AI AUTO LAB",
+        "DATA LIBRARY",
+        "QUANT DASHBOARD",
+        "RESEARCH LOOP CONTROLS",
+    }
+
+    missing = expected - recorded
+    assert not missing, f"these subsystems are no longer health-checked: {sorted(missing)}"
+
+
+def test_data_library_double_wiring_is_reported_not_hidden(app_module):
+    """Pins a KNOWN defect so it stays visible. bd ReEquity-68o.3 / 68o.5.
+
+    app.py wires the Data Library twice, and the second block sits AFTER the
+    __main__ guard — so it runs on IMPORT (here) but never when a user runs
+    `python Live/app.py`. The duplicate is therefore expected in this test and
+    absent in production, which is itself the defect 68o.5 tracks.
+
+    When that bead is fixed, this test should fail on the duplicate list going
+    empty. At that point DELETE this test rather than relaxing it.
+    """
+    duplicates = app_module.STARTUP_HEALTH.duplicates
+
+    assert duplicates == ["DATA LIBRARY"], (
+        f"expected the known Data Library double-wiring to be reported, got "
+        f"{duplicates!r}. If bd ReEquity-68o.5 was fixed, delete this test."
+    )

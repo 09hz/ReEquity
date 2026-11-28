@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
@@ -157,9 +158,15 @@ def _skipped_summary(db, limit: int = 15) -> list[dict[str, Any]]:
         cur.close()
 
 
-def get_postgres_status(repo_root: str | Path | None = None, migrate: bool = False) -> PostgresStatus:
+def get_postgres_status(
+    repo_root: str | Path | None = None,
+    migrate: bool = False,
+    overrides: Mapping[str, Any] | None = None,
+) -> PostgresStatus:
     repo = _repo_root(repo_root)
-    config = load_database_config(repo_root=str(repo), backend="postgres")
+    config = load_database_config(
+        repo_root=str(repo), backend="postgres", overrides=overrides
+    )
     desc = describe_database_config(config)
 
     status = PostgresStatus(

@@ -9,7 +9,9 @@ import inspect
 import os
 import traceback
 
+from .bars_adapter import build_engine_bars
 from .models import CandidateEvaluation, ResearchLoopConfig, StrategyCandidate, SymbolBacktestResult
+from .strategy_script_builder import build_strategy_script
 
 
 DANGEROUS_NAME_TOKENS = {
@@ -145,7 +147,20 @@ def _load_backtest_engine_module(repo_root: str | Path):
     except Exception as exc:
         return None, f"BackTestEngine import failed: {type(exc).__name__}: {exc}"
 
-def _build_safe_kwargs(fn: Callable[..., Any], *, config: ResearchLoopConfig, candidate: StrategyCandidate, symbol: str) -> tuple[dict[str, Any] | None, str]:
+#: Parameter names that mean "the bar frame". The generic path can now supply
+#: these, which is what ``self_test_v24_9_5``'s fake engine needs — its
+#: ``run(bars, symbol, ...)`` takes bars as a plain first argument.
+BARS_PARAM_NAMES = {"bars", "data", "df", "prices", "price_data", "ohlcv"}
+
+
+def _build_safe_kwargs(
+    fn: Callable[..., Any],
+    *,
+    config: ResearchLoopConfig,
+    candidate: StrategyCandidate,
+    symbol: str,
+    bars_frame: Any = None,
+) -> tuple[dict[str, Any] | None, str]:
     try:
         sig = inspect.signature(fn)
     except Exception as exc:
@@ -179,6 +194,12 @@ def _build_safe_kwargs(fn: Callable[..., Any], *, config: ResearchLoopConfig, ca
             value = True
         elif lower in {"live", "live_trading", "place_orders", "submit_orders", "send_orders"}:
             value = False
+        # bd ReEquity-7ti.1: the branch whose absence sent every Research Loop
+        # run to the proxy. Only satisfiable because bars_adapter now returns a
+        # DataFrame; the old dict payload would have been accepted here and
+        # then rejected inside the engine's _clean_bars.
+        elif lower in BARS_PARAM_NAMES and bars_frame is not None:
+            value = bars_frame
         elif lower in {"start_date", "end_date", "data", "prices", "price_data"} and param.default is not inspect._empty:
             continue
         elif param.default is not inspect._empty:
@@ -194,7 +215,175 @@ def _build_safe_kwargs(fn: Callable[..., Any], *, config: ResearchLoopConfig, ca
     return kwargs, "ok"
 
 
-def _parse_backtest_result(value: Any, *, symbol: str) -> tuple[SymbolBacktestResult | None, str]:
+#: Periods per year per timeframe, for annualising the Sharpe ratio.
+PERIODS_PER_YEAR = {
+    "1d": 252.0, "1day": 252.0, "day": 252.0, "daily": 252.0,
+    "1w": 52.0, "week": 52.0, "weekly": 52.0,
+    "1m": 12.0, "month": 12.0, "monthly": 12.0,
+    "1h": 252.0 * 6.5, "hour": 252.0 * 6.5,
+    "1min": 252.0 * 390.0, "1m_intraday": 252.0 * 390.0,
+}
+
+#: Reported profit factor when a strategy has winning trades and no losing
+#: ones. The true value is undefined (division by zero), so it is capped and
+#: flagged rather than reported as 0.0 (which reads as a total failure) or 1.0
+#: (which reads as break-even). Both would be lies in opposite directions.
+PROFIT_FACTOR_CAP = 100.0
+
+
+def _looks_like_core_backtest_result(value: Any) -> bool:
+    """True for the project's own ``core.BackTestEngine.BacktestResult``.
+
+    Duck-typed on the percentage field names rather than by isinstance, because
+    the adapter may load BackTestEngine.py as a standalone module (see
+    ``_load_backtest_engine_module``), which produces a DIFFERENT class object
+    for the same source file. isinstance would silently return False there and
+    send a real result down the generic scraper path.
+    """
+    return all(
+        hasattr(value, name)
+        for name in ("total_return_pct", "max_drawdown_pct", "win_rate_pct", "trade_count")
+    )
+
+
+def _sharpe_from_equity_curve(equity_curve: Any, timeframe: str) -> tuple[float, str]:
+    """Annualised Sharpe from the equity curve.
+
+    ``BacktestResult`` has no sharpe field, so it must be derived. Returns
+    (value, note); the note is recorded as a warning so a reader can tell a
+    computed Sharpe from a reported one.
+    """
+    if equity_curve is None or not hasattr(equity_curve, "empty") or equity_curve.empty:
+        return 0.0, "sharpe:zero_no_equity_curve"
+    if "equity" not in getattr(equity_curve, "columns", []):
+        return 0.0, "sharpe:zero_no_equity_column"
+
+    import pandas as pd
+
+    equity = pd.Series(pd.to_numeric(equity_curve["equity"], errors="coerce")).dropna()
+    if len(equity) < 3:
+        return 0.0, "sharpe:zero_equity_curve_too_short"
+
+    returns = pd.Series(equity).pct_change().dropna()
+    if returns.empty:
+        return 0.0, "sharpe:zero_no_returns"
+
+    # Via numpy so the scalar types are unambiguous; returns.mean() is typed
+    # Series | float, which makes float() a type error for no runtime reason.
+    values = returns.to_numpy(dtype="float64")
+    std = float(values.std(ddof=1)) if values.size > 1 else 0.0
+    if std == 0.0 or std != std:  # second clause catches NaN
+        return 0.0, "sharpe:zero_flat_equity_curve"
+
+    periods = PERIODS_PER_YEAR.get(str(timeframe or "1d").strip().lower(), 252.0)
+    sharpe = (float(values.mean()) / std) * (periods ** 0.5)
+    if sharpe != sharpe:  # NaN
+        return 0.0, "sharpe:zero_not_finite"
+    return round(sharpe, 6), "sharpe:computed_from_equity_curve"
+
+
+def _profit_factor_from_trades(trades: Any) -> tuple[float, str | None]:
+    """Gross profit over gross loss, from the engine's per-trade PnL."""
+    pnls = []
+    for trade in trades or []:
+        pnl = getattr(trade, "pnl", None)
+        if pnl is None:
+            continue
+        pnls.append(_safe_float(pnl))
+
+    if not pnls:
+        return 0.0, "profit_factor:zero_no_trades"
+
+    gross_profit = sum(p for p in pnls if p > 0)
+    gross_loss = abs(sum(p for p in pnls if p < 0))
+
+    if gross_loss == 0.0:
+        if gross_profit == 0.0:
+            return 0.0, "profit_factor:zero_all_trades_flat"
+        return PROFIT_FACTOR_CAP, "profit_factor:capped_no_losing_trades"
+    return round(gross_profit / gross_loss, 6), None
+
+
+def parse_core_backtest_result(
+    value: Any, *, symbol: str, timeframe: str = "1d"
+) -> tuple[SymbolBacktestResult | None, str]:
+    """Convert the project's own ``BacktestResult`` into a ``SymbolBacktestResult``.
+
+    bd ReEquity-7ti.1 (defect D3). The generic ``_parse_backtest_result``
+    scraper cannot read it: it searches for ``total_return``/``max_drawdown``
+    while the dataclass exposes ``total_return_pct``/``max_drawdown_pct``, and
+    ``sharpe`` is absent from it entirely. Every real engine result was
+    therefore rejected as "not containing recognizable metrics", which is what
+    sent the Research Loop to the proxy even when the engine had run fine.
+
+    UNITS: the engine reports PERCENTAGES (``BackTestEngine.py:329`` and
+    ``:447`` multiply by 100); ``ResearchLoopConfig`` thresholds are FRACTIONS.
+    The conversion here is the whole point of the function — a passthrough
+    reads a -20% drawdown as -2000% and rejects every candidate.
+    """
+    if not _looks_like_core_backtest_result(value):
+        return None, f"result for {symbol} is not a core BacktestResult"
+
+    warnings: list[str] = ["source:real_backtest_engine_adapter"]
+
+    sharpe, sharpe_note = _sharpe_from_equity_curve(
+        getattr(value, "equity_curve", None), timeframe
+    )
+    warnings.append(sharpe_note)
+
+    profit_factor, pf_note = _profit_factor_from_trades(getattr(value, "trades", None))
+    if pf_note:
+        warnings.append(pf_note)
+
+    engine_errors = list(getattr(value, "errors", None) or [])
+    trade_count = _safe_int(getattr(value, "trade_count", 0))
+
+    # Sizing and fill provenance. bd ReEquity-7ti.10: a return is
+    # uninterpretable without knowing how positions were sized, and a
+    # fully-invested strategy can leave entry signals unfilled — which makes
+    # the result a partially-executed strategy, not the one that was scripted.
+    sizing_mode = getattr(value, "sizing_mode", None)
+    if sizing_mode:
+        warnings.append(f"sizing:{sizing_mode}")
+    fill_rate = getattr(value, "fill_rate_pct", None)
+    unfilled = _safe_int(getattr(value, "unfilled_signal_count", 0))
+    if fill_rate is not None:
+        warnings.append(f"fill_rate_pct:{round(_safe_float(fill_rate), 2)}")
+    if unfilled > 0:
+        warnings.append(
+            f"unfilled_signals:{unfilled} — sizing left entry signals unexecuted, "
+            f"so this is a partial execution of the scripted strategy"
+        )
+
+    # PASS requires the engine to have actually simulated something without
+    # complaint. A result carrying "No bars available." must never read as PASS
+    # quality, or the aggregate scoring treats fabricated emptiness as evidence.
+    data_quality = "PASS" if (not engine_errors and trade_count > 0) else "WARN"
+    for message in engine_errors[:4]:
+        warnings.append(f"engine_error:{message}")
+    if trade_count == 0:
+        warnings.append("no_trades_executed")
+
+    return SymbolBacktestResult(
+        symbol=symbol,
+        total_return=round(_safe_float(getattr(value, "total_return_pct", 0.0)) / 100.0, 6),
+        sharpe=sharpe,
+        max_drawdown=round(_safe_float(getattr(value, "max_drawdown_pct", 0.0)) / 100.0, 6),
+        win_rate=round(_safe_float(getattr(value, "win_rate_pct", 0.0)) / 100.0, 6),
+        trade_count=trade_count,
+        profit_factor=profit_factor,
+        data_quality=data_quality,
+        warnings=warnings,
+    ), "parsed_core_backtest_result"
+
+
+def _parse_backtest_result(value: Any, *, symbol: str, timeframe: str = "1d") -> tuple[SymbolBacktestResult | None, str]:
+    # The project's own BacktestResult has a typed parser. Dispatching here
+    # keeps ONE entry point for callers (AGENTS.md rule 6) instead of making
+    # every call site decide which parser to use.
+    if _looks_like_core_backtest_result(value):
+        return parse_core_backtest_result(value, symbol=symbol, timeframe=timeframe)
+
     data = _flatten_dict(value)
     if not data:
         return None, f"result for {symbol} was not dict-like"
@@ -402,6 +591,41 @@ def build_evaluation_from_symbol_results(
     )
 
 
+def _load_strategy_engine_module(repo_root: str | Path):
+    """Load the project StrategyEngine, mirroring the BackTestEngine loader."""
+    import importlib
+    import sys
+
+    repo = Path(repo_root).resolve()
+    live_root = repo / "Live"
+    path = live_root / "core" / "StrategyEngine.py"
+
+    if not path.exists():
+        return None, f"StrategyEngine.py not found at {path}"
+
+    for candidate in [str(live_root), str(repo)]:
+        if candidate not in sys.path:
+            sys.path.insert(0, candidate)
+
+    try:
+        module = importlib.import_module("core.StrategyEngine")
+        return module, "loaded core.StrategyEngine through project import"
+    except Exception as import_exc:
+        import_error = f"{type(import_exc).__name__}: {import_exc}"
+
+    try:
+        spec = spec_from_file_location(
+            f"reequity_safe_strategy_engine_{abs(hash(str(path)))}", str(path)
+        )
+        if spec is None or spec.loader is None:
+            return None, f"could not load spec for {path}; project import failed: {import_error}"
+        module = module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module, f"loaded from file; project import failed first: {import_error}"
+    except Exception as exc:
+        return None, f"StrategyEngine import failed: {type(exc).__name__}: {exc}"
+
+
 class SafeBackTestEngineAdapter:
     """Safe adapter for real BackTestEngine historical simulation.
 
@@ -414,6 +638,104 @@ class SafeBackTestEngineAdapter:
 
     def _record(self, name: str, status: str, message: str) -> None:
         self.attempts.append(EngineCallAttempt(name=name, status=status, message=message))
+
+    def _run_two_stage(
+        self,
+        module: Any,
+        *,
+        config: ResearchLoopConfig,
+        candidate: StrategyCandidate,
+        symbol: str,
+        bars_frame: Any,
+        script: str,
+    ) -> tuple[str, SymbolBacktestResult | None, str]:
+        """Run StrategyEngine then BackTestEngine. bd ReEquity-7ti.1.
+
+        Returns ``(status, parsed, message)`` where status is one of:
+
+        ``not_applicable``
+            This module is not the project's own engine pair, so the caller
+            should try the generic name-matching path (a foreign engine).
+        ``skip``
+            The pipeline ran but produced nothing usable, and the caller must
+            NOT substitute anything. "Script produced no signals" lands here:
+            continuing would create a 0-trade evaluation that gets scored and
+            filed as a tested-and-rejected strategy.
+        ``ok`` / ``fail``
+            A parsed result, or a genuine error.
+        """
+        engine_cls: Any = getattr(module, "BackTestEngine", None)
+        if engine_cls is None or not inspect.isclass(engine_cls):
+            return "not_applicable", None, "module exposes no BackTestEngine class"
+
+        try:
+            run_params = list(inspect.signature(engine_cls.run).parameters)
+        except Exception as exc:
+            return "not_applicable", None, f"BackTestEngine.run signature unavailable: {exc}"
+
+        if "bars" not in run_params or "signals" not in run_params:
+            return "not_applicable", None, "BackTestEngine.run does not take bars+signals"
+
+        strategy_module, strategy_message = _load_strategy_engine_module(self.repo_root)
+        if strategy_module is None:
+            return "not_applicable", None, strategy_message
+
+        strategy_cls = getattr(strategy_module, "StrategyEngine", None)
+        if strategy_cls is None:
+            return "not_applicable", None, "module exposes no StrategyEngine class"
+
+        # Stage 1 — script to signals.
+        try:
+            script_result = strategy_cls().run(script, bars_frame)
+        except Exception as exc:
+            return "fail", None, f"StrategyEngine.run raised: {type(exc).__name__}: {exc}"
+
+        script_errors = list(getattr(script_result, "errors", None) or [])
+        if script_errors:
+            # The engine never raises for bad script text, it accumulates
+            # errors — so a result with errors and no signals is otherwise
+            # indistinguishable from a working one.
+            return "skip", None, f"generated script rejected by StrategyEngine: {script_errors[:3]}"
+
+        signals = list(getattr(script_result, "signals", None) or [])
+        if not signals:
+            return (
+                "skip",
+                None,
+                "generated script produced no signals, so there is nothing to "
+                "backtest; recorded as a skip rather than a zero-trade result",
+            )
+
+        # Stage 2 — bars + signals to a backtest result.
+        #
+        # Sizing is passed EXPLICITLY. bd ReEquity-7ti.10: the engine defaults
+        # to fixed_quantity/quantity=1, which buys one share against
+        # initial_cash and reports a return near zero. Inheriting that default
+        # made every real evaluation look worthless beside the proxy's
+        # fabricated numbers.
+        try:
+            raw = engine_cls().run(
+                bars_frame,
+                signals,
+                initial_cash=config.initial_cash,
+                sizing_mode=config.sizing_mode,
+                cash_exposure_pct=config.cash_exposure_pct,
+            )
+        except Exception as exc:
+            return "fail", None, f"BackTestEngine.run raised: {type(exc).__name__}: {exc}"
+
+        parsed, parse_message = parse_core_backtest_result(
+            raw, symbol=symbol, timeframe=config.timeframe
+        )
+        if parsed is None:
+            return "fail", None, parse_message
+
+        return (
+            "ok",
+            parsed,
+            f"StrategyEngine produced {len(signals)} signals; "
+            f"BackTestEngine executed {parsed.trade_count} trades ({parse_message})",
+        )
 
     def evaluate_candidate(self, config: ResearchLoopConfig, candidate: StrategyCandidate) -> tuple[CandidateEvaluation | None, list[EngineCallAttempt]]:
         old_env = {
@@ -432,24 +754,89 @@ class SafeBackTestEngineAdapter:
                 return None, self.attempts
 
             functions = _candidate_functions_from_module(module)
-            if not functions:
-                self._record("BackTestEngine", "skip", "no safe compatible backtest-like functions found")
-                return None, self.attempts
 
             symbol_results: list[SymbolBacktestResult] = []
             symbols = candidate.symbols or config.normalized_symbols()
 
             for symbol in symbols:
-                parsed = None
-                last_message = ""
+                # bd ReEquity-7ti.6: real data or nothing. allow_synthetic stays
+                # at its False default so a missing CSV can never become 250
+                # rows of random walk labelled as the highest-confidence result.
+                payload = build_engine_bars(
+                    repo_root=self.repo_root,
+                    symbol=symbol,
+                    timeframe=config.timeframe,
+                )
+                if payload is None:
+                    self._record(
+                        "bars_adapter",
+                        "skip",
+                        f"{symbol}: no bars available — no CSV found and synthetic "
+                        f"data is refused for real evaluations",
+                    )
+                    return None, self.attempts
+
+                bars_frame = payload.engine_input
+                self._record(
+                    "bars_adapter",
+                    "pass",
+                    f"{symbol}: {payload.row_count} bars from {payload.note} ({payload.source_path})",
+                )
+
+                built = build_strategy_script(candidate, bar_count=payload.row_count)
+                if not built.supported:
+                    self._record("strategy_script_builder", "skip", f"{symbol}: {built.reason}")
+                    return None, self.attempts
+                for note in built.notes:
+                    self._record("strategy_script_builder", "warn", f"{symbol}: {note}")
+
+                status, parsed, two_stage_message = self._run_two_stage(
+                    module,
+                    config=config,
+                    candidate=candidate,
+                    symbol=symbol,
+                    bars_frame=bars_frame,
+                    script=built.script,
+                )
+
+                if status == "ok" and parsed is not None:
+                    self._record("two_stage.BackTestEngine", "pass", f"{symbol}: {two_stage_message}")
+                    symbol_results.append(parsed)
+                    continue
+
+                if status == "skip":
+                    # Deliberately terminal: substituting anything here is how a
+                    # non-executing candidate became a scored rejection.
+                    self._record("two_stage.BackTestEngine", "skip", f"{symbol}: {two_stage_message}")
+                    return None, self.attempts
+
+                self._record("two_stage.BackTestEngine", status, f"{symbol}: {two_stage_message}")
+
+                # Foreign engine: fall back to name-matched kwargs, now able to
+                # supply the bar frame.
+                if not functions:
+                    self._record(
+                        "BackTestEngine", "skip", "no safe compatible backtest-like functions found"
+                    )
+                    return None, self.attempts
+
+                last_message = two_stage_message
                 for name, fn in functions:
-                    kwargs, reason = _build_safe_kwargs(fn, config=config, candidate=candidate, symbol=symbol)
+                    kwargs, reason = _build_safe_kwargs(
+                        fn,
+                        config=config,
+                        candidate=candidate,
+                        symbol=symbol,
+                        bars_frame=bars_frame,
+                    )
                     if kwargs is None:
                         self._record(name, "skip", reason)
                         continue
                     try:
                         raw = fn(**kwargs)
-                        parsed, parse_message = _parse_backtest_result(raw, symbol=symbol)
+                        parsed, parse_message = _parse_backtest_result(
+                            raw, symbol=symbol, timeframe=config.timeframe
+                        )
                         if parsed is not None:
                             self._record(name, "pass", f"{symbol}: {parse_message}")
                             break
@@ -465,6 +852,10 @@ class SafeBackTestEngineAdapter:
                     return None, self.attempts
 
                 symbol_results.append(parsed)
+
+            if not symbol_results:
+                self._record("BackTestEngine", "skip", "no symbols produced results")
+                return None, self.attempts
 
             evaluation = build_evaluation_from_symbol_results(
                 config=config,

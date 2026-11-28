@@ -1308,6 +1308,24 @@ def main() -> int:
         symbol_results=results,
     )
     artifacts = write_walk_forward_artifacts(payload, out_dir)
+
+    # Explicit capture at the orchestration site — see bd ReEquity-0ih.9 and the
+    # module docstring of services/quant_schema/capture_api.py.
+    from services.quant_schema.capture_api import capture_research_run
+
+    capture = capture_research_run(
+        category="walk_forward",
+        payload=payload,
+        reason="walk-forward universe run completed via walk_forward_runner.main()",
+        source="auto_lab_orchestrator.walk_forward_runner",
+        extra={
+            "walk_forward_run_id": run_id,
+            "symbols_requested": len(symbols),
+            "symbols_completed": sum(1 for r in results if r.get("status") == "ok"),
+            "errors": len(errors),
+        },
+    )
+
     _emit_progress(99, "finalizing", "Finalizing walk-forward research artifacts")
 
     print("AI Auto Lab walk-forward universe run complete.")
@@ -1317,6 +1335,10 @@ def main() -> int:
     print(f"errors: {len(errors)}")
     for key, value in artifacts.items():
         print(f"{key}: {value}")
+    if capture is None:
+        print("capture: disabled by environment")
+    else:
+        print(f"capture: {capture.status}" + (f" ({capture.error})" if capture.error else ""))
 
     return 1 if errors and not args.continue_on_error else 0
 

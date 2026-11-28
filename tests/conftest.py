@@ -33,6 +33,15 @@ import os
 # the only reliable place for it.
 os.environ.setdefault("ALGOTRADER_ENABLE_QUANT_WIRING", "0")
 os.environ.setdefault("ALGOTRADER_ENABLE_DIRECT_PRODUCER_WIRING", "0")
+# Artifact DB ingestion is ON by default as of bd ReEquity-5ut.12 (ReEquity is a
+# local-first tool, so the catalog should fill up on a stock install). The test
+# suite must NOT inherit that: any test calling save_json() without
+# ingest=False would otherwise write rows into the real catalog at
+# Live/data/catalog/data_catalog.sqlite. That is precisely how one unguarded
+# 25-test run previously produced 102 artifacts and 102 rows in each of two
+# tables. Tests that exercise ingestion deliberately set this to "1" themselves
+# via monkeypatch, against a tmp_path repo root.
+os.environ.setdefault("ALGOTRADER_ARTIFACT_DB_INGEST", "0")
 # Keep IBKR autostart off: Live/app.py only skips rt.start() for non-ibkr.
 os.environ.setdefault("MARKET_DATA_PROVIDER", "csv")
 

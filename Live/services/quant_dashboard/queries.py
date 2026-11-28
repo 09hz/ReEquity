@@ -7,11 +7,11 @@ from typing import Any
 import os
 import traceback
 
-QUANT_TABLES = [
-    "symbols", "experiment_runs", "strategy_runs", "backtest_runs",
-    "walk_forward_runs", "universe_runs", "feature_snapshots",
-    "risk_snapshots", "model_candidates", "data_quality_events",
-]
+# ONE definition, owned by the module that creates the tables. This was a
+# second copy of the same list; two lists for one concept is AGENTS.md rule 6,
+# and they would drift the moment a table was added or dropped — which is
+# exactly what bd ReEquity-e9s.1 did.
+from services.quant_schema.migrations import QUANT_TABLES
 
 SECTION_SPECS = {
     "recent_experiments": ("experiment_runs", "created_at DESC"),
@@ -94,6 +94,19 @@ def _rows_to_dicts(cursor: Any) -> list[dict[str, Any]]:
         out.append({str(k): (v if isinstance(v, (str, int, float, bool)) or v is None else str(v)) for k, v in data.items()})
     return out
 
+#: Count reported for a table that does not exist, as distinct from an
+#: existing-but-empty table (which is a real 0). bd ReEquity-e9s.1.
+#:
+#: Matches the convention already used by migrations.quant_table_counts rather
+#: than inventing a second sentinel for one concept (AGENTS.md rule 6).
+#:
+#: Why this matters: load_quant_dashboard never runs migrate_quant_schema, so
+#: on a fresh install every count query hits a missing table. Returning 0 made
+#: the dashboard render ten reassuring zeroes, and the user could not tell "no
+#: research has run yet" from "the schema was never created".
+MISSING_TABLE = -1
+
+
 def _count_table(conn: Any, table: str) -> tuple[int, str | None]:
     try:
         row = _execute(conn, f"SELECT COUNT(*) AS count FROM {table}").fetchone()
@@ -107,7 +120,7 @@ def _count_table(conn: Any, table: str) -> tuple[int, str | None]:
         return int(row[0]), None
     except Exception as exc:
         _rollback(conn)
-        return 0, f"{table}: {type(exc).__name__}: {exc}"
+        return MISSING_TABLE, f"{table}: {type(exc).__name__}: {exc}"
 
 def _select_rows(conn: Any, table: str, *, order_by: str | None, limit: int) -> tuple[list[dict[str, Any]], str | None]:
     ordered_sql = f"SELECT * FROM {table} ORDER BY {order_by} LIMIT {int(limit)}" if order_by else f"SELECT * FROM {table} LIMIT {int(limit)}"
@@ -126,7 +139,9 @@ def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | 
     selected_backend = _preferred_backend(backend)
     limit = max(1, min(int(limit or 10), 100))
     errors: list[str] = []
-    counts = {table: 0 for table in QUANT_TABLES}
+    # Seeded as MISSING rather than 0: if the connection fails outright we must
+    # not claim every table exists and is empty.
+    counts = {table: MISSING_TABLE for table in QUANT_TABLES}
     sections = {key: [] for key in SECTION_SPECS}
     try:
         with _connect(root, selected_backend) as db:

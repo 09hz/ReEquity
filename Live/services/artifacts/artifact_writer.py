@@ -141,12 +141,37 @@ def clear_pending(root: Path, artifact_id: str) -> None:
 
 
 def should_ingest(ingest: bool | None) -> bool:
+    """Decide whether to ingest an artifact into the catalog database.
+
+    ReEquity is a local-first research tool, so ingestion is ON by default and
+    works on the SQLite default. Precedence:
+
+    1. ``ingest=False`` at the call site always wins (tests, dry runs).
+    2. ``ALGOTRADER_ARTIFACT_DB_INGEST`` if set — the opt-OUT kill switch.
+    3. Otherwise: enabled.
+
+    This used to be postgres-only: with no env vars set it returned True only
+    when the backend was postgres or a postgres password/URL was present. On a
+    stock install every artifact was written to disk and then skipped with
+    ``database_ingest_not_enabled``, so the db_* catalog tables stayed empty and
+    the Data Library had nothing to show — even though every SQL statement in
+    ``ingest_to_db`` already had a complete SQLite branch and migrations.py
+    defined the SQLite DDL for all five tables. Someone wrote full SQLite
+    support and left the gate closed. See bd ReEquity-5ut.12.
+
+    ``ALGOTRADER_ARTIFACT_POSTGRES_INGEST`` is still honoured as a deprecated
+    alias so existing setups keep working.
+    """
     if ingest is False:
         return False
-    flag = os.environ.get("ALGOTRADER_ARTIFACT_POSTGRES_INGEST")
-    if flag is not None:
-        return flag.lower().strip() in {"1", "true", "yes", "on"}
-    return os.environ.get("ALGOTRADER_DB_BACKEND", "").lower() in {"postgres", "postgresql"} or bool(os.environ.get("ALGOTRADER_DB_PASSWORD") or os.environ.get("ALGOTRADER_DATABASE_URL"))
+
+    truthy = {"1", "true", "yes", "on"}
+    for var in ("ALGOTRADER_ARTIFACT_DB_INGEST", "ALGOTRADER_ARTIFACT_POSTGRES_INGEST"):
+        flag = os.environ.get(var)
+        if flag is not None:
+            return flag.lower().strip() in truthy
+
+    return True
 
 
 def make_path(root: Path, module: str, artifact_type: str, ext: str, symbol=None, theme=None, prefix=None) -> tuple[str, Path]:
@@ -215,7 +240,16 @@ def ingest_to_db(r: ArtifactResult, root: str | Path | None = None, max_json_byt
     max_json_bytes = int(max_json_bytes or os.environ.get("ALGOTRADER_MAX_JSON_BYTES") or 5 * 1024 * 1024)
     max_csv_rows = int(max_csv_rows or os.environ.get("ALGOTRADER_MAX_CSV_ROWS") or 5000)
     load_config, connect_db, migrate_db = db_parts()
-    cfg = load_config(repo_root=str(rootp), backend="postgres")
+    # Resolve the backend normally: explicit ALGOTRADER_DB_BACKEND, else the
+    # sqlite default. This used to pass backend="postgres" unconditionally,
+    # which overrode the operator's configuration AND the sqlite default, so on
+    # a stock install (no PostgreSQL running) connect_db raised, no artifact was
+    # ever ingested, and the retry queue could never drain.
+    #
+    # The hardcode was never needed: every statement below already branches on
+    # backend(db) == "postgres" and has a SQLite counterpart. See bd
+    # ReEquity-5ut.1.
+    cfg = load_config(repo_root=str(rootp))
     with connect_db(cfg) as db:
         migrate_db(db)
         try:

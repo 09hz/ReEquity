@@ -89,6 +89,25 @@ def _ai_mode_label() -> str:
     return "AI enabled"
 
 
+def _build_subsystem_health() -> Any:
+    """Render the startup health panel. bd ReEquity-37j.3.
+
+    Imported lazily and guarded: the panel reports on registration failures, so
+    it must not become one. If it cannot render, say that plainly rather than
+    taking the whole Settings tab down — consistent with the project's
+    always-boot property.
+    """
+    try:
+        from services.platform_health.health_ui import build_subsystem_health_layout
+
+        return build_subsystem_health_layout()
+    except Exception as exc:  # noqa: BLE001 — see docstring
+        return html.Div(
+            f"Subsystem health panel unavailable: {type(exc).__name__}: {exc}",
+            className="settings-muted",
+        )
+
+
 def build_settings_tab() -> html.Div:
     ai_enabled = _bool_env("AI_FEATURES_ENABLED", False)
     advisory_only = _bool_env("AI_ADVISORY_ONLY", True)
@@ -121,6 +140,13 @@ def build_settings_tab() -> html.Div:
                     ),
                 ],
                 className="settings-hero",
+            ),
+            _section(
+                "Subsystem Health",
+                [_build_subsystem_health()],
+                "Which subsystems registered at startup. Every subsystem is wired "
+                "inside a guard so the app always boots, which means a broken tab "
+                "is otherwise silent — this is where it becomes visible.",
             ),
             _section(
                 "Market Data",

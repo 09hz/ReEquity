@@ -43,10 +43,6 @@ def _json_safe(value: Any) -> Any:
     return str(value)
 
 
-def _json_text(value: Any) -> str:
-    return json.dumps(_json_safe(value), sort_keys=True, allow_nan=False)
-
-
 def _write_reports(repo: Path, result_payload: dict[str, Any], loop_id: str, theme: str) -> dict[str, str]:
     date_part = datetime.now().astimezone().strftime("%Y-%m-%d")
     out_dir = repo / "Live" / "data" / "research_loop" / "reports" / date_part
@@ -227,154 +223,68 @@ def _db_imports():
     return load_database_config, connect_database, migrate_quant_schema
 
 
-def _raw_connection(db: Any) -> Any:
-    for attr in ("conn", "connection", "_conn", "_connection"):
-        if hasattr(db, attr):
-            return getattr(db, attr)
-    return db
-
-
-def _db_module(conn: Any) -> str:
-    return str(getattr(conn.__class__, "__module__", ""))
-
-
-def _is_postgres(conn: Any) -> bool:
-    mod = _db_module(conn).lower()
-    return "psycopg" in mod or "postgres" in mod
-
-
-def _placeholder(conn: Any) -> str:
-    return "%s" if _is_postgres(conn) else "?"
-
-
-def _quote_ident(name: str) -> str:
-    safe = "".join(ch for ch in str(name) if ch.isalnum() or ch == "_")
-    if not safe:
-        raise ValueError("empty identifier")
-    return f'"{safe}"'
-
-
-def _execute(conn: Any, sql: str, params: tuple[Any, ...] = ()):
-    if hasattr(conn, "execute"):
-        return conn.execute(sql, params)
-    cur = conn.cursor()
-    cur.execute(sql, params)
-    return cur
-
-
-def _rollback(conn: Any) -> None:
-    try:
-        conn.rollback()
-    except Exception:
-        pass
-
-
-def _table_columns(conn: Any, table: str) -> dict[str, str]:
-    """Return {column_name: declared_type}. Works for SQLite and best-effort PostgreSQL."""
-    columns: dict[str, str] = {}
-
-    try:
-        cur = _execute(conn, f"PRAGMA table_info({_quote_ident(table)})")
-        for row in cur.fetchall():
-            # SQLite rows: cid, name, type, notnull, dflt_value, pk
-            name = row[1] if not isinstance(row, dict) else row.get("name")
-            col_type = row[2] if not isinstance(row, dict) else row.get("type", "")
-            if name:
-                columns[str(name)] = str(col_type or "")
-        if columns:
-            return columns
-    except Exception:
-        _rollback(conn)
-
-    try:
-        ph = _placeholder(conn)
-        cur = _execute(
-            conn,
-            "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = " + ph,
-            (table,),
-        )
-        for row in cur.fetchall():
-            if isinstance(row, dict):
-                name = row.get("column_name")
-                col_type = row.get("data_type", "")
-            else:
-                name = row[0]
-                col_type = row[1] if len(row) > 1 else ""
-            if name:
-                columns[str(name)] = str(col_type or "")
-    except Exception:
-        _rollback(conn)
-
-    return columns
-
-
-def _adapt_value_for_db(conn: Any, value: Any) -> Any:
-    if isinstance(value, (dict, list, tuple)):
-        if _is_postgres(conn):
-            try:
-                from psycopg.types.json import Jsonb
-                return Jsonb(_json_safe(value))
-            except Exception:
-                return _json_text(value)
-        return _json_text(value)
-    return value
-
-
-def _insert_compatible(conn: Any, table: str, values: dict[str, Any]) -> tuple[bool, str]:
-    columns = _table_columns(conn, table)
-    if not columns:
-        return False, f"{table}: table not found or no readable columns"
-
-    # Avoid overriding auto-increment PKs named id.
-    usable: dict[str, Any] = {}
-    lower_to_actual = {name.lower(): name for name in columns}
-
-    for key, value in values.items():
-        actual = lower_to_actual.get(str(key).lower())
-        if actual and actual.lower() != "id":
-            usable[actual] = value
-
-    # If older tables use generic names, map core fields safely.
-    alias_pairs = [
-        ("run_id", "experiment_id"),
-        ("name", "experiment_name"),
-        ("type", "module"),
-        ("payload_json", "metrics"),
-        ("metadata_json", "details"),
-        ("config_json", "config"),
-        ("params_json", "parameters"),
-        ("created", "created_at"),
-        ("timestamp", "created_at"),
-    ]
-    for target, source in alias_pairs:
-        actual = lower_to_actual.get(target.lower())
-        if actual and actual.lower() != "id" and actual not in usable and source in values:
-            usable[actual] = values[source]
-
-    if not usable:
-        return False, f"{table}: no compatible columns among {sorted(columns)}"
-
-    names = list(usable.keys())
-    placeholders = ", ".join([_placeholder(conn)] * len(names))
-    sql = f"INSERT INTO {_quote_ident(table)} ({', '.join(_quote_ident(name) for name in names)}) VALUES ({placeholders})"
-    params = tuple(_adapt_value_for_db(conn, usable[name]) for name in names)
-
-    try:
-        _execute(conn, sql, params)
-        return True, f"{table}: inserted {len(names)} columns"
-    except Exception as exc:
-        _rollback(conn)
-        return False, f"{table}: {type(exc).__name__}: {exc}"
+# The hand-rolled SQL layer was DELETED on 2026-11-28 (bd ReEquity-e9s.5,
+# owner decision): _raw_connection, _placeholder, _quote_ident, _execute,
+# _rollback, _table_columns, _adapt_value_for_db and _insert_compatible —
+# 138 lines whose only consumer was _persist_to_quant_schema.
+#
+# They made the Research Loop a SECOND, independent writer of the typed quant
+# schema alongside services/quant_schema/repository.py: one concept, two
+# implementations, which is AGENTS.md rule 6. Every schema change had to be
+# made twice, and because nothing compared the two paths they could diverge in
+# silence. An audit was needed to find this at all — the bead tracking the
+# schema's producers credited them to code that had already been deleted and
+# missed this module entirely.
+#
+# _insert_compatible also guessed: it introspected the live table's columns,
+# aliased names it did not find (run_id->experiment_id, payload_json->metrics,
+# ...) and inserted whatever happened to match, so a row could be reported as
+# "inserted" while carrying almost none of its join keys. Its stated
+# justification — legacy tables lacking the typed columns — is handled properly
+# by migrate_quant_schema -> _upgrade_legacy_tables (migrations.py:415), which
+# ALTER TABLEs the missing columns in for every backend before any insert.
+#
+# Persistence now goes through the typed helpers. Do not reintroduce SQL here:
+# tests/test_research_loop_persistence.py fails on any INSERT statement outside
+# repository.py.
 
 
 def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
-    """Persist using schema-compatible inserts.
+    """Persist a research loop through the TYPED repository helpers.
 
-    This avoids failures when an older Data Catalog table named experiment_runs
-    already exists without the newer typed Quant Schema column experiment_id.
+    bd ReEquity-e9s.5. This used to build its own INSERT statements via
+    ``_insert_compatible``, which made the Research Loop a second, independent
+    writer of the typed quant schema alongside
+    ``quant_schema/repository.py`` — two implementations of one concept
+    (AGENTS.md rule 6). Every schema change had to be made twice and the two
+    paths could diverge silently.
+
+    The row STRUCTURE is deliberately unchanged, and
+    tests/test_research_loop_persistence.py pins it: one experiment_run for the
+    loop, one strategy_run per candidate, one backtest_run per candidate PER
+    SYMBOL, one walk_forward_run per candidate, a conditional
+    data_quality_event per candidate, and one universe_run carrying the
+    ranking. That shape is why this is not routed through ``capture_api``: one
+    capture call writes at most one row per table plus its own artifact, so it
+    would either collapse N x M rows into one or invent N experiments.
+
+    ``_insert_compatible``'s column-aliasing defence is not reimplemented here.
+    It justified itself against legacy tables missing the typed columns, and
+    ``migrate_quant_schema`` -> ``_upgrade_legacy_tables``
+    (migrations.py:415) now ALTER TABLEs those columns in for every backend,
+    before any insert below runs.
     """
     try:
         load_database_config, connect_database, migrate_quant_schema = _db_imports()
+        from services.quant_schema.repository import (
+            insert_backtest_run,
+            insert_data_quality_event,
+            insert_experiment_run,
+            insert_strategy_run,
+            insert_universe_run,
+            insert_walk_forward_run,
+        )
+
         db_config = load_database_config(repo_root=str(repo), backend=result.config.backend)
         artifact_id = result.report_paths.get("json", result.loop_id)
 
@@ -387,174 +297,154 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
             except Exception as exc:
                 messages.append(f"migration warning: {type(exc).__name__}: {exc}")
 
-            conn = _raw_connection(db)
-
-            experiment_values = {
-                "experiment_id": result.loop_id,
-                "run_id": result.loop_id,
-                "module": "research_loop",
-                "experiment_name": f"Research Loop: {result.config.theme}",
-                "name": f"Research Loop: {result.config.theme}",
-                "status": result.status,
-                "config": result.config.to_dict(),
-                "config_json": result.config.to_dict(),
-                "artifact_id": artifact_id,
-                "created_at": result.started_at,
-                "updated_at": result.finished_at,
-            }
-            ok, msg = _insert_compatible(conn, "experiment_runs", experiment_values)
-            messages.append(msg)
-            inserted += int(ok)
+            insert_experiment_run(
+                db,
+                experiment_id=result.loop_id,
+                module="research_loop",
+                experiment_name=f"Research Loop: {result.config.theme}",
+                status=result.status,
+                started_at=result.started_at,
+                finished_at=result.finished_at,
+                config=result.config.to_dict(),
+                artifact_id=artifact_id,
+                commit=False,
+            )
+            inserted += 1
 
             for evaluation in result.evaluations:
                 candidate = evaluation.candidate
-                primary_symbol = (candidate.symbols or result.config.normalized_symbols() or ["MULTI"])[0]
+                primary_symbol = (
+                    candidate.symbols or result.config.normalized_symbols() or ["MULTI"]
+                )[0]
                 strategy_run_id = f"strat_{candidate.candidate_id}"
 
-                strategy_values = {
-                    "strategy_run_id": strategy_run_id,
-                    "run_id": strategy_run_id,
-                    "experiment_id": result.loop_id,
-                    "artifact_id": artifact_id,
-                    "strategy_name": candidate.strategy_name,
-                    "name": candidate.strategy_name,
-                    "strategy_family": candidate.strategy_family,
-                    "family": candidate.strategy_family,
-                    "symbol": primary_symbol,
-                    "timeframe": candidate.timeframe,
-                    "parameters": candidate.parameters,
-                    "params_json": candidate.parameters,
-                    "status": evaluation.status,
-                    "created_at": evaluation.evaluated_at,
-                }
-                ok, msg = _insert_compatible(conn, "strategy_runs", strategy_values)
-                messages.append(msg)
-                inserted += int(ok)
+                insert_strategy_run(
+                    db,
+                    strategy_run_id=strategy_run_id,
+                    experiment_id=result.loop_id,
+                    artifact_id=artifact_id,
+                    strategy_name=candidate.strategy_name,
+                    strategy_family=candidate.strategy_family,
+                    symbol=primary_symbol,
+                    timeframe=candidate.timeframe,
+                    parameters=candidate.parameters,
+                    status=evaluation.status,
+                    created_at=evaluation.evaluated_at,
+                    commit=False,
+                )
+                inserted += 1
 
                 for symbol_result in evaluation.symbol_results:
-                    bt_id = f"bt_{candidate.candidate_id}_{symbol_result.symbol}"
-                    metrics = {
-                        "profit_factor": symbol_result.profit_factor,
-                        "data_quality": symbol_result.data_quality,
-                        "warnings": symbol_result.warnings,
-                        "candidate_score": evaluation.score,
-                        "simulation_only": True,
-                        "proxy_evaluation": True,
-                    }
-                    backtest_values = {
-                        "backtest_run_id": bt_id,
-                        "run_id": bt_id,
-                        "strategy_run_id": strategy_run_id,
-                        "experiment_id": result.loop_id,
-                        "artifact_id": artifact_id,
-                        "symbol": symbol_result.symbol,
-                        "strategy_name": candidate.strategy_name,
-                        "timeframe": candidate.timeframe,
-                        "sharpe": symbol_result.sharpe,
-                        "max_drawdown": symbol_result.max_drawdown,
-                        "win_rate": symbol_result.win_rate,
-                        "total_return": symbol_result.total_return,
-                        "trade_count": symbol_result.trade_count,
-                        "profit_factor": symbol_result.profit_factor,
-                        "status": evaluation.status,
-                        "metrics": metrics,
-                        "payload_json": metrics,
-                        "created_at": evaluation.evaluated_at,
-                    }
-                    ok, msg = _insert_compatible(conn, "backtest_runs", backtest_values)
-                    messages.append(msg)
-                    inserted += int(ok)
+                    insert_backtest_run(
+                        db,
+                        backtest_run_id=f"bt_{candidate.candidate_id}_{symbol_result.symbol}",
+                        strategy_run_id=strategy_run_id,
+                        experiment_id=result.loop_id,
+                        artifact_id=artifact_id,
+                        symbol=symbol_result.symbol,
+                        strategy_name=candidate.strategy_name,
+                        timeframe=candidate.timeframe,
+                        total_return=symbol_result.total_return,
+                        sharpe=symbol_result.sharpe,
+                        max_drawdown=symbol_result.max_drawdown,
+                        win_rate=symbol_result.win_rate,
+                        profit_factor=symbol_result.profit_factor,
+                        trade_count=symbol_result.trade_count,
+                        status=evaluation.status,
+                        metrics={
+                            "profit_factor": symbol_result.profit_factor,
+                            "data_quality": symbol_result.data_quality,
+                            "warnings": symbol_result.warnings,
+                            "candidate_score": evaluation.score,
+                            "simulation_only": True,
+                            "evaluation_source": evaluation.aggregate_metrics.get(
+                                "evaluation_source"
+                            ),
+                        },
+                        created_at=evaluation.evaluated_at,
+                        commit=False,
+                    )
+                    inserted += 1
 
-                wf_id = f"wf_{candidate.candidate_id}"
-                walk_values = {
-                    "walk_forward_run_id": wf_id,
-                    "run_id": wf_id,
-                    "experiment_id": result.loop_id,
-                    "artifact_id": artifact_id,
-                    "symbol": primary_symbol,
-                    "strategy_name": candidate.strategy_name,
-                    "timeframe": candidate.timeframe,
-                    "window_count": evaluation.walk_forward_metrics.get("window_count", 3),
-                    "avg_sharpe": evaluation.walk_forward_metrics.get("avg_sharpe", 0.0),
-                    "pass_rate": evaluation.walk_forward_metrics.get("pass_rate", 0.0),
-                    "stability_score": evaluation.walk_forward_metrics.get("stability_score", 0.0),
-                    "status": evaluation.status,
-                    "metrics": {**evaluation.walk_forward_metrics, "simulation_only": True, "proxy_evaluation": True},
-                    "payload_json": {**evaluation.walk_forward_metrics, "simulation_only": True, "proxy_evaluation": True},
-                    "created_at": evaluation.evaluated_at,
-                }
-                ok, msg = _insert_compatible(conn, "walk_forward_runs", walk_values)
-                messages.append(msg)
-                inserted += int(ok)
+                insert_walk_forward_run(
+                    db,
+                    walk_forward_run_id=f"wf_{candidate.candidate_id}",
+                    experiment_id=result.loop_id,
+                    artifact_id=artifact_id,
+                    symbol=primary_symbol,
+                    strategy_name=candidate.strategy_name,
+                    timeframe=candidate.timeframe,
+                    window_count=evaluation.walk_forward_metrics.get("window_count", 3),
+                    avg_sharpe=evaluation.walk_forward_metrics.get("avg_sharpe", 0.0),
+                    max_drawdown=evaluation.walk_forward_metrics.get("max_drawdown"),
+                    pass_rate=evaluation.walk_forward_metrics.get("pass_rate", 0.0),
+                    stability_score=evaluation.walk_forward_metrics.get("stability_score", 0.0),
+                    status=evaluation.status,
+                    metrics={
+                        **evaluation.walk_forward_metrics,
+                        "simulation_only": True,
+                    },
+                    commit=False,
+                )
+                inserted += 1
 
                 if evaluation.warnings or evaluation.rejection_reasons:
-                    dq_id = f"dq_{candidate.candidate_id}"
-                    details = {
-                        "warnings": evaluation.warnings,
-                        "rejection_reasons": evaluation.rejection_reasons,
-                        "simulation_only": True,
-                        "proxy_evaluation": True,
-                    }
-                    dq_values = {
-                        "event_id": dq_id,
-                        "run_id": dq_id,
-                        "artifact_id": artifact_id,
-                        "symbol": ",".join(candidate.symbols),
-                        "dataset_name": "research_loop_proxy",
-                        "severity": "warn" if evaluation.status == "PASS" else "info",
-                        "event_type": "research_loop_filter",
-                        "message": "; ".join((evaluation.rejection_reasons or evaluation.warnings)[:5]),
-                        "details": details,
-                        "metadata_json": details,
-                        "created_at": evaluation.evaluated_at,
-                    }
-                    ok, msg = _insert_compatible(conn, "data_quality_events", dq_values)
-                    messages.append(msg)
-                    inserted += int(ok)
+                    insert_data_quality_event(
+                        db,
+                        event_id=f"dq_{candidate.candidate_id}",
+                        artifact_id=artifact_id,
+                        symbol=",".join(candidate.symbols),
+                        dataset_name="research_loop_proxy",
+                        severity="warn" if evaluation.status == "PASS" else "info",
+                        event_type="research_loop_filter",
+                        message="; ".join(
+                            (evaluation.rejection_reasons or evaluation.warnings)[:5]
+                        ),
+                        details={
+                            "warnings": evaluation.warnings,
+                            "rejection_reasons": evaluation.rejection_reasons,
+                            "simulation_only": True,
+                        },
+                        commit=False,
+                    )
+                    inserted += 1
 
-            ranking = [
-                {
-                    "strategy_name": ev.candidate.strategy_name,
-                    "strategy_family": ev.candidate.strategy_family,
-                    "score": ev.score,
-                    "status": ev.status,
-                }
-                for ev in sorted(result.evaluations, key=lambda item: item.score, reverse=True)
-            ]
-            uni_id = f"uni_{result.loop_id}"
-            universe_values = {
-                "universe_run_id": uni_id,
-                "run_id": uni_id,
-                "experiment_id": result.loop_id,
-                "artifact_id": artifact_id,
-                "universe_name": f"Research Loop Universe: {result.config.theme}",
-                "name": f"Research Loop Universe: {result.config.theme}",
-                "theme": result.config.theme,
-                "symbols": result.config.normalized_symbols(),
-                "symbols_json": result.config.normalized_symbols(),
-                "selected_count": len(result.survivors),
-                "ranking": ranking,
-                "payload_json": ranking,
-                "status": result.status,
-                "created_at": result.finished_at,
-            }
-            ok, msg = _insert_compatible(conn, "universe_runs", universe_values)
-            messages.append(msg)
-            inserted += int(ok)
+            insert_universe_run(
+                db,
+                universe_run_id=f"uni_{result.loop_id}",
+                experiment_id=result.loop_id,
+                artifact_id=artifact_id,
+                universe_name=f"Research Loop Universe: {result.config.theme}",
+                theme=result.config.theme,
+                symbols=result.config.normalized_symbols(),
+                selected_count=len(result.survivors),
+                ranking=[
+                    {
+                        "strategy_name": ev.candidate.strategy_name,
+                        "strategy_family": ev.candidate.strategy_family,
+                        "score": ev.score,
+                        "status": ev.status,
+                    }
+                    for ev in sorted(
+                        result.evaluations, key=lambda item: item.score, reverse=True
+                    )
+                ],
+                status=result.status,
+                commit=False,
+            )
+            inserted += 1
 
             try:
                 if hasattr(db, "commit"):
                     db.commit()
                 elif hasattr(db, "conn"):
                     db.conn.commit()
-                elif hasattr(conn, "commit"):
-                    conn.commit()
-            except Exception:
-                pass
+            except Exception as exc:
+                messages.append(f"commit warning: {type(exc).__name__}: {exc}")
 
         if inserted:
-            return f"PASS: inserted {inserted} compatible research rows"
-        return "WARN: no compatible quant rows inserted; " + " | ".join(messages[:8])
+            return f"PASS: inserted {inserted} typed research rows"
+        return "WARN: no quant rows inserted; " + " | ".join(messages[:8])
     except Exception as exc:
         return f"WARN: quant schema persist skipped: {type(exc).__name__}: {exc}"
 

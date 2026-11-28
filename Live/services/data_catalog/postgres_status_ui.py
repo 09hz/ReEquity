@@ -45,27 +45,31 @@ def build_postgres_status_panel():
             html.Details(
                 open=False,
                 children=[
-                    html.Summary("Local setup / repair database", className="surfaceTextWhite"),
+                    html.Summary(
+                        "Set up / repair database (command line)",
+                        className="surfaceTextWhite",
+                    ),
                     html.P(
-                        "Use this only for a local PostgreSQL server. The admin password is not saved.", className="data-library-muted"
+                        "Creating the database and role requires the PostgreSQL "
+                        "superuser password, which is deliberately NOT accepted "
+                        "here — a browser form sends it in the callback payload, "
+                        "where it can reach devtools and server logs.",
+                        className="data-library-muted",
                     ),
-                    html.Div(
-                        className="data-library-pg-grid",
-                        children=[
-                            html.Label("Admin user",className="surfaceTextWhite"),
-                            dcc.Input(id="data-library-pg-admin-user", type="text", value="postgres"),
-                            html.Label("Admin password", className="surfaceTextWhite"),
-                            dcc.Input(
-                                id="data-library-pg-admin-password",
-                                type="password",
-                                value="",
-                                placeholder="Type postgres admin password",
-                                debounce=True,
-
-                            ),
-                        ],
+                    html.P(
+                        "Provision from a terminal instead:",
+                        className="data-library-muted",
                     ),
-                    html.Button("Set up / repair PostgreSQL database", id="data-library-pg-setup-btn", n_clicks=0),
+                    html.Pre(
+                        "python -m services.data_catalog.postgres_provision --help",
+                        className="data-library-muted",
+                    ),
+                    html.P(
+                        "ReEquity is local-first and runs fully on SQLite with no "
+                        "PostgreSQL. This panel is only for operators who "
+                        "deliberately opted in.",
+                        className="data-library-muted",
+                    ),
                 ],
             ),
             html.Div(

@@ -1,4 +1,4 @@
-# PostgreSQL Setup for AlgoTrader
+# PostgreSQL Setup for ReEquity
 
 This project keeps SQLite as the local/default catalog and uses PostgreSQL as an optional research database for JSON/CSV ingestion.
 
@@ -10,17 +10,29 @@ Recommended local Windows stack:
 - DBeaver or pgAdmin
 - Python package: `psycopg[binary]`
 
-```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+```bash
+# from the repo root
+.venv/bin/python -m pip install "psycopg[binary]"
+```
 
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
-& $PY -m pip install "psycopg[binary]"
+On Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "psycopg[binary]"
 ```
 
 ## Create database, user, and schema
 
+Cross-platform (recommended):
+
+```bash
+cd Live
+python -m services.data_catalog.postgres_provision
+```
+
+Windows-only legacy helper:
+
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
 .\scripts\setup_postgres.ps1
 ```
 
@@ -33,22 +45,41 @@ Passwords are not written to the repo.
 
 ## Set runtime environment variables
 
+Export these (values are examples — use your own):
+
+```bash
+export ALGOTRADER_DB_BACKEND=postgres
+export ALGOTRADER_DB_HOST=localhost
+export ALGOTRADER_DB_PORT=5432
+export ALGOTRADER_DB_NAME=algotrader
+export ALGOTRADER_DB_USER=algotrader_app
+export ALGOTRADER_DB_SCHEMA=algotrader
+export ALGOTRADER_DB_PASSWORD=...   # or use a secrets manager
+```
+
+On Windows there is a helper that sets the same variables:
+
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
 .\scripts\set_postgres_env.ps1
 ```
 
-Then start Dash from the same PowerShell window:
+Then start Dash from the same shell, so it inherits them:
 
-```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\app.py"
+```bash
+cd Live
+../.venv/bin/python app.py
 ```
 
 ## Verify from CLI
 
+```bash
+cd Live
+python -m services.data_catalog.postgres_provision --dry-run
+```
+
+Windows-only legacy check:
+
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
 .\scripts\check_postgres.ps1
 ```
 
@@ -76,15 +107,41 @@ The Data Library tab includes a local PostgreSQL setup wizard.
 
 Use it for local development:
 
-1. Open Data Library.
-2. Expand **Connection settings**.
-3. Enter host, port, database, schema, app user, and app password.
-4. Click **Test Typed Credentials**.
-5. If the database/user/schema are not created yet, expand **Local setup / repair database**.
-6. Enter the postgres admin user/password.
-7. Click **Set up / repair PostgreSQL database**.
-8. Click **Ingest JSON/CSV to PostgreSQL**.
+1. Create the database and role **from a terminal** (this needs the PostgreSQL
+   superuser password, which the browser panel deliberately does not accept):
 
-Passwords typed into the browser are used for the current Dash callback request only. They are not saved to the repo, not saved in `.env`, and not stored in Dash `dcc.Store`.
+   ```bash
+   cd Live
+   python -m services.data_catalog.postgres_provision          # prompts for secrets
+   python -m services.data_catalog.postgres_provision --dry-run  # show the plan
+   ```
 
-For shared or hosted deployments, disable admin setup controls and use environment variables or a secrets manager instead.
+   For a non-interactive provisioning script, supply the secrets in the
+   environment instead — never on the command line, because argv is visible to
+   other users via `ps`:
+
+   ```bash
+   PGPASSWORD_SUPERUSER=... REEQUITY_APP_PASSWORD=... \
+     python -m services.data_catalog.postgres_provision --no-prompt
+   ```
+
+2. Open Data Library.
+3. Expand **Connection settings**.
+4. Enter host, port, database, schema, app user, and app password.
+5. Click **Test Typed Credentials**.
+6. Click **Ingest JSON/CSV to PostgreSQL**.
+
+The **app** password typed into the browser is used for the current Dash
+callback request only. It is passed per call to the database layer and is never
+written into `os.environ`, never saved to the repo or `.env`, and never stored
+in a Dash `dcc.Store`.
+
+The **superuser** password is never accepted in the browser at all. A Dash input
+sends its value in a normal callback payload, where it can be captured by
+browser devtools and server logs; and the previous implementation applied typed
+credentials by mutating process-global `os.environ`, which is not thread-safe
+while Dash serves callbacks concurrently — one request could observe another
+request's credentials. Both paths are gone (bd `ReEquity-5ut.6`).
+
+Remember that none of this is required: ReEquity is local-first and runs fully
+on SQLite. PostgreSQL is an opt-in for operators who want it.

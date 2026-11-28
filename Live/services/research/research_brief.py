@@ -14,6 +14,10 @@ class ResearchBrief:
     generated_at: str
     sources: list[dict[str, Any]] = field(default_factory=list)
     news: list[dict[str, Any]] = field(default_factory=list)
+    # Feeds that failed, on their own channel. These must never be merged into
+    # `news`: a failure used to be appended there as a now()-stamped pseudo-item
+    # and so became the freshest "evidence" in the brief. bd ReEquity-liz.1.
+    feed_errors: list[dict[str, Any]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -46,6 +50,18 @@ class ResearchBrief:
                 if url:
                     lines.append(f"  - URL: {url}")
 
+        if self.feed_errors:
+            # Report degraded coverage explicitly. Without this, a brief built
+            # during an outage is indistinguishable from a quiet news day.
+            lines.extend(["", "## Feed Failures (not evidence)"])
+            for err in self.feed_errors:
+                lines.append(
+                    f"- **{err.get('source', '')}** could not be fetched: "
+                    f"{err.get('error', '')}".rstrip()
+                )
+                if err.get("failed_at"):
+                    lines.append(f"  - Failed at: {err['failed_at']}")
+
         return "\n".join(lines).strip() + "\n"
 
     def to_ai_context(self, max_chars: int = 12000) -> str:
@@ -67,18 +83,36 @@ class ResearchBriefBuilder:
         title: str = "Research Context Brief",
     ) -> ResearchBrief:
         news: list[dict[str, Any]] = []
+        feed_errors: list[dict[str, Any]] = []
         if include_news:
-            news = [item.to_dict() for item in fetch_default_news(per_feed=per_feed)]
+            # fetch_default_news returns items and failures on SEPARATE
+            # channels. Feed outages must not land in `news`: they used to be
+            # appended as now()-stamped pseudo-items, so an outage became the
+            # freshest "evidence" in the brief. See bd ReEquity-liz.1.
+            fetched = fetch_default_news(per_feed=per_feed)
+            news = [item.to_dict() for item in fetched.items]
+            feed_errors = [err.to_dict() for err in fetched.errors]
+
+        notes = [
+            "Research context is advisory only and is not a trading signal.",
+            "The AI must not place orders or access broker/account tools.",
+            "Prefer primary/official sources for macro, filings and policy context.",
+            "News items can be incomplete or delayed; verify material facts before acting.",
+        ]
+        if feed_errors:
+            # Make degraded coverage visible to whoever reads the brief, rather
+            # than letting a silently short news list look like a quiet day.
+            failed = ", ".join(e["source"] for e in feed_errors)
+            notes.append(
+                f"COVERAGE WARNING: {len(feed_errors)} news feed(s) could not be "
+                f"fetched ({failed}). This brief is based on incomplete news."
+            )
 
         return ResearchBrief(
             title=title,
             generated_at=datetime.now().isoformat(timespec="seconds"),
             sources=self.registry.to_manifest(enabled_only=True),
             news=news,
-            notes=[
-                "Research context is advisory only and is not a trading signal.",
-                "The AI must not place orders or access broker/account tools.",
-                "Prefer primary/official sources for macro, filings and policy context.",
-                "News items can be incomplete or delayed; verify material facts before acting.",
-            ],
+            feed_errors=feed_errors,
+            notes=notes,
         )

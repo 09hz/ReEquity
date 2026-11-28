@@ -6,9 +6,9 @@ from typing import Any
 from dash import Input, Output, State, callback_context, html
 
 from services.data_catalog.postgres_setup_service import (
+    PostgresSetupResult,
+    connection_overrides,
     normalize_credentials,
-    setup_or_repair_database,
-    temporary_postgres_env,
     test_app_connection,
 )
 from services.data_catalog.postgres_status_service import get_postgres_status, env_setup_hint
@@ -110,10 +110,10 @@ def _setup_result_view(result):
 
 
 def _status_with_optional_typed_creds(creds, repo: Path, migrate: bool = True):
-    if creds.app_password:
-        with temporary_postgres_env(creds):
-            return get_postgres_status(repo_root=repo, migrate=migrate)
-    return get_postgres_status(repo_root=repo, migrate=migrate)
+    # Credentials are passed per call, never installed into os.environ.
+    # bd ReEquity-5ut.6.
+    overrides = connection_overrides(creds) if creds.app_password else None
+    return get_postgres_status(repo_root=repo, migrate=migrate, overrides=overrides)
 
 
 def register_postgres_status_callbacks(app):
@@ -128,7 +128,6 @@ def register_postgres_status_callbacks(app):
         Output("data-library-pg-skipped-summary", "children"),
         Input("data-library-pg-check-btn", "n_clicks"),
         Input("data-library-pg-test-typed-btn", "n_clicks"),
-        Input("data-library-pg-setup-btn", "n_clicks"),
         Input("data-library-pg-ingest-btn", "n_clicks"),
         State("data-library-pg-host", "value"),
         State("data-library-pg-port", "value"),
@@ -136,15 +135,12 @@ def register_postgres_status_callbacks(app):
         State("data-library-pg-schema", "value"),
         State("data-library-pg-app-user", "value"),
         State("data-library-pg-app-password", "value"),
-        State("data-library-pg-admin-user", "value"),
-        State("data-library-pg-admin-password", "value"),
         State("data-library-pg-max-json-bytes", "value"),
         State("data-library-pg-max-csv-rows", "value"),
     )
     def _v24_1_2_postgres_status(
         check_clicks,
         test_typed_clicks,
-        setup_clicks,
         ingest_clicks,
         host,
         port,
@@ -152,8 +148,6 @@ def register_postgres_status_callbacks(app):
         schema,
         app_user,
         app_password,
-        admin_user,
-        admin_password,
         max_json_bytes,
         max_csv_rows,
     ):
@@ -171,8 +165,6 @@ def register_postgres_status_callbacks(app):
             schema=schema,
             app_user=app_user,
             app_password=app_password,
-            admin_user=admin_user,
-            admin_password=admin_password,
         )
 
         setup_result = None
@@ -181,29 +173,21 @@ def register_postgres_status_callbacks(app):
         if triggered == "data-library-pg-test-typed-btn":
             setup_result = test_app_connection(creds)
 
-        elif triggered == "data-library-pg-setup-btn":
-            setup_result = setup_or_repair_database(creds)
-            if setup_result.ok:
-                try:
-                    with temporary_postgres_env(creds):
-                        status_after_setup = get_postgres_status(repo_root=repo, migrate=True)
-                    if status_after_setup.connected:
-                        action_message = "setup/repair complete; migration PASS"
-                except Exception as exc:
-                    action_message = f"setup done but migration failed: {type(exc).__name__}: {exc}"
-
         elif triggered == "data-library-pg-ingest-btn":
             if ingest_catalog_to_database is None:
                 action_message = "ingestion module unavailable"
             else:
                 try:
-                    with temporary_postgres_env(creds) if creds.app_password else _null_context():
-                        summary = ingest_catalog_to_database(
-                            repo_root=repo,
-                            backend="postgres",
-                            max_json_bytes=int(max_json_bytes or 5242880),
-                            max_csv_rows=int(max_csv_rows or 5000),
-                        )
+                    summary = ingest_catalog_to_database(
+                        repo_root=repo,
+                        backend="postgres",
+                        max_json_bytes=int(max_json_bytes or 5242880),
+                        max_csv_rows=int(max_csv_rows or 5000),
+                        # Per call, not via os.environ. bd ReEquity-5ut.6.
+                        overrides=connection_overrides(creds)
+                        if creds.app_password
+                        else None,
+                    )
                     action_message = (
                         f"ingestion {summary.status}: "
                         f"json={summary.json_ingested}, csv_datasets={summary.csv_datasets_ingested}, "

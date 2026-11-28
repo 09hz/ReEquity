@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 import sqlite3
+from collections.abc import Mapping
 from typing import Any
 import uuid
 
@@ -290,10 +291,10 @@ def _finish_run(db, summary: IngestionSummary, error_message: str | None = None)
     _execute(db, sql, (_now(), summary.status, summary.artifacts_seen, summary.json_ingested, summary.csv_datasets_ingested, summary.csv_rows_ingested, summary.skipped, summary.errors, error_message, summary.run_id))
 
 
-def ingest_catalog_to_database(repo_root: str | Path, backend: str | None = None, max_json_bytes: int = 5 * 1024 * 1024, max_csv_rows: int = 5000, limit: int | None = None) -> IngestionSummary:
+def ingest_catalog_to_database(repo_root: str | Path, backend: str | None = None, max_json_bytes: int = 5 * 1024 * 1024, max_csv_rows: int = 5000, limit: int | None = None, overrides: Mapping[str, Any] | None = None) -> IngestionSummary:
     repo = _repo_root(Path(repo_root))
     catalog, artifacts = load_catalog_artifacts(repo, extensions={"json", "csv"}, limit=limit)
-    config = load_database_config(repo_root=repo, backend=backend)
+    config = load_database_config(repo_root=repo, backend=backend, overrides=overrides)
 
     with connect_database(config) as db:
         migrate_database(db)
