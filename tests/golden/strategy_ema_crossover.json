@@ -1,0 +1,23 @@
+{
+  "background_count": 0,
+  "errors": [],
+  "line_keys": [
+    "fast",
+    "slow"
+  ],
+  "order_intent_count": 3,
+  "plots": [
+    "fast",
+    "slow"
+  ],
+  "sides": [
+    "BUY",
+    "SELL"
+  ],
+  "signal_count": 3,
+  "signal_indices": [
+    39,
+    55,
+    84
+  ]
+}

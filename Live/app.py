@@ -1252,10 +1252,19 @@ except Exception as _v23_4_data_library_error:
     print(f"v23.4 Data Library UI Integration failed: {_v23_4_data_library_error}")
 # --- end v23.4 Data Library UI Integration ---
 
-# BEGIN v24.6 direct producer wiring startup
-try:
-    from services.quant_schema.direct_producer_wiring import install_direct_producer_wiring
-    install_direct_producer_wiring()
-except Exception as _v24_6_direct_wiring_startup_exc:
-    print(f"[v24.6 direct producer wiring] startup disabled: {type(_v24_6_direct_wiring_startup_exc).__name__}: {_v24_6_direct_wiring_startup_exc}")
-# END v24.6 direct producer wiring startup
+# The "v24.6 direct producer wiring" block was DELETED on 2026-11-27.
+#
+# It called services.quant_schema.producer_runtime.wire_current_module(__name__,
+# globals()) at import time, monkey-patching this module so that EVERY run()
+# call silently wrote a JSON artifact to Live/data/managed_artifacts/ and
+# inserted experiment_runs + strategy_runs rows. One unguarded 25-test run
+# produced 102 artifacts and 102 rows in each table. It made this module impure,
+# depend upward on services/, and manufacture "research" records from tests and
+# scratch scripts indistinguishable from real runs.
+#
+# The owner's decision was to move capture to the ORCHESTRATION LAYER, which
+# knows whether a run is research or a smoke test. The explicit API already
+# exists: services.quant_schema.result_capture.capture_{backtest,universe,
+# walk_forward,auto_lab,strategy}_result(payload, context=...).
+# See bd ReEquity-0ih.9. Do not reintroduce import-time wiring here: AGENTS.md
+# rule 1 forbids appended wiring blocks and rule 6 forbids two mechanisms.

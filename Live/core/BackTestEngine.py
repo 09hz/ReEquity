@@ -446,10 +446,19 @@ class BackTestEngine:
 
         return float(min_drawdown * 100.0)
 
-# BEGIN v24.6 direct producer wiring
-try:
-    from services.quant_schema.producer_runtime import wire_current_module
-    wire_current_module(__name__, globals())
-except Exception as _v24_6_direct_wiring_exc:
-    print(f"[v24.6 direct producer wiring] disabled for {__name__}: {type(_v24_6_direct_wiring_exc).__name__}: {_v24_6_direct_wiring_exc}")
-# END v24.6 direct producer wiring
+# The "v24.6 direct producer wiring" block was DELETED on 2026-11-27.
+#
+# It called services.quant_schema.producer_runtime.wire_current_module(__name__,
+# globals()) at import time, monkey-patching this module so that EVERY run()
+# call silently wrote a JSON artifact to Live/data/managed_artifacts/ and
+# inserted experiment_runs + strategy_runs rows. One unguarded 25-test run
+# produced 102 artifacts and 102 rows in each table. It made this module impure,
+# depend upward on services/, and manufacture "research" records from tests and
+# scratch scripts indistinguishable from real runs.
+#
+# The owner's decision was to move capture to the ORCHESTRATION LAYER, which
+# knows whether a run is research or a smoke test. The explicit API already
+# exists: services.quant_schema.result_capture.capture_{backtest,universe,
+# walk_forward,auto_lab,strategy}_result(payload, context=...).
+# See bd ReEquity-0ih.9. Do not reintroduce import-time wiring here: AGENTS.md
+# rule 1 forbids appended wiring blocks and rule 6 forbids two mechanisms.
