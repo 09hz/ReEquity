@@ -68,6 +68,10 @@ deleted; never fix a failing test by editing the test; two implementations of
 one concept is a bug. Those rules exist because 35% of this repo's 204 patch
 notes are remedial — they encode specific mistakes already made here.
 
+**Scope (also in AGENTS.md):** ReEquity is a local-first equity *research* tool,
+not a broker. Never add order-placement code; broker links are market-data
+sources only. A stock install must run on SQLite with no PostgreSQL.
+
 ## Build & Test
 
 ```bash

@@ -140,6 +140,31 @@ like a working one. A line such as
 `data_library_self_test.py` — both write to the real catalog database at
 `Live/data/catalog/data_catalog.sqlite`.
 
+### Scope: a research tool, not a broker
+
+ReEquity is a **local-first equity research platform**. It is a tool for
+analysis, not a brokerage or execution system. Owner decision, 2026-11-27.
+
+This is a hard constraint on new code:
+
+- **Never add order placement.** No `place_order`, `submit_order`,
+  `market_order`, `limit_order`, or `bracket_order` paths. Two mechanisms
+  already enforce this and must keep passing:
+  `services/safety/ai_policy.py` (`can_place_order` *denies*) and
+  `services/ai/strategy_language_reference.py:45` (a regex that rejects those
+  calls in AI-generated strategy code).
+- **Broker connectivity is a market-data source only.** `RealTimeIB`
+  (`Live/app.py`) exists to pull quotes and bars. Do not grow order methods on
+  it.
+- **Local-first means no required server.** A stock install runs on SQLite with
+  no PostgreSQL. Artifact DB ingestion is therefore ON by default
+  (`ALGOTRADER_ARTIFACT_DB_INGEST=0` opts out). Never reintroduce a
+  Postgres-only gate on a feature that has a working SQLite path.
+- Prefer research surfaces (screening, factors, news, economic series) over
+  trade-ticket UI.
+
+Tracked as bd `ReEquity-8ez`.
+
 ### Naming
 
 ReEquity is the product name and the default everywhere a name is defaulted.

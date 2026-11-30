@@ -99,3 +99,7 @@ Live/run_autolab_csv_smoke.py
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+uv.lock
+pyproject.toml
+.coveragerc_walk
+.coverage_walk

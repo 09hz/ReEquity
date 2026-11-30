@@ -523,7 +523,6 @@ except Exception as _v23_4_1_data_library_error:
 # ReEquity-0ih.10 and AGENTS.md rule 6.
 
 
-# BEGIN v24.8.3 native quant dashboard tab
 # Rebuilt from docs/quant_dashboard.md (portable spec)
 try:
     import os as _v24_8_3_os
@@ -842,9 +841,8 @@ except Exception as _v24_8_3_native_quant_dashboard_exc:
         STATUS_FAILED,
         f"{type(_v24_8_3_native_quant_dashboard_exc).__name__}: {_v24_8_3_native_quant_dashboard_exc}",
     )
-# END v24.8.3 native quant dashboard tab
 
-# BEGIN v24.9.1 research loop controls in quant dashboard
+
 try:
     from dash import Input as _v24_9_1_Input
     from dash import Output as _v24_9_1_Output
@@ -971,6 +969,23 @@ try:
                             ],
                             className="dropdownInteriorValueBlack"
                         ),
+                        _v24_9_1_html.Label("Evaluation"),
+                        _v24_9_1_dcc.Dropdown(
+                            id="research-loop-evaluation-mode",
+                            value="hybrid_safe",
+                            clearable=False,
+                            searchable=False,
+                            # Values must match orchestrator.py's --evaluation-mode
+                            # choices and the modes evaluation_pipeline.py accepts;
+                            # an unrecognised mode there silently degrades to proxy
+                            # scoring with an "unknown_evaluation_mode" warning.
+                            options=[
+                                {"label": "Hybrid (real, proxy fallback)", "value": "hybrid_safe"},
+                                {"label": "Real engine required", "value": "real_required"},
+                                {"label": "Proxy only", "value": "proxy"},
+                            ],
+                            className="dropdownInteriorValueBlack"
+                        ),
                         _v24_9_1_html.Div(),
                         _v24_9_1_html.Button(
                             "Run Research Loop",
@@ -1022,16 +1037,22 @@ try:
             _v24_9_1_State("research-loop-symbols", "value"),
             _v24_9_1_State("research-loop-max-candidates", "value"),
             _v24_9_1_State("research-loop-backend", "value"),
+            _v24_9_1_State("research-loop-evaluation-mode", "value"),
             _v24_9_1_State("quant-dashboard-native-repo-root", "data"),
             _v24_9_1_State("quant-dashboard-native-refresh", "n_clicks"),
             prevent_initial_call=True,
         )
-        def _v24_9_1_run_loop_from_browser(n_clicks, theme, symbols_text, max_candidates, backend, repo_root, current_refresh_clicks):
+        def _v24_9_1_run_loop_from_browser(n_clicks, theme, symbols_text, max_candidates, backend, evaluation_mode, repo_root, current_refresh_clicks):
             if not n_clicks:
                 return "Ready.", "", current_refresh_clicks or 0
 
             symbols = _v24_9_1_parse_symbols(symbols_text)
             backend = backend if backend in {"sqlite", "postgres"} else "sqlite"
+            # Guard the same way as backend: evaluation_pipeline.py degrades an
+            # unrecognised mode to proxy scoring with only a warning, so an
+            # invalid value here would silently change what the run means.
+            if evaluation_mode not in {"proxy", "hybrid_safe", "real_required"}:
+                evaluation_mode = "hybrid_safe"
             try:
                 max_candidates = int(max_candidates or 10)
             except Exception:
@@ -1048,6 +1069,7 @@ try:
                 min_sharpe=0.25,
                 backend=backend,
                 mode="simulation_only",
+                evaluation_mode=evaluation_mode,
                 timeframe="1d",
                 repo_root=_v24_9_1_repo_root_from_store(repo_root),
             )
@@ -1131,138 +1153,38 @@ except Exception as _v24_9_1_research_loop_controls_exc:
         STATUS_FAILED,
         f"{type(_v24_9_1_research_loop_controls_exc).__name__}: {_v24_9_1_research_loop_controls_exc}",
     )
-# END v24.9.1 research loop controls in quant dashboard
 
-# bd ReEquity-37j.3. Printed BEFORE the __main__ guard so it is the last thing
-# a user sees before the server banner. Note that the v23.4 block below this
-# guard only runs on IMPORT (app.run blocks), so its records land after this
-# print — the Settings panel reads the live collector and does show them.
-# Tracked as bd ReEquity-68o.5.
+
+# bd ReEquity-37j.3. Printed immediately before the __main__ guard so it is the
+# last thing a user sees before the server banner. Nothing may follow the guard
+# (bd ReEquity-68o.5, pinned by tests/test_app_main_guard_is_last.py), so this
+# report is now complete for importers and runners alike — every subsystem has
+# already recorded by the time it prints.
 STARTUP_HEALTH.print_report()
 
 if __name__ == "__main__":
     app.run(debug=False)
 
-# --- v23.4 Data Library UI Integration ---
-try:
-    from dash import dcc as _v23_4_dcc, html as _v23_4_html
-    from ui.data_library_ui import build_data_library_layout as _v23_4_build_data_library_layout
-    from services.data_catalog.data_library_callbacks import register_data_library_callbacks as _v23_4_register_data_library_callbacks
-
-    def _v23_4_component_has_data_library(component):
-        stack = [component]
-        while stack:
-            item = stack.pop()
-            if item is None:
-                continue
-            if isinstance(item, (list, tuple)):
-                stack.extend(item)
-                continue
-            if getattr(item, "id", None) == "data-library-root":
-                return True
-            children = getattr(item, "children", None)
-            if isinstance(children, (list, tuple)):
-                stack.extend(children)
-            elif children is not None:
-                stack.append(children)
-        return False
-
-    def _v23_4_attach_to_first_tabs(component):
-        attached = {"done": False}
-
-        def _walk(value):
-            if value is None or attached["done"]:
-                return value
-            if isinstance(value, list):
-                return [_walk(item) for item in value]
-            if isinstance(value, tuple):
-                return tuple(_walk(item) for item in value)
-
-            if value.__class__.__name__ == "Tabs" and not _v23_4_component_has_data_library(value):
-                tab = _v23_4_dcc.Tab(
-                    label="Data Library",
-                    value="data-library",
-                    children=[_v23_4_build_data_library_layout()],
-                )
-                children = getattr(value, "children", None)
-                if children is None:
-                    value.children = [tab]
-                elif isinstance(children, (list, tuple)):
-                    value.children = [*list(children), tab]
-                else:
-                    value.children = [children, tab]
-                attached["done"] = True
-                return value
-
-            children = getattr(value, "children", None)
-            if isinstance(children, (list, tuple)):
-                try:
-                    value.children = [_walk(item) for item in children]
-                except Exception:
-                    pass
-            elif children is not None and not isinstance(children, str):
-                try:
-                    value.children = _walk(children)
-                except Exception:
-                    pass
-            return value
-
-        return _walk(component), attached["done"]
-
-    def _v23_4_attach_data_library(layout):
-        if _v23_4_component_has_data_library(layout):
-            return layout
-
-        try:
-            layout, attached_to_tabs = _v23_4_attach_to_first_tabs(layout)
-            if attached_to_tabs or _v23_4_component_has_data_library(layout):
-                return layout
-        except Exception:
-            pass
-
-        panel = _v23_4_build_data_library_layout()
-        try:
-            children = getattr(layout, "children", None)
-            if children is None:
-                layout.children = [panel]
-            elif isinstance(children, (list, tuple)):
-                layout.children = [*list(children), panel]
-            else:
-                layout.children = [children, panel]
-            return layout
-        except Exception:
-            return _v23_4_html.Div([layout, panel])
-
-    def _v23_4_wrap_layout_callable(fn):
-        if getattr(fn, "_v23_4_data_library_wrapped", False):
-            return fn
-
-        def _wrapped(*args, **kwargs):
-            return _v23_4_attach_data_library(fn(*args, **kwargs))
-
-        _wrapped.__name__ = getattr(fn, "__name__", "wrapped_data_library_layout")
-        _wrapped.__doc__ = getattr(fn, "__doc__", None)
-        _wrapped._v23_4_data_library_wrapped = True
-        return _wrapped
-
-    if "app" in globals():
-        if callable(getattr(app, "layout", None)):
-            app.layout = _v23_4_wrap_layout_callable(app.layout)
-        elif getattr(app, "layout", None) is not None:
-            app.layout = _v23_4_attach_data_library(app.layout)
-
-        _v23_4_register_data_library_callbacks(app)
-        STARTUP_HEALTH.record(
-            "DATA LIBRARY", STATUS_REGISTERED, "v23.4 trailing integration block"
-        )
-
-except Exception as _v23_4_data_library_error:
-    STARTUP_HEALTH.record(
-        "DATA LIBRARY",
-        STATUS_FAILED,
-        f"v23.4 trailing block: {type(_v23_4_data_library_error).__name__}: {_v23_4_data_library_error}",
-    )
-# --- end v23.4 Data Library UI Integration ---
+# The "v23.4 Data Library UI Integration" block was DELETED on 2026-11-28,
+# bd ReEquity-68o.5.
+#
+# It was a second, full copy of the Data Library tab injection — 120 lines
+# sitting AFTER the __main__ guard above. Because app.run() blocks for the life
+# of the server, that placement meant the block ran on `import app` and never
+# on `python Live/app.py`: the test suite was asserting against an app with an
+# extra integration layer that the user running the app never had.
+#
+# It was strictly less capable than the v23.4.1 block that remains at ~:349,
+# which does everything this one did and also patches app.validation_layout.
+# Its only effect was a second register_data_library_callbacks(app) call and
+# two more app.layout wrappings, both idempotent — which is why nothing ever
+# errored and nothing reported it. STARTUP_HEALTH.duplicates was built to make
+# that visible and now comes back empty.
+#
+# Do not reintroduce code below the __main__ guard, and do not add a third
+# Data Library wiring path: AGENTS.md rule 1 forbids appended wiring blocks and
+# rule 6 forbids two mechanisms for one concept. Collapsing the surviving
+# runtime injection into a declarative tab is bd ReEquity-68o.3.
 
 # The "v24.6 direct producer wiring" block was DELETED on 2026-11-27.
 #

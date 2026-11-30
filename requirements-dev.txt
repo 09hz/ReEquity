@@ -1,0 +1,8 @@
+# Development and test dependencies for ReEquity.
+# App dependencies live in Live/docs/requirements.txt.
+#
+# Install:  .venv/bin/python -m pip install -r requirements-dev.txt
+# Run:      .venv/bin/python -m pytest
+
+pytest==9.2.0
+coverage==7.17.5
