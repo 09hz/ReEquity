@@ -119,6 +119,148 @@ def test_self_test_does_not_touch_the_real_catalog(script, tmp_path):
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("script", SELF_TESTS)
+def test_self_test_treats_a_zero_byte_catalog_as_absent(script, tmp_path):
+    """A zero-byte database file is not a catalog.
+
+    The bd ReEquity-34h guard asked ``real_db.exists()``, which a zero-byte
+    file satisfies -- so the self-test would open it, the schema DDL would run,
+    and the manufactured nine-table catalog 34h existed to prevent would come
+    back. This is not hypothetical: any read path reaching ``sqlite3.connect()``
+    on that path plants exactly such a file, and the Quant Dashboard's
+    ``load_quant_dashboard()`` does (bd ReEquity-bx7). That is how it was
+    found -- a verification run planted the file and the sibling test above went
+    red on the next full suite run.
+
+    So stage the zero-byte case explicitly rather than waiting to be surprised
+    by it again.
+    """
+    target = LIVE_ROOT / script
+    if not target.exists():
+        pytest.skip(f"{script} no longer exists")
+
+    stashed = None
+    if REAL_DB.exists():
+        stashed = REAL_DB.parent / f"{REAL_DB.name}.pytest-stash-zero"
+        os.replace(REAL_DB, stashed)
+
+    try:
+        REAL_DB.parent.mkdir(parents=True, exist_ok=True)
+        REAL_DB.touch()
+        assert REAL_DB.stat().st_size == 0, "failed to stage the zero-byte case"
+
+        env = dict(os.environ)
+        env.update(
+            {
+                "ALGOTRADER_ENABLE_QUANT_WIRING": "0",
+                "ALGOTRADER_ENABLE_DIRECT_PRODUCER_WIRING": "0",
+                "ALGOTRADER_ARTIFACT_DB_INGEST": "0",
+                "MARKET_DATA_PROVIDER": "csv",
+                "PYTHONPATH": str(LIVE_ROOT),
+            }
+        )
+        proc = subprocess.run(
+            [sys.executable, script],
+            cwd=LIVE_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        grew_to = REAL_DB.stat().st_size if REAL_DB.exists() else 0
+        if REAL_DB.exists():
+            REAL_DB.unlink()
+    finally:
+        if stashed is not None:
+            os.replace(stashed, REAL_DB)
+
+    assert grew_to == 0, (
+        f"{script} wrote {grew_to} bytes into a zero-byte catalog at {REAL_DB}. "
+        "An empty file is not a catalog: it must be treated as absent, not "
+        "opened and populated with a schema (bd ReEquity-34h, bd ReEquity-bx7). "
+        "Guard on exists() AND st_size > 0.\n"
+        f"--- stdout ---\n{proc.stdout[-2000:]}"
+    )
+    assert proc.returncode == 0, (
+        f"{script} exited {proc.returncode} with a zero-byte catalog\n"
+        f"--- stdout ---\n{proc.stdout[-2000:]}\n--- stderr ---\n{proc.stderr[-2000:]}"
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("script", SELF_TESTS)
+def test_self_test_does_not_create_an_absent_catalog(script, tmp_path):
+    """The absent case, exercised deliberately instead of by luck.
+
+    ``test_self_test_does_not_touch_the_real_catalog`` above only reaches the
+    ABSENT branch on a machine that happens not to have a catalog yet. On the
+    maintainer's checkout the 372 MB database exists, so the branch never ran
+    and the defect in bd ReEquity-34h hid for a full session: ``do_scan=False``
+    writes no ROWS but still creates the file and its nine-table schema, so a
+    fresh install got a catalog manufactured by a test run.
+
+    This test forces the branch by moving the database aside with ``os.replace``
+    -- atomic, O(1) on one filesystem, and cheaper and safer than the 372 MB
+    ``shutil.copy2`` the sibling test performs -- and restores it in a
+    ``finally`` so an assertion failure cannot leave the user without a catalog.
+    """
+    target = LIVE_ROOT / script
+    if not target.exists():
+        pytest.skip(f"{script} no longer exists")
+
+    stashed = None
+    if REAL_DB.exists():
+        stashed = REAL_DB.parent / f"{REAL_DB.name}.pytest-stash"
+        os.replace(REAL_DB, stashed)
+
+    try:
+        assert not REAL_DB.exists(), "failed to stage the absent-catalog case"
+
+        env = dict(os.environ)
+        env.update(
+            {
+                "ALGOTRADER_ENABLE_QUANT_WIRING": "0",
+                "ALGOTRADER_ENABLE_DIRECT_PRODUCER_WIRING": "0",
+                "ALGOTRADER_ARTIFACT_DB_INGEST": "0",
+                "MARKET_DATA_PROVIDER": "csv",
+                "PYTHONPATH": str(LIVE_ROOT),
+            }
+        )
+        proc = subprocess.run(
+            [sys.executable, script],
+            cwd=LIVE_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        created = REAL_DB.exists()
+        size = REAL_DB.stat().st_size if created else 0
+        if created:
+            REAL_DB.unlink()
+    finally:
+        if stashed is not None:
+            os.replace(stashed, REAL_DB)
+
+    assert not created, (
+        f"{script} CREATED the real catalog at {REAL_DB} ({size} bytes) when it "
+        "did not exist. Opening the store runs its schema DDL, so a read-only "
+        "query is not side-effect free on a fresh install (bd ReEquity-34h). "
+        "Check the path exists before querying it.\n"
+        f"--- stdout ---\n{proc.stdout[-2000:]}"
+    )
+    assert proc.returncode == 0, (
+        f"{script} exited {proc.returncode} with the catalog absent\n"
+        f"--- stdout ---\n{proc.stdout[-2000:]}\n--- stderr ---\n{proc.stderr[-2000:]}"
+    )
+    assert "NOT written" not in proc.stdout or "does not exist" in proc.stdout, (
+        f"{script} claims it read the real catalog, but there was none to read. "
+        "A test that misreports what it touched is worse than one that fails.\n"
+        f"--- stdout ---\n{proc.stdout[-2000:]}"
+    )
+
+
+@pytest.mark.slow
 def test_agents_md_warning_matches_reality():
     """Documentation drift guard, pointing the other way than usual.
 

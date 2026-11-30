@@ -60,6 +60,7 @@ def main() -> int:
         sys.path.insert(0, str(live_root))
 
     from ui.data_library_ui import build_data_library_layout
+    from services.data_catalog.storage import default_data_catalog_paths
     from services.data_catalog.data_library_queries import (
         get_artifact_preview,
         query_artifacts,
@@ -83,21 +84,42 @@ def main() -> int:
         print(f"Data Library layout missing IDs: {sorted(missing)}")
         return 4
 
-    # Query the REAL catalog read-only (do_scan=False never writes). If it is
-    # empty we must NOT scan the real tree to populate it - that mutates the
-    # user's catalog at Live/data/catalog/data_catalog.sqlite as a side effect
-    # of running a test (bd ReEquity-5ut.5). Exercise the query layer against a
-    # synthetic tree instead, which tests the same code on data we own.
-    result = refresh_or_scan_catalog(live_root=live_root, do_scan=False, limit=25)
-    if "counts" not in result or "artifacts" not in result:
-        print(f"Bad refresh result: {result}")
-        return 5
+    # Query the REAL catalog read-only, but ONLY if it already exists.
+    #
+    # do_scan=False never writes ROWS, which is what bd ReEquity-5ut.5 fixed.
+    # It does not follow that the call is side-effect free: opening the store
+    # creates the sqlite file and runs its schema DDL, so on a checkout where
+    # Live/data/catalog/data_catalog.sqlite is absent this line MANUFACTURED a
+    # 100 KB nine-table catalog for the user while printing "the real catalog
+    # was read but NOT written" (bd ReEquity-34h). Absent must stay absent.
+    #
+    # The test asks "is there a catalog?", not "is there a file?", and those
+    # differ: a zero-byte data_catalog.sqlite is not a catalog, but it does
+    # satisfy exists(), so the guard below would open it and the DDL would run
+    # after all. Zero-byte files are not hypothetical here - any read path that
+    # reaches sqlite3.connect() on that path plants one, and the Quant
+    # Dashboard's load_quant_dashboard() does exactly that (bd ReEquity-bx7).
+    real_db = default_data_catalog_paths(live_root)["db_path"]
+    real_catalog_read = real_db.exists() and real_db.stat().st_size > 0
+    if real_catalog_read:
+        result = refresh_or_scan_catalog(live_root=live_root, do_scan=False, limit=25)
+        if "counts" not in result or "artifacts" not in result:
+            print(f"Bad refresh result: {result}")
+            return 5
+    else:
+        print(f"No catalog at {real_db}; not creating one.")
+        result = {"counts": {}, "artifacts": []}
 
     artifacts = result.get("artifacts", [])
     scanned_root = live_root
+    real_catalog_note = (
+        "The real catalog was read but NOT written."
+        if real_catalog_read
+        else "The real catalog does not exist and was NOT created."
+    )
 
     if not artifacts:
-        print("Real catalog is empty; exercising the query layer on a synthetic tree.")
+        print("Real catalog is empty or absent; exercising the query layer on a synthetic tree.")
         with tempfile.TemporaryDirectory(
             prefix="data_library_self_test_", ignore_cleanup_errors=True
         ) as tmp:
@@ -146,7 +168,7 @@ def main() -> int:
             print(f"artifact_count_visible: {len(artifacts)}")
             print(f"catalog_counts: {result.get('counts')}")
             print(f"first_artifact: {artifacts[0].get('file_name')}")
-            print("The real catalog was read but NOT written.")
+            print(real_catalog_note)
             print("No files were moved or deleted.")
             return 0
 
@@ -159,7 +181,7 @@ def main() -> int:
     print(f"artifact_count_visible: {len(artifacts)}")
     print(f"catalog_counts: {result.get('counts')}")
     print(f"first_artifact: {artifacts[0].get('file_name')}")
-    print("The real catalog was read but NOT written.")
+    print(real_catalog_note)
     print("No files were moved or deleted.")
     print("Research/simulation only. No broker calls or trade execution were made.")
     return 0
