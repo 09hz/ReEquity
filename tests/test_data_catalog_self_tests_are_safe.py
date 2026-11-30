@@ -264,25 +264,30 @@ def test_self_test_does_not_create_an_absent_catalog(script, tmp_path):
 def test_agents_md_warning_matches_reality():
     """Documentation drift guard, pointing the other way than usual.
 
-    Once the scripts are safe, AGENTS.md's "do not run these" warning is stale
-    and will mislead the next person into leaving the defect in place. This
-    fails while the warning still names scripts that no longer offend, so the
-    doc gets corrected rather than silently rotting.
+    While the scripts were unsafe, AGENTS.md's "do not run these" warning was
+    correct. Now that the two tests above prove they confine their writes to a
+    TemporaryDirectory, that warning is actively harmful: it tells the next
+    person the defect is still there, so nobody removes the workaround.
+
+    The owner approved the correction on 2026-11-30 (bd ReEquity-5ut.5), so
+    this is now an assertion rather than a skip. It guards both directions --
+    the stale claim must not come back, and the paragraph must keep saying the
+    scripts are safe.
     """
     agents = REPO_ROOT / "AGENTS.md"
     if not agents.exists():
         pytest.skip("AGENTS.md not present")
 
     text = agents.read_text(encoding="utf-8", errors="replace")
-    if "both write to the real catalog database" not in text:
-        return  # already corrected
 
-    pytest.skip(
-        "AGENTS.md still says data_catalog/self_test.py and "
-        "data_library_self_test.py write to the real catalog, but the two "
-        "tests above now prove they do not. AGENTS.md is a protected "
-        "agent-instruction file, so this correction needs the owner's "
-        "explicit approval and is NOT applied automatically "
-        "(bd ReEquity-5ut.5). Once the paragraph is corrected this test goes "
-        "green on its own and will then guard against the claim coming back."
+    assert "both write to the real catalog database" not in text, (
+        "AGENTS.md claims the data_catalog self-tests write to the real "
+        "catalog. The two tests above prove they do not. If someone "
+        "reintroduced that write, those tests fail instead -- so this is doc "
+        "drift, and the paragraph should be corrected (bd ReEquity-5ut.5)."
+    )
+    assert "are\nsafe to run" in text or "are safe to run" in text, (
+        "the AGENTS.md paragraph about the data_catalog self-tests should "
+        "state that they are safe to run; it appears to have been reworded "
+        "into something this guard no longer recognises"
     )

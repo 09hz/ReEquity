@@ -68,9 +68,12 @@ deleted; never fix a failing test by editing the test; two implementations of
 one concept is a bug. Those rules exist because 35% of this repo's 204 patch
 notes are remedial — they encode specific mistakes already made here.
 
-**Scope (also in AGENTS.md):** ReEquity is a local-first equity *research* tool,
-not a broker. Never add order-placement code; broker links are market-data
-sources only. A stock install must run on SQLite with no PostgreSQL.
+**Scope (also in AGENTS.md):** ReEquity is an equity *research* tool, not a
+broker. Never add order-placement code; broker links are market-data sources
+only. A stock install must run on SQLite with no PostgreSQL — "local-first"
+constrains **storage**, not market data. IBKR is a required dependency by owner
+decision (2026-11-30), so the app needing a reachable TWS/IB Gateway at boot is
+intended, not a bug to fix; see bd ReEquity-37j.12.
 
 ## Build & Test
 
@@ -90,8 +93,11 @@ sources only. A stock install must run on SQLite with no PostgreSQL.
 `suppress_callback_exceptions=True`, so a substantially broken app looks like a
 working one. `[X] callback registration skipped: ...` is a failure.
 
-**Do not run** `Live/services/data_catalog/self_test.py` or
-`data_library_self_test.py` — they write to the real catalog database.
+`Live/services/data_catalog/self_test.py` and `data_library_self_test.py` are
+safe to run; both now confine their writes to a `TemporaryDirectory`. They did
+write to the real catalog until bd ReEquity-5ut.5 fixed them, and
+`tests/test_data_catalog_self_tests_are_safe.py` enforces it mechanically now.
+See AGENTS.md for the detail.
 
 ## Architecture Overview
 

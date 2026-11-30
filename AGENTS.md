@@ -136,9 +136,22 @@ smoke test, plus a manual pass over any affected tab. Afterwards check
 like a working one. A line such as
 `[NEWSROOM] callback registration skipped: ...` is a failure, not a notice.
 
-**Do not run** `Live/services/data_catalog/self_test.py` or
-`data_library_self_test.py` — both write to the real catalog database at
-`Live/data/catalog/data_catalog.sqlite`.
+`Live/services/data_catalog/self_test.py` and `data_library_self_test.py` are
+safe to run. Both confine their writes to a synthetic tree in a
+`TemporaryDirectory`.
+
+This paragraph previously said not to run them because they wrote to the real
+catalog at `Live/data/catalog/data_catalog.sqlite`. That was true and is no
+longer (bd ReEquity-5ut.5): `self_test.py` used to finish by running
+`scan_data_folder(live_root)` against the live store while asserting nothing,
+and `data_library_self_test.py` re-ran the scan with `do_scan=True` whenever the
+real catalog came back empty — which is exactly a fresh install. Both are fixed.
+
+`tests/test_data_catalog_self_tests_are_safe.py` now enforces this
+mechanically, because a warning in a document cannot stop anyone. It snapshots
+the real database first and restores it if the hash changes, so a regression is
+reported rather than left on disk. If you reintroduce a write to the live
+catalog from a self-test, that test fails.
 
 ### Scope: a research tool, not a broker
 
@@ -156,10 +169,21 @@ This is a hard constraint on new code:
 - **Broker connectivity is a market-data source only.** `RealTimeIB`
   (`Live/app.py`) exists to pull quotes and bars. Do not grow order methods on
   it.
-- **Local-first means no required server.** A stock install runs on SQLite with
-  no PostgreSQL. Artifact DB ingestion is therefore ON by default
+- **IBKR is a required dependency, by design.** Owner decision, 2026-11-30.
+  ReEquity is built to run against Interactive Brokers for market data, so a
+  stock install needs a reachable TWS or IB Gateway. `Live/app.py` connecting
+  to `127.0.0.1:4001` at import, and raising `RuntimeError` from
+  `rt.start(...)` when nothing answers, is **intended behaviour and not a bug**
+  — do not "fix" it by defaulting `MARKET_DATA_PROVIDER` to `csv`, by making
+  the connection lazy, or by swallowing the error to let the app boot
+  degraded. Filed and closed as by-design in bd ReEquity-37j.12.
+  `MARKET_DATA_PROVIDER=csv` exists for tests and offline development, which is
+  what the boot smoke test uses; it is not the shipping default.
+- **Local-first refers to storage, not to market data.** A stock install runs on
+  SQLite with no PostgreSQL. Artifact DB ingestion is therefore ON by default
   (`ALGOTRADER_ARTIFACT_DB_INGEST=0` opts out). Never reintroduce a
-  Postgres-only gate on a feature that has a working SQLite path.
+  Postgres-only gate on a feature that has a working SQLite path. This rule has
+  never meant "no external dependency" — see the IBKR rule above.
 - Prefer research surfaces (screening, factors, news, economic series) over
   trade-ticket UI.
 
