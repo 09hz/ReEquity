@@ -11,6 +11,70 @@ from services.market_data.ibkr_provider import IBKRMarketDataProvider
 IBKR_PROVIDER_NAMES = {"ibkr", "ib", "interactive_brokers", "interactive-brokers"}
 CSV_PROVIDER_NAMES = {"csv", "local", "file", "files"}
 
+# The shipping default is IB Gateway's paper port. IBKR is a required
+# dependency by design (AGENTS.md), so these defaults must keep pointing at a
+# real local gateway - they are not placeholders to be softened.
+DEFAULT_IBKR_HOST = "127.0.0.1"
+DEFAULT_IBKR_PORT = 4001
+
+
+class IBKRSettingsError(ValueError):
+    """Raised when IBKR connection settings are present but unusable."""
+
+
+def get_ibkr_connection_settings(
+    env: "dict[str, str] | None" = None,
+) -> "tuple[str, int, int | None]":
+    """Return (host, port, client_id) for the IBKR connection.
+
+    Reads IBKR_HOST, IBKR_PORT and IBKR_CLIENT_ID. Live/ui/settings_ui.py has
+    always DISPLAYED these three as configuration, but nothing read them: the
+    connection target was hardcoded as RealTimeIB(host="127.0.0.1", port=4001)
+    in Live/app.py, so the Settings panel showed values that had no effect.
+    See bd ReEquity-04q and bd ReEquity-37j.5.
+
+    client_id is None when unset, which preserves RealTimeIB's existing
+    behaviour of picking a random id to avoid colliding with another client.
+
+    A malformed port or client id RAISES rather than falling back to the
+    default. Silently ignoring a typo would connect to a different gateway
+    than the operator configured and report success - the same class of
+    failure as booting degraded, which AGENTS.md forbids.
+    """
+    source = os.environ if env is None else env
+
+    host = str(source.get("IBKR_HOST") or DEFAULT_IBKR_HOST).strip() or DEFAULT_IBKR_HOST
+
+    raw_port = str(source.get("IBKR_PORT") or "").strip()
+    if raw_port:
+        try:
+            port = int(raw_port)
+        except ValueError:
+            raise IBKRSettingsError(
+                f"IBKR_PORT={raw_port!r} is not an integer. Expected a TWS or IB "
+                f"Gateway port, e.g. {DEFAULT_IBKR_PORT} (Gateway paper), 4002 "
+                "(Gateway live), 7497 (TWS paper) or 7496 (TWS live)."
+            ) from None
+        if not 1 <= port <= 65535:
+            raise IBKRSettingsError(
+                f"IBKR_PORT={port} is outside the valid TCP port range 1-65535."
+            )
+    else:
+        port = DEFAULT_IBKR_PORT
+
+    raw_client = str(source.get("IBKR_CLIENT_ID") or "").strip()
+    if raw_client:
+        try:
+            client_id = int(raw_client)
+        except ValueError:
+            raise IBKRSettingsError(
+                f"IBKR_CLIENT_ID={raw_client!r} is not an integer."
+            ) from None
+    else:
+        client_id = None
+
+    return host, port, client_id
+
 
 def get_market_data_provider_name(default: str = "ibkr") -> str:
     """

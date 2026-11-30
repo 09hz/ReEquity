@@ -8,6 +8,11 @@ from typing import Any
 
 from dash import html
 
+from services.market_data.provider_factory import (
+    IBKRSettingsError,
+    get_ibkr_connection_settings,
+)
+
 
 TRUE_VALUES = {"1", "true", "yes", "y", "on", "enabled"}
 
@@ -118,9 +123,30 @@ def build_settings_tab() -> html.Div:
 
     provider = _env("MARKET_DATA_PROVIDER", "ibkr")
     csv_root = _env("CSV_MARKET_DATA_ROOT", "cache/replay")
-    ibkr_host = _env("IBKR_HOST", "127.0.0.1")
-    ibkr_port = _env("IBKR_PORT", "4001")
-    ibkr_client = _env("IBKR_CLIENT_ID", "")
+
+    # Show the EFFECTIVE connection settings, resolved by the same function
+    # Live/app.py uses, so this panel cannot drift from what the app actually
+    # connects to. These three rows used to be read straight from the
+    # environment with their defaults duplicated here, while app.py ignored
+    # them entirely and hardcoded 127.0.0.1:4001 - the panel described a
+    # configuration that did not exist. See bd ReEquity-04q, bd ReEquity-37j.5.
+    ibkr_settings_error = ""
+    try:
+        ibkr_host, ibkr_port_int, ibkr_client_id = get_ibkr_connection_settings()
+        ibkr_host = str(ibkr_host)
+        ibkr_port = str(ibkr_port_int)
+        ibkr_client = (
+            str(ibkr_client_id)
+            if ibkr_client_id is not None
+            else "random per session"
+        )
+    except IBKRSettingsError as exc:
+        # The Settings tab is where an operator comes to diagnose exactly this,
+        # so it must render the problem rather than fail to load.
+        ibkr_settings_error = str(exc)
+        ibkr_host = _env("IBKR_HOST", "127.0.0.1")
+        ibkr_port = _env("IBKR_PORT", "4001")
+        ibkr_client = _env("IBKR_CLIENT_ID", "") or "random per session"
 
     llm_provider = _env("LLM_PROVIDER", "none")
     llm_base_url = _env("LLM_BASE_URL", "not configured")
@@ -155,7 +181,8 @@ def build_settings_tab() -> html.Div:
                     _setting_row("CSV cache root", csv_root),
                     _setting_row("IBKR host", ibkr_host),
                     _setting_row("IBKR port", ibkr_port),
-                    _setting_row("IBKR client ID", ibkr_client or "not configured"),
+                    _setting_row("IBKR client ID", ibkr_client),
+                ] + ([_setting_row("IBKR settings error", ibkr_settings_error)] if ibkr_settings_error else []) + [
                     _setting_row("Tradier token", _masked_status("TRADIER_ACCESS_TOKEN"), "Masked; never shown in browser."),
                 ],
                 "Provider selection and local data paths.",

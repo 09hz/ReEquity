@@ -184,11 +184,18 @@ with `MARKET_DATA_PROVIDER`:
 
 A `tradier` name is recognised and deliberately raises; it is not available.
 
-IBKR connection parameters are currently hardcoded in `Live/app.py` as
-`127.0.0.1:4001` (the common IB Gateway port). The Settings tab displays
-`IBKR_HOST`, `IBKR_PORT` and `IBKR_CLIENT_ID`, but no module reads those
-variables today, so changing them has no effect. Enable socket API clients in
-TWS/IB Gateway and confirm your account's market-data permissions.
+IBKR connection parameters are read from `IBKR_HOST`, `IBKR_PORT` and
+`IBKR_CLIENT_ID`. The defaults are `127.0.0.1:4001` (IB Gateway paper), which
+is what a stock install connects to when none of the three is set. Common
+alternatives are `4002` (Gateway live), `7497` (TWS paper) and `7496` (TWS
+live). `IBKR_CLIENT_ID` is optional — when unset, a random client id is chosen
+per session so the app does not collide with another API client. A malformed
+`IBKR_PORT` or `IBKR_CLIENT_ID` fails loudly rather than falling back to the
+default, so a typo cannot silently connect you to a different gateway; the
+Settings tab shows the effective values and surfaces such an error inline.
+
+Enable socket API clients in TWS/IB Gateway and confirm your account's
+market-data permissions.
 
 IBKR references: [market-data subscriptions](https://www.interactivebrokers.com/campus/ibkr-api-page/market-data-subscriptions/),
 [market-data pricing](https://www.interactivebrokers.com/en/pricing/market-data-pricing.php).
@@ -343,8 +350,6 @@ and be imported declaratively by `Live/app.py` rather than appended to it.
   windows and stress configurations.
 - Research Loop results may be proxy-evaluated rather than engine-evaluated; check
   `evaluation_source` on the persisted row.
-- `IBKR_HOST` / `IBKR_PORT` / `IBKR_CLIENT_ID` are displayed in Settings but not
-  yet consumed; the connection target is hardcoded in `Live/app.py`.
 - The platform targets equities.
 
 ## Safety and disclaimer

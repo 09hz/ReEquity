@@ -45,6 +45,7 @@ from config import (
 from core.RealTime import RealTimeIB, TIMEFRAME_MAP
 from services.market_data.provider_factory import (
     build_market_data_provider,
+    get_ibkr_connection_settings,
     get_market_data_provider_name,
 )
 from core.ReplayModule import ReplayEngine
@@ -81,7 +82,8 @@ market_data_provider_name = get_market_data_provider_name(default="ibkr")
 # RealTimeIB is still constructed for IBKR mode and for local symbol/company
 # metadata compatibility. In CSV/local mode, the IBKR network connection is
 # not started, so replay development can run without TWS/Gateway.
-rt = RealTimeIB(host="127.0.0.1", port=4001)
+ibkr_host, ibkr_port, ibkr_client_id = get_ibkr_connection_settings()
+rt = RealTimeIB(host=ibkr_host, port=ibkr_port, client_id=ibkr_client_id)
 
 if market_data_provider_name == "ibkr":
     rt.start(DEFAULT_SYMBOL, DEFAULT_TIMEFRAME)
