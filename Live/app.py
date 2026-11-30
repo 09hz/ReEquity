@@ -524,7 +524,7 @@ except Exception as _v23_4_1_data_library_error:
 
 
 # BEGIN v24.8.3 native quant dashboard tab
-# Rebuilt from docs/quant_dashboard_audit.md (portable spec)
+# Rebuilt from docs/quant_dashboard.md (portable spec)
 try:
     import os as _v24_8_3_os
     from pathlib import Path as _v24_8_3_Path

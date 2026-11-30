@@ -71,22 +71,13 @@ current_strategy_context.json\n\n# Local research/newsroom exports\n/research_br
 # Research Autolab generated data/artifacts
 Live/data/autolab_bars/
 Live/data/autolab_macro/
+Live/data/market_bars
+Live/data/research_loop
 !Live/data/nasdaq_symbol_names_filled.csv
 !Live/data/nasdaq_tickers_simple.txt
 
 
-Live/data/autolab_results/autolab_results.json
-Live/data/autolab_results/autolab_macro_results.json
-Live/autolab_baseline_results.json
-Live/autolab_overlay_comparison.json
-Live/autolab_overlay_comparison.md
-Live/autolab_overlay_comparison.csv
-Live/data/autolab_comparison/autolab_ui_overlay_comparison.json
-Live/data/autolab_comparison/autolab_ui_overlay_comparison.csv
-Live/data/autolab_report/autolab_detailed_report.md
-Live/data/autolab_payload/autolab_detailed_payload.json
-Live/data/autolab_journal/autolab_strategy_journal.csv
-Live/autolab_strategy_cards/
+
 Live/data/catalog/
 .agents
 docs/.context
@@ -95,16 +86,6 @@ docs/.context
 Live/download_autolab_bars.py
 Live/download_fred_macro.py
 Live/run_autolab_csv_smoke.py
-
-
-# Research Autolab generated/local data folders
-Live/data/autolab_bars/
-Live/data/autolab_comparison/
-Live/data/autolab_journal/
-Live/data/autolab_macro/
-Live/data/autolab_payload/
-Live/data/autolab_report/
-Live/data/autolab_results/
 
 # Local symbol universe files
 .env.local

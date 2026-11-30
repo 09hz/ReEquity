@@ -4,7 +4,7 @@ DEFAULT_SYMBOL = "MSFT"
 DEFAULT_TIMEFRAME = "1 min"
 DEFAULT_REPLAY_SPEED = 1.0
 DEFAULT_REPLAY_INDEX = 100
-APP_TITLE = "Quant Lab"
+APP_TITLE = "ReEquity"
 UI_INTERVAL_MS = 500
 
 # Historical snippet kept for reference during the replay buffering refactor.

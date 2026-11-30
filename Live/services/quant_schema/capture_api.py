@@ -6,8 +6,9 @@ import-time hook.
 
 Why this module exists
 ----------------------
-Capture used to happen by monkey-patching. Three separate mechanisms grew up,
-and all three are now deleted:
+Capture used to happen by monkey-patching. Three separate mechanisms grew up.
+The two implicit ones below are now deleted; the third is this module, which is
+the surviving explicit mechanism:
 
 * ``v24.5 broad runtime hooks`` (``runtime_wiring.install_quant_output_hooks``)
   wrapped any function whose NAME contained "backtest" / "walk_forward" /

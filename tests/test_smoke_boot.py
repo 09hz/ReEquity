@@ -62,13 +62,15 @@ KNOWN_ORPHANS: set[str] = set()
 
 
 @pytest.fixture(scope="module")
-def app_module():
-    """Import Live/app.py once, with IBKR autostart disabled."""
-    os.environ.setdefault("MARKET_DATA_PROVIDER", "csv")
-    try:
-        import app as app_module  # noqa: PLC0415  (Live/ is on sys.path via pyproject)
-    except Exception as exc:  # pragma: no cover - this IS the failure we report
-        pytest.fail(f"Live/app.py failed to import: {type(exc).__name__}: {exc}")
+def app_module(app_module):
+    """Pass through the session-scoped ``app_module`` fixture in tests/conftest.py.
+
+    Not a second import, deliberately: importing ``Live/app.py`` registers every
+    subsystem into the module-level ``STARTUP_HEALTH`` singleton, so a second
+    import path would make duplicate-registration assertions depend on test
+    ordering. Overriding the name here keeps this file's test signatures
+    unchanged while there is exactly one imported copy suite-wide.
+    """
     return app_module
 
 
@@ -316,20 +318,15 @@ def test_startup_health_covers_the_known_subsystems(app_module):
     assert not missing, f"these subsystems are no longer health-checked: {sorted(missing)}"
 
 
-def test_data_library_double_wiring_is_reported_not_hidden(app_module):
-    """Pins a KNOWN defect so it stays visible. bd ReEquity-68o.3 / 68o.5.
-
-    app.py wires the Data Library twice, and the second block sits AFTER the
-    __main__ guard — so it runs on IMPORT (here) but never when a user runs
-    `python Live/app.py`. The duplicate is therefore expected in this test and
-    absent in production, which is itself the defect 68o.5 tracks.
-
-    When that bead is fixed, this test should fail on the duplicate list going
-    empty. At that point DELETE this test rather than relaxing it.
-    """
-    duplicates = app_module.STARTUP_HEALTH.duplicates
-
-    assert duplicates == ["DATA LIBRARY"], (
-        f"expected the known Data Library double-wiring to be reported, got "
-        f"{duplicates!r}. If bd ReEquity-68o.5 was fixed, delete this test."
-    )
+# REMOVED 2026-11-28: test_data_library_double_wiring_is_reported_not_hidden.
+#
+# It was a deliberate ratchet asserting STARTUP_HEALTH.duplicates ==
+# ["DATA LIBRARY"], to keep the known double-wiring visible, and its own
+# docstring said to DELETE it rather than relax it once bd ReEquity-68o.5
+# landed. The post-__main__-guard Data Library block is gone, so the duplicate
+# list is empty and the invariant moved to where it belongs:
+#
+#   tests/test_app_main_guard_is_last.py
+#     ::TestImportWiresEachSubsystemOnce::test_no_subsystem_registers_twice_on_import
+#
+# Re-asserting it here as well would be two tests for one concept.

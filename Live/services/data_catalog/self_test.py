@@ -48,15 +48,19 @@ def main() -> int:
             print(counts)
             return 4
 
-    real_store = DataCatalogStore(default_data_catalog_paths(live_root)["db_path"])
-    real_result = scan_data_folder(live_root, store=real_store)
+    # DELIBERATELY NO REAL-TREE SCAN (bd ReEquity-5ut.5).
+    #
+    # This used to end by running scan_data_folder(live_root) against the real
+    # catalog at Live/data/catalog/data_catalog.sqlite and printing the counts.
+    # That step asserted NOTHING - it could not fail and did not gate the exit
+    # code - while writing rows to the user's live database every time anyone
+    # ran the self-test. The synthetic scan above already proves the scanner,
+    # the store and the counts work, on data this test owns and cleans up.
+    #
+    # If you want to index the real tree, that is an action, not a test: use
+    # the Data Library UI's Scan control or call scan_data_folder directly.
     print("v23.3 Data Catalog self-test: PASS")
-    print(f"real_scan_status: {real_result['status']}")
-    print(f"real_files_seen: {real_result['files_seen']}")
-    print(f"real_files_indexed: {real_result['files_indexed']}")
-    print(f"real_files_skipped: {real_result['files_skipped']}")
-    print(f"real_artifact_type_counts: {real_result['artifact_type_counts']}")
-    print(f"real_catalog_counts: {real_store.counts()}")
+    print("Synthetic tree only; the real catalog was neither read nor written.")
     print("No files were moved or deleted.")
     print("Research/simulation only. No broker calls or trade execution were made.")
     return 0

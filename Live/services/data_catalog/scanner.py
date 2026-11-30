@@ -97,17 +97,97 @@ def _skip(path: Path) -> bool:
     return path.suffix.lower() in SKIP_SUFFIXES
 
 
+# How much serialized JSON a single artifact "preview" may occupy.
+#
+# This bound exists because its absence cost 352 MB. _json_preview used to cap
+# the NUMBER of top-level keys at 20 while keeping each value whole, so an Auto
+# Lab experiment_run.json with one 11 MB "results" array was stored complete -
+# in a column storage.py stamps `payload_status = "preview_only"`. 123 such
+# rows took the owner's catalog to 372 MB (bd ReEquity-2ii).
+#
+# 64 KB is far more than the Data Library's preview pane renders and still
+# leaves the file's shape legible.
+JSON_PREVIEW_MAX_CHARS = 65_536
+
+_TRUNCATION_NOTE = "__truncated__"
+
+
+def _fits(value) -> bool:
+    try:
+        return len(json.dumps(value)) <= JSON_PREVIEW_MAX_CHARS
+    except (TypeError, ValueError):
+        return False
+
+
+def _shrink(value, budget: int):
+    """Return a representation of `value` that serializes within `budget`.
+
+    Containers are shortened element-wise and long strings clipped, so the
+    SHAPE of the data survives even when the volume cannot. Anything dropped is
+    replaced by a marker containing the word "truncated", because a silently
+    clipped preview is indistinguishable from the real payload.
+    """
+    if budget <= 0:
+        return _TRUNCATION_NOTE
+
+    if isinstance(value, str):
+        if len(value) <= budget:
+            return value
+        keep = max(budget - 40, 0)
+        return value[:keep] + f"...[truncated, {len(value)} chars total]"
+
+    if isinstance(value, dict):
+        out = {}
+        used = 0
+        for key, item in value.items():
+            if used >= budget:
+                out[_TRUNCATION_NOTE] = f"{len(value) - len(out)} more keys truncated"
+                break
+            share = max((budget - used) // 2, 64)
+            shrunk = _shrink(item, share)
+            out[str(key)] = shrunk
+            used = len(json.dumps(out))
+        return out
+
+    if isinstance(value, list):
+        out = []
+        used = 0
+        for item in value:
+            if used >= budget:
+                out.append(f"...[truncated, {len(value)} items total]")
+                break
+            share = max((budget - used) // 2, 64)
+            out.append(_shrink(item, share))
+            used = len(json.dumps(out))
+        return out
+
+    # Numbers, booleans and None are already small.
+    return value
+
+
+def _bounded_preview(value):
+    if _fits(value):
+        return value
+    shrunk = _shrink(value, JSON_PREVIEW_MAX_CHARS)
+    if _fits(shrunk):
+        return shrunk
+    # Last resort: describe rather than store.
+    return {
+        _TRUNCATION_NOTE: f"payload truncated; type {type(value).__name__}"
+    }
+
+
 def _json_preview(path: Path):
     try:
         obj = json.loads(path.read_text(encoding="utf-8", errors="replace"))
         if isinstance(obj, dict):
             keys = [str(k) for k in list(obj.keys())[:100]]
             preview = {k: obj[k] for k in list(obj.keys())[:20]}
-            return "object", keys, preview, ""
+            return "object", keys, _bounded_preview(preview), ""
         if isinstance(obj, list):
             keys = [str(k) for k in obj[0].keys()] if obj and isinstance(obj[0], dict) else []
-            return "array", keys[:100], obj[:20], ""
-        return type(obj).__name__, [], obj, ""
+            return "array", keys[:100], _bounded_preview(obj[:20]), ""
+        return type(obj).__name__, [], _bounded_preview(obj), ""
     except Exception as exc:
         return "", [], {}, str(exc)
 

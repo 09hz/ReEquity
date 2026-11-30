@@ -66,3 +66,9 @@ Live/cache/
 venv/
 .venv/
 .ai
+
+data
+data/market_bars
+data/research_loop
+!data/nasdaq_tickers_simple.txt
+!data/nasdaq_symbol_names_filled.csv

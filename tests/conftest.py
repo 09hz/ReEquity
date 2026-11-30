@@ -3,27 +3,33 @@
 Live/ is placed on sys.path by the ``pythonpath`` setting in pyproject.toml,
 mirroring how Live/app.py imports (``from callbacks import ...``).
 
-CRITICAL — read before adding a test that touches Live/core/ or Live/app.py.
+WHY THE ENV GUARDS BELOW STILL EXIST — read before removing them.
 
-The core engines are NOT side-effect free. `Live/core/StrategyEngine.py:1496`
-and `Live/core/BackTestEngine.py:449` each carry an appended
-"# BEGIN v24.6 direct producer wiring" block that calls
-`services.quant_schema.producer_runtime.wire_current_module(__name__, globals())`
-at import time. That monkey-patches the module so that EVERY call to
-`StrategyEngine.run()` / `BackTestEngine.run()`:
+The guards are a BELT-AND-BRACES measure, not a live necessity. The mechanism
+they were written against is gone: ``Live/core/StrategyEngine.py`` and
+``Live/core/BackTestEngine.py`` used to carry an appended
+"# BEGIN v24.6 direct producer wiring" block that called
+``producer_runtime.wire_current_module()`` at import time, monkey-patching the
+module so that EVERY ``run()`` call wrote a JSON artifact and inserted
+``experiment_runs`` + ``strategy_runs`` rows. One unguarded 25-test run
+produced 102 artifacts and 102 rows in each of two tables.
 
-  * writes a JSON artifact under Live/data/managed_artifacts/
-  * inserts a row into Live/data/catalog/artifact_writer.sqlite
-  * runs the quant-schema migration and inserts experiment_runs +
-    strategy_runs rows into Live/data/catalog/data_catalog.sqlite
+Those blocks were deleted from the engines in commit ``182052b`` ("Retored and
+remove code that was not being used by the Autolab"), and the three wiring
+modules behind them — ``producer_runtime.py``, ``direct_producer_wiring.py``
+and ``runtime_wiring.py`` — were deleted in commit ``d940de6`` (2026-11-28).
+Capture is now explicit and lives in the orchestration layer:
+``services.quant_schema.capture_api.capture_research_run(reason=..., source=...)``.
+``tests/test_core_purity.py:65-66`` asserts the engines write nothing with
+these guards REMOVED, and ``tests/test_capture_api.py:163`` asserts no
+module-level ``wire_current_module`` call exists anywhere.
 
-An unguarded run of this suite therefore pollutes real project data with fake
-experiments — the same defect this project already tracks for the Data Library
-self-tests (bd ReEquity-5ut.5). The env vars below are set BEFORE any Live
-module is imported, which is why they live at module scope here rather than in
-a fixture. Do not move them into a fixture.
-
-Tracked as bd ReEquity-0ih.9.
+So why keep them? Because ``ALGOTRADER_ARTIFACT_DB_INGEST`` is genuinely live
+(``artifact_writer.py:169`` reads it as an opt-OUT kill switch), and because
+``capture_api.capture_enabled()`` reads both ``ALGOTRADER_ENABLE_*`` variables
+— a test that triggers a real capture path would otherwise write to the user's
+catalog. They are set at module scope rather than in a fixture because they
+must be in place before any Live import. Do not move them into a fixture.
 """
 from __future__ import annotations
 
@@ -73,6 +79,24 @@ def assert_no_persistence_side_effects():
         "The v24.6 direct producer wiring is active. Check the env guards at "
         "the top of tests/conftest.py (bd ReEquity-0ih.9)."
     )
+
+
+@pytest.fixture(scope="session")
+def app_module():
+    """Import ``Live/app.py`` once per session, with IBKR autostart disabled.
+
+    Shared here rather than per test module because the import has real side
+    effects: it builds the Dash app, registers every subsystem, and constructs
+    ``RealTimeIB``. Two module-scoped copies would still hit the ``sys.modules``
+    cache, but they would also hide which test first paid for the import — and
+    ``STARTUP_HEALTH`` is populated exactly once, so any test asserting on it
+    needs the same instance everyone else saw.
+    """
+    try:
+        import app as app_module  # noqa: PLC0415  (Live/ is on sys.path via pyproject)
+    except Exception as exc:  # pragma: no cover - this IS the failure we report
+        pytest.fail(f"Live/app.py failed to import: {type(exc).__name__}: {exc}")
+    return app_module
 
 
 @pytest.fixture(scope="session")

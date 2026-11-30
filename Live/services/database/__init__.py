@@ -1,4 +1,4 @@
-"""Optional database backend for AlgoTrader research data.
+"""Optional database backend for ReEquity research data.
 
 Research/simulation only. No broker integration or order execution.
 """
