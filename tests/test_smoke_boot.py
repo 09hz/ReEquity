@@ -305,7 +305,9 @@ def test_startup_health_covers_the_known_subsystems(app_module):
         "STRATEGY AI CONTEXT",
         "NEWSROOM",
         "WATCH LIVE GUARD",
-        "WATCH LIVE/REPLAY GUARD",
+        # "WATCH LIVE/REPLAY GUARD" removed 2026-11-30 (bd ReEquity-pfw): the
+        # subsystem it named was deleted, not merely unregistered. See
+        # tests/test_watch_replay_controls.py for the guards that keep it gone.
         "RESEARCH ANALYST",
         "RESEARCH AUTOLAB",
         "AI AUTO LAB",

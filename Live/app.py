@@ -351,12 +351,14 @@ with STARTUP_HEALTH.guard("WATCH LIVE GUARD"):
 
     register_watch_live_guard_callbacks(app)
 
-with STARTUP_HEALTH.guard("WATCH LIVE/REPLAY GUARD"):
-    from services.watch.live_replay_guard_callbacks import (
-        register_live_replay_guard_callbacks,
-    )
-
-    register_live_replay_guard_callbacks(app)
+# REMOVED 2026-11-30 (bd ReEquity-pfw): the "WATCH LIVE/REPLAY GUARD"
+# registration of services/watch/live_replay_guard_callbacks.py. That module
+# imported a name the market calendar never defined, so its guard failed open
+# on every request and had never disabled anything. Repairing the import would
+# have ACTIVATED it and disabled the replay date-range controls during every
+# weekday session, which is the inverse of bd ReEquity-xi0. Owner chose
+# deletion. A real Live/Replay mode toggle, if ever wanted, is bd ReEquity-pfw
+# option (b) and must key off explicit UI state, not the market calendar.
 
 with STARTUP_HEALTH.guard("RESEARCH ANALYST"):
     from services.ai.research_analyst_callbacks import register_research_analyst_callbacks
