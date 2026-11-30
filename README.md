@@ -1,392 +1,363 @@
-# Quant Lab
+# ReEquity
 
-Quant Lab is a local Python and Dash quantitative research platform for market visualization, historical replay, strategy scripting, backtesting, walk-forward validation, paper-trading simulation, structured market research, and experiment management.
+ReEquity is a local-first equity and macro research platform built in Python and
+Dash. It runs on one machine, from one command, against local caches and public
+official-source APIs. It is a tool for analysis: screening market history,
+pulling evidence from official economic and filing sources, building structured
+research briefs, scripting and backtesting strategy ideas in simulation, and
+persisting the results as searchable experiments.
 
-> **Research and simulation only.** The research, Auto Lab, walk-forward, and paper-review workflows do not place live broker orders. This project is not financial advice and is not production trading infrastructure.
+**ReEquity is not a brokerage and not an execution system.** It cannot place
+orders. Broker connectivity exists only as a market-data source. Two mechanisms
+in the code enforce this: `Live/services/safety/ai_policy.py`, whose
+`can_place_order()` returns a denial on every path, and a regex in
+`Live/services/ai/strategy_language_reference.py` that rejects `place_order`,
+`submit_order`, `market_order`, `limit_order` and `bracket_order` in generated
+strategy code. Strategy, paper-trading and Auto Lab results are simulations.
 
-## Current Application
+This project is not financial advice.
 
-The main application runs from `Live/app.py` and provides one browser-based workspace with these tabs:
+## Requirements
 
-- **Dashboard**: live or cached market charting, symbol/timeframe controls, quote metrics, and compact session statistics.
-- **Watch**: live/replay charting, single-day and range loading, replay controls, strategy overlays, backtests, paper trading, and trade analytics.
-- **Newsroom**: source-routed research, official-source evidence, SEC/FRED/BLS integrations, result-quality checks, structured evidence, and strategy-context handoff.
-- **AI Auto Lab**: symbol discovery, multi-symbol Universe testing, strategy mutation/ranking, walk-forward and stress validation, progress tracking, run reports, and manual paper-review activation.
-- **Settings**: market-data, AI/provider, runtime, and application configuration diagnostics.
-- **Data Library**: artifact scanning, catalog search, metadata filtering, previews, ingestion, and database status.
-- **Quant Dashboard**: quantitative experiment, strategy, backtest, walk-forward, universe, feature, risk, and data-quality views, plus a simulation-only Research Loop launcher.
+- Python 3.13. The dependency pins in `Live/docs/requirements.txt` were captured
+  from a working Python 3.13 environment; no other version is tested.
+- No database server. SQLite is the default and needs no setup.
+- Interactive Brokers TWS or IB Gateway only if you want IBKR market data. A CSV
+  cache provider works without it.
 
-Data Library and Quant Dashboard are attached to the main Dash tab layout during application startup.
+## Install
 
-## Major Features
-
-### Market Data and Replay
-
-- Interactive Brokers integration through `ib_async` for live snapshots and historical data.
-- Local CSV/cache-backed operation when suitable data already exists.
-- Single-session and multi-day replay with play, pause, step, rewind, seek, and speed controls.
-- Background replay-range jobs with progress reporting and concurrency limits.
-- Timeframe-aware replay routing and range safety policies.
-- Replay cache validation for incomplete, stale, holiday, and partial-session data.
-- Chart rendering separated from frequently changing metrics to reduce callback and browser pressure.
-
-### Strategy Lab and Backtesting
-
-- Pine Script-inspired strategy language implemented by the local strategy engine.
-- Indicators including SMA, EMA, RSI, ATR, highest/lowest, crossover, and crossunder.
-- Boolean expressions, comparisons, time/session filters, buy/sell rules, plots, and background regimes.
-- Strategy overlays, trade markers, and paper-trading visualization on Watch charts.
-- Backtests with PnL, return, win rate, drawdown, trade, fee, slippage, and equity analytics.
-- Strategy AI context packets and research-aware advisor handoff.
-
-Example:
-
-```text
-fast = ta.ema(close, 9)
-slow = ta.ema(close, 21)
-
-plot fast
-plot slow
-
-buy when ta.crossover(fast, slow)
-sell when ta.crossunder(fast, slow)
-```
-
-See `Live/docs/STRATEGY_LANGUAGE.md` for the language reference.
-
-### AI Auto Lab
-
-Auto Lab is an automated, simulation-only research workflow built around the existing strategy and backtest engines.
-
-- **Symbol Explorer** keeps user seed symbols and rotates through peer- and theme-relevant exploration candidates.
-- **Universe Auto Lab** evaluates strategy families and mutations across multiple symbols.
-- Candidate ranking uses normalized scorecards, objective progress, return, Sharpe-related metrics, drawdown, and robustness across symbols.
-- Capital controls support configurable starting cash, target cash, sizing mode, cash exposure, and fixed quantity assumptions.
-- **Walk-Forward Validation** consumes the exact candidate packet produced by the associated Universe run.
-- Validation separates training, unseen testing, rolling windows, fee/slippage stress, and a final untouched holdout.
-- Exact-result caching includes candidate-packet identity to avoid stale or cross-run strategy reuse.
-- Background jobs expose progress, stage, completion state, and human-readable reports without requiring a second terminal.
-- Run manifests preserve exact report, script, candidate-packet, and Paper Review associations.
-- **Paper Review** is manual-only: promoted candidates can be reviewed and activated as visual strategy simulations in the Paper Trading workspace.
-- Market Memory packets provide reusable research context between Auto Lab workflows.
-
-### Research and Newsroom
-
-- Query planning and source routing based on the research topic.
-- Trusted-source registry and source-quality scoring.
-- SEC Company Facts parsing and official SEC source adapters.
-- FRED and BLS macroeconomic evidence adapters.
-- Evidence hydration, coverage checks, quality gates, relevance validation, and result hygiene.
-- Structured research briefs and evidence packets.
-- Newsroom-to-Research-Analyst and Newsroom-to-Strategy-AI context bridges.
-
-### Data Library and Persistence
-
-- Artifact registry for generated JSON, CSV, Markdown, reports, and research outputs.
-- Searchable Data Library with artifact previews and ingestion status.
-- SQLite is the default local database backend.
-- PostgreSQL is optional and uses centralized configuration and connection management.
-- Automated schema migrations support both database backends.
-- Typed quantitative schema includes symbols, experiments, strategy runs, backtests, walk-forward runs, universe runs, feature snapshots, risk snapshots, model candidates, and data-quality events.
-- Quant Dashboard provides read-only views over normalized research and experiment records; its explicit **Run Research Loop** action generates candidates and persists a new simulation result.
-
-### Research Loop
-
-- Simulation-only candidate generation and evaluation pipeline.
-- Strategy candidate generation, bar adapters, backtest adapters, scoring, and memory feedback.
-- Persisted experiment/result capture through the quantitative schema.
-- No broker calls or live-order placement.
-
-## Technology
-
-- Python 3.10+
-- Dash and Plotly
-- pandas and pandas-ta
-- `ib_async`
-- SQLite
-- PostgreSQL with optional `psycopg`
-- yfinance for supported fallback/research data paths
-- HTML and CSS
-
-## Repository Layout
-
-Most generated data, caches, exports, local environments, and IDE metadata are omitted. The two expected local symbol filenames are shown for setup clarity.
-
-```text
-AlgoTrader/
-|-- .env.example                 # Optional database environment template
-|-- .gitignore                   # Local data, secrets, caches, and IDE exclusions
-|-- README.md
-|-- scripts/                     # PostgreSQL setup/status PowerShell helpers
-|-- docs/                        # Repository-level notes and supporting documents
-`-- Live/
-    |-- app.py                   # Main Dash application and dynamic tab integration
-    |-- callbacks.py             # Dashboard, Watch, replay, strategy, and paper callbacks
-    |-- config.py                # Application defaults and symbol/timeframe configuration
-    |-- assets/                  # Dash CSS and browser-side assets
-    |-- core/
-    |   |-- RealTime.py          # IBKR market-data adapter
-    |   |-- ReplayModule.py      # Replay engine
-    |   |-- StrategyEngine.py    # Strategy parser and signal engine
-    |   |-- BackTestEngine.py    # Backtesting engine
-    |   |-- IndicatorEngine.py   # Indicator calculations
-    |   |-- PaperBroker.py       # Local simulated broker
-    |   `-- RiskGuard.py         # Paper/research risk controls
-    |-- renderers/               # Watch chart and strategy overlay rendering
-    |-- models/                  # Shared UI/domain models
-    |-- ui/
-    |   |-- tabs_ui.py           # Dashboard, Watch, Strategy, Paper, and Analytics layouts
-    |   |-- newsroom_ui.py       # Newsroom and evidence interface
-    |   |-- auto_lab_ui.py       # AI Auto Lab interface
-    |   |-- data_library_ui.py   # Data Library interface
-    |   |-- settings_ui.py       # Settings interface
-    |   `-- research_autolab_ui.py
-    |-- services/
-    |   |-- ai/                  # AI provider and Auto Lab orchestration
-    |   |   `-- auto_lab_orchestrator/
-    |   |       |-- symbol_discovery.py
-    |   |       |-- universe_runner.py
-    |   |       |-- walk_forward_runner.py
-    |   |       |-- orchestrator.py
-    |   |       |-- mutator.py
-    |   |       |-- scorecard.py
-    |   |       `-- *_self_test.py
-    |   |-- replay/              # Range jobs, safety policy, and timeframe routing
-    |   |-- research/            # Newsroom sources, evidence, and analyst workflows
-    |   |-- research_loop/       # Automated candidate/evaluation loop
-    |   |-- data_catalog/        # Artifact scanning, catalog, preview, and ingestion
-    |   |-- database/            # SQLite/PostgreSQL backend and migrations
-    |   |-- quant_schema/        # Typed experiment persistence and repositories
-    |   |-- quant_dashboard/     # Quant Dashboard queries, callbacks, and UI
-    |   |-- artifacts/           # Managed artifact registry/writers
-    |   |-- market_data/         # Provider-based market-data services
-    |   |-- market_calendar/     # Trading-session/calendar helpers
-    |   |-- config/              # Provider and credential configuration
-    |   |-- llm/                 # LLM provider abstractions
-    |   |-- watch/               # Watch workspace services
-    |   `-- safety/              # Research and execution safety boundaries
-    |-- data/                    # Generated/local data (gitignored)
-    |   |-- nasdaq_tickers_simple.txt      # Local symbol list when installed
-    |   `-- nasdaq_symbol_names_filled.csv # Local symbol/name map when installed
-    |-- docs/
-    |   |-- requirements.txt
-    |   |-- STRATEGY_LANGUAGE.md
-    |   |-- CHANGELOG_DEV.md
-    |   |-- architecture/
-    |   |-- patches/
-    |   `-- strategy_examples/
-    |-- scripts/                 # Local maintenance and diagnostic scripts
-    `-- utils/                   # Shared chart and utility helpers
-```
-
-## Installation
-
-### 1. Clone and create a virtual environment
-
-```powershell
-git clone https://github.com/09hz/AlgoTrader.git
-cd AlgoTrader
+```bash
+git clone https://github.com/09hz/ReEquity.git
+cd ReEquity
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-Command Prompt activation:
-
-```bat
-.venv\Scripts\activate.bat
-```
-
-macOS/Linux activation:
-
-```bash
-source .venv/bin/activate
-```
-
-### 2. Install dependencies
-
-```powershell
-python -m pip install --upgrade pip
-python -m pip install -r Live\docs\requirements.txt
-```
-
-macOS/Linux:
-
-```bash
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
 python -m pip install -r Live/docs/requirements.txt
+python -m pip install -r requirements-dev.txt   # only needed to run the tests
 ```
 
-Optional packages:
+There is deliberately no `[project]` table in `pyproject.toml`: the repository is
+not installed as a package, and dependencies live in the two requirements files
+above.
 
-```powershell
-# PostgreSQL backend
-python -m pip install "psycopg[binary]"
-```
+`pyarrow` and `fastparquet` are required, not optional — the replay cache depends
+on them, and both are installed by `Live/docs/requirements.txt`.
 
-`pyarrow` and `fastparquet` are **required** and are installed by
-`requirements.txt` — the replay cache path depends on them. They are no longer
-an optional extra.
+### Symbol files
 
-### 3. Symbol files
+The symbol dropdowns are populated from two local files under `Live/data/`:
 
-The application expects these local files under `Live/data/`:
+- `nasdaq_tickers_simple.txt` — one symbol per line, no header
+- `nasdaq_symbol_names_filled.csv` — header `symbol,name`, then one row per symbol
 
-- `nasdaq_tickers_simple.txt`
-- `nasdaq_symbol_names_filled.csv`
+`Live/data/` is gitignored, so a clean clone does not contain them. They are read
+by `Live/core/RealTime.py` and `Live/services/market_data/csv_provider.py`. Build
+them from the [Nasdaq Trader symbol directory](https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs)
+and the [Nasdaq Screener](https://www.nasdaq.com/market-activity/stocks/screener).
 
-These files may exist in a development workspace, but `Live/data/` is intentionally gitignored and a clean clone will not contain them. Build them from the official [Nasdaq Trader symbol directory](https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs) and [Nasdaq Screener](https://www.nasdaq.com/market-activity/stocks/screener), then place them in `Live/data/` with the exact names above.
-
-Expected formats:
-
-```text
-# nasdaq_tickers_simple.txt: one symbol per line, no header
-AAPL
-MSFT
-
-# nasdaq_symbol_names_filled.csv: CSV header followed by symbol/name rows
-symbol,name
-AAPL,Apple Inc.
-MSFT,Microsoft Corporation
-```
-
-### 4. Interactive Brokers
-
-For IBKR-backed live or historical data:
-
-1. Install and open Trader Workstation or IB Gateway.
-2. Enable socket API clients in the API settings.
-3. Confirm the configured host, port, and client ID.
-4. Paper TWS commonly uses port `7497`; live TWS commonly uses `7496`.
-5. Confirm the account has the required exchange market-data permissions.
-
-IBKR references:
-
-- [API market-data subscriptions](https://www.interactivebrokers.com/campus/ibkr-api-page/market-data-subscriptions/)
-- [Market-data pricing](https://www.interactivebrokers.com/en/pricing/market-data-pricing.php)
-- [Account requirements](https://www.interactivebrokers.com/en/accounts/required-minimums.php)
-
-### 5. Database configuration
-
-SQLite is the default and requires no database server. Its default path is `Live/data/catalog/data_catalog.sqlite`.
-
-For PostgreSQL, install `psycopg`, create the database/user, and set the variables shown in `.env.example`:
-
-```env
-ALGOTRADER_DB_BACKEND=postgres
-ALGOTRADER_DB_HOST=localhost
-ALGOTRADER_DB_PORT=5432
-ALGOTRADER_DB_NAME=algotrader
-ALGOTRADER_DB_USER=algotrader_app
-ALGOTRADER_DB_SCHEMA=algotrader
-ALGOTRADER_DB_PASSWORD=your-local-password
-```
-
-PowerShell helpers are available in `scripts/setup_postgres.ps1`, `scripts/set_postgres_env.ps1`, and `scripts/check_postgres.ps1`.
-
-Do not commit database passwords, broker credentials, API keys, `.env`, or `.env.local` files.
-
-## Running the Application
-
-From the repository root:
-
-```powershell
-python Live\app.py
-```
-
-macOS/Linux:
+## Run
 
 ```bash
 python Live/app.py
 ```
 
-Open `http://127.0.0.1:8050/` in a browser.
+Then open `http://127.0.0.1:8050/`.
 
-The app is designed to start from one command. Users should not need to run layout-validation commands or launch separate terminals for Auto Lab, Data Library, or Quant Dashboard.
+**Read the startup output.** Every subsystem registers inside a guard and the Dash
+app sets `suppress_callback_exceptions=True`, so a partially broken app still
+boots and still looks healthy. `Live/app.py` prints a subsystem health report
+(`services/platform_health`) immediately before starting the server, and the same
+report is shown in the Settings tab under "Subsystem Health". A line saying a
+subsystem was skipped is a failure, not a notice.
 
-## Common Workflows
+## Surfaces
 
-### Replay and strategy testing
+`Live/app.py` declares seven top-level tabs:
 
-1. Open **Watch** and select a symbol, timeframe, and date or range.
-2. Load the replay and wait for the background progress indicator to complete.
-3. Use playback controls or seek to a specific bar.
-4. Open **Strategy Lab**, enter a strategy, and run the overlay or backtest.
-5. Review the Paper Trading and Trade Analytics sections.
+| Tab | What it does |
+| --- | --- |
+| Dashboard | Symbol/timeframe charting with quote metrics and session statistics. |
+| Watch | Live and replay charting, single-day and range loading, playback controls, plus sub-tabs for **Strategy Lab** (script editor, backtest, AI advisor, help), **Paper Trading** and **Trade Analytics**. |
+| Newsroom | Research search across official sources, source routing and relevance checks, evidence hydration and quality gates, structured research briefs exportable as JSON or Markdown. |
+| AI Auto Lab | Symbol discovery, multi-symbol universe runs, strategy mutation and ranking, walk-forward settings, capital assumptions, run limits, run reports and a manual Paper Review step. |
+| Data Library | Artifact scanning, catalog search, metadata filtering, previews and ingestion status. |
+| Quant Dashboard | Read-only tables over the persisted research schema: Recent Experiments, Recent Strategies, Best Backtests, Walk-Forward Runs, Universe Runs, Data Quality Events. Also hosts the Research Loop panel. |
+| Settings | Read-only configuration and safety diagnostics: subsystem health, market-data provider, LLM/AI settings and the AI safety locks. Values are changed in the environment and read at startup. |
 
-### Auto Lab research
+## Research sources
 
-1. Open **AI Auto Lab** and enter seed symbols or use Symbol Explorer.
-2. Configure the Universe period, capital assumptions, and run limits.
-3. Run Universe Auto Lab and review ranked strategy candidates.
-4. Configure train, unseen-test, rolling-window, cost-stress, and final-holdout settings.
-5. Run Walk-Forward; it uses the exact candidate packet from the associated Universe run.
-6. Review promoted candidates manually before activating a Paper Review simulation.
+The Newsroom offers **ten selectable sources**. The checklist is defined in
+`Live/ui/newsroom_ui.py:51-62`; each id is routed and turned into links by
+`Live/services/research/search_links.py`, and names/aliases live in
+`Live/services/research/source_relevance.py:28-46`. Six are selected by default:
+`fred`, `sec`, `bls`, `bea`, `fed`, `news`.
 
-### Data and experiment review
+| Source | id | Provides | API key |
+| --- | --- | --- | --- |
+| FRED (St. Louis Fed) | `fred` | Macro time series — CPI, core CPI, PCE, fed funds, unemployment, payrolls, real GDP — as direct series cards plus a series search. Live series values are fetched by `fred_newsroom_adapter.py` / `fred_connector.py`. | `FRED_API_KEY` required for live values; without it only curated official series links are returned. |
+| SEC EDGAR | `sec` | Company filing search, and live XBRL company facts fetched via `sec_newsroom_adapter.py` / `sec_companyfacts_parser.py`. Submissions and companyfacts endpoints are resolved per ticker in `official_source_resolvers.py`. | None. Set `SEC_USER_AGENT` to a contact string, as SEC requests. |
+| BLS | `bls` | CPI, core CPI, PPI, unemployment and nonfarm payroll series fetched live from the BLS v2 timeseries API by `bls_newsroom_adapter.py`, plus CPI/CPS topic pages and site search. | Optional `BLS_API_KEY` (the public API works without one). |
+| BEA | `bea` | GDP, PCE price index, personal consumption and corporate profits — topic pages and site search; `official_source_resolvers.py` builds NIPA table API URLs. | `BEA_API_KEY` needed for live API retrieval; link building works without it. |
+| Federal Reserve | `fed` | Board search, plus specific FOMC calendar, H.15 rates and G.17 industrial production pages. | None. |
+| U.S. Treasury Fiscal Data | `treasury` | Debt to the Penny and Monthly Treasury Statement datasets; average interest rate and debt API endpoints. | None. |
+| IMF | `imf` | Search over IMF global macro and financial stability publications. | None. |
+| World Bank | `worldbank` | Search over World Bank indicators and country/macro data. | None. |
+| World Economic Forum | `wef` | Search over WEF thematic and policy reports. Treated as context, not primary data. | None. |
+| General Economic News | `news` | Google News discovery for the query, plus three official RSS feeds — Federal Reserve press releases, SEC press releases and BLS Latest Numbers — fetched by `news_feeds.py`. | None. |
 
-1. Open **Data Library** to scan, search, preview, or ingest generated artifacts.
-2. Open **Quant Dashboard** to inspect normalized experiments, strategies, backtests, universes, walk-forward results, and quality records.
-3. Use **Settings** to confirm the selected SQLite/PostgreSQL backend and provider status.
+Two further details worth knowing:
 
-## Verification and Development
+- Three of the ten retrieve **structured data**, not just links: FRED, BLS and
+  SEC company facts. The other seven produce resolved official URLs and search
+  entry points that the researcher opens and selects into a brief.
+- A separate trusted-source registry,
+  `Live/services/research/source_registry.py`, holds **nine** entries with
+  category, description, intended AI use and a `requires_key` flag. It is the
+  registry rendered as source cards in the Newsroom. It does not include the
+  general-news entry, and its keys (`federal_reserve`, `sec_edgar`,
+  `world_bank`) are normalised to the UI ids above. There is therefore one
+  registry of 9 and one selectable list of 10; they are not two different source
+  sets.
 
-Compile the main application:
+Feed failures are kept out of the evidence stream deliberately: `news_feeds.py`
+returns items and errors on separate channels, so an outage cannot enter a brief
+as the freshest "news".
 
-```powershell
-python -m py_compile Live\app.py Live\callbacks.py
+## Research and backtest
+
+One capability, several surfaces.
+
+- **Replay.** Single-session and multi-day replay with play, pause, step, rewind,
+  seek and speed control. Background range jobs report progress
+  (`Live/services/replay/range_job_manager.py`), with range safety and
+  timeframe routing policies alongside. `Live/services/replay_service.py`
+  refuses to save or replay incomplete sessions and tolerates short
+  weekend/holiday gaps while rejecting large truncation
+  (`Live/core/ReplayModule.py` is the engine).
+- **Strategy scripting.** A restricted, Pine-inspired language implemented by
+  `Live/core/StrategyEngine.py`. Supported value functions are `sma`, `ema`,
+  `rsi`, `highest`, `lowest` and `atr`; supported condition functions are
+  `crossover` and `crossunder` (`StrategyEngine.py:181-184`). The moving
+  averages, RSI and high/low windows come from `Live/core/IndicatorEngine.py`.
+  Reference: `Live/docs/STRATEGY_LANGUAGE.md`.
+
+  ```text
+  fast = ta.ema(close, 9)
+  slow = ta.ema(close, 21)
+
+  plot fast
+  plot slow
+
+  buy when ta.crossover(fast, slow)
+  sell when ta.crossunder(fast, slow)
+  ```
+
+- **Backtesting.** `Live/core/BackTestEngine.py` produces PnL, return, win rate,
+  drawdown, trade count, fee and slippage analytics, with overlays and trade
+  markers on the Watch charts.
+- **Paper simulation.** `Live/core/PaperBroker.py` and `Live/core/RiskGuard.py`
+  drive a local simulated book. No broker order path exists.
+- **Auto Lab.** `Live/services/ai/auto_lab_orchestrator/` runs symbol discovery,
+  universe evaluation across symbols, mutation and scorecard ranking, and
+  walk-forward validation that separates training, unseen test, rolling windows,
+  fee/slippage stress and a final holdout. Promoted candidates require an
+  explicit manual Paper Review before they become a visual simulation.
+- **Research Loop.** `Live/services/research_loop/` generates strategy
+  candidates, evaluates them and persists experiments and results. Its default
+  evaluation mode is `hybrid_safe` (`models.py:28`): it attempts the real
+  backtest adapter and falls back to proxy scoring, stamping each result with an
+  `evaluation_source` value — `proxy`, `proxy_fallback_after_real_adapter` or the
+  real engine. Note that `evaluation_source` is written but is not currently
+  visible in the Quant Dashboard tables (see bd ReEquity-7ti.4), so read it from
+  the persisted rows rather than the UI.
+
+## Market data
+
+`Live/services/market_data/provider_factory.py` supports two providers, selected
+with `MARKET_DATA_PROVIDER`:
+
+- `ibkr` — live snapshots and historical bars through `ib_async`
+  (`Live/core/RealTime.py`). Market data only; this adapter has no order methods.
+- `csv` — local cached bars, rooted at `CSV_MARKET_DATA_ROOT` (default
+  `cache/replay`).
+
+A `tradier` name is recognised and deliberately raises; it is not available.
+
+IBKR connection parameters are currently hardcoded in `Live/app.py` as
+`127.0.0.1:4001` (the common IB Gateway port). The Settings tab displays
+`IBKR_HOST`, `IBKR_PORT` and `IBKR_CLIENT_ID`, but no module reads those
+variables today, so changing them has no effect. Enable socket API clients in
+TWS/IB Gateway and confirm your account's market-data permissions.
+
+IBKR references: [market-data subscriptions](https://www.interactivebrokers.com/campus/ibkr-api-page/market-data-subscriptions/),
+[market-data pricing](https://www.interactivebrokers.com/en/pricing/market-data-pricing.php).
+
+## Persistence
+
+- **SQLite is the default and requires no server.** Default path
+  `Live/data/catalog/data_catalog.sqlite` (`Live/services/database/config.py:99-101`),
+  overridable with `ALGOTRADER_SQLITE_DB_PATH`.
+- **PostgreSQL is optional.** Install `psycopg[binary]` and set the variables in
+  `.env.example` (`ALGOTRADER_DB_BACKEND=postgres`, host, port, name, user,
+  schema, password) or `ALGOTRADER_DATABASE_URL`. Nothing in the product requires
+  it. PowerShell helpers: `scripts/setup_postgres.ps1`,
+  `scripts/set_postgres_env.ps1`, `scripts/check_postgres.ps1`.
+- Schema migrations run against either backend (`Live/services/database/`).
+- The research schema (`Live/services/quant_schema/`) owns seven tables, listed
+  once in `migrations.py` as `QUANT_TABLES`: `symbols`, `experiment_runs`,
+  `strategy_runs`, `backtest_runs`, `walk_forward_runs`, `universe_runs` and
+  `data_quality_events`. (`feature_snapshots`, `risk_snapshots` and
+  `model_candidates` were dropped — they had no writers.)
+- The artifact catalog (`Live/services/artifacts/`,
+  `Live/services/data_catalog/`) registers generated JSON, CSV, Markdown and
+  report files and exposes them through the Data Library.
+
+The `ALGOTRADER_` environment prefix is a leftover from an earlier name. It is
+what the code reads today; it is not the product name.
+
+## Configuration
+
+Read at startup; restart the app after changing anything.
+
+| Variable | Effect |
+| --- | --- |
+| `MARKET_DATA_PROVIDER` | `ibkr` (default) or `csv`. |
+| `CSV_MARKET_DATA_ROOT` | CSV bar cache root, default `cache/replay`. |
+| `FRED_API_KEY` | Enables live FRED series values. |
+| `BLS_API_KEY` | Optional BLS API registration key. |
+| `BEA_API_KEY` | Enables live BEA API retrieval. |
+| `SEC_USER_AGENT` | Contact string sent to SEC endpoints. |
+| `ALGOTRADER_DB_BACKEND`, `ALGOTRADER_SQLITE_DB_PATH`, `ALGOTRADER_DATABASE_URL`, `ALGOTRADER_DB_*` | Database selection and connection. |
+| `AI_FEATURES_ENABLED`, `AI_ADVISORY_ONLY`, `AI_ALLOW_ORDER_PLACEMENT`, `AI_ALLOW_BROKER_ACCESS`, `AI_ALLOW_EXTERNAL_TOOLS`, `AI_REQUIRE_HUMAN_CONFIRMATION` | AI safety locks in `Live/services/safety/ai_policy.py`. Defaults: AI off, advisory-only on, order placement off, broker access off, external tools off, human confirmation required. |
+| `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `OPENAI_API_KEY` | Optional LLM provider for advisory features. |
+
+`AI_ALLOW_ORDER_PLACEMENT=true` does not create an order path — there is none.
+`can_place_order()` still denies, and the policy validator reports the setting as
+a configuration conflict.
+
+Never commit `.env`, `.env.local`, database passwords, broker credentials or API
+keys.
+
+## Repository layout
+
+Generated data, caches, exports and local environments are omitted.
+
+```text
+ReEquity/
+|-- .env.example                 # Optional PostgreSQL environment template
+|-- pyproject.toml               # pytest/coverage/pyright config; no [project] table
+|-- requirements-dev.txt         # Test dependencies
+|-- README.md
+|-- AGENTS.md                    # Contributor and agent rules
+|-- scripts/                     # PostgreSQL setup/status PowerShell helpers
+|-- tests/                       # The pytest suite
+|-- docs/                        # Design notes and the historical patch log
+`-- Live/
+    |-- app.py                   # Dash app; declares the seven tabs
+    |-- callbacks.py             # Dashboard, Watch, replay, strategy, paper callbacks
+    |-- config.py                # App title and symbol/timeframe defaults
+    |-- assets/                  # CSS and browser-side assets
+    |-- core/
+    |   |-- RealTime.py          # IBKR market-data adapter (data only)
+    |   |-- ReplayModule.py      # Replay engine
+    |   |-- StrategyEngine.py    # Strategy parser and signal engine
+    |   |-- StrategyFunctionRegistry.py
+    |   |-- BackTestEngine.py    # Backtesting engine
+    |   |-- IndicatorEngine.py   # Indicator calculations
+    |   |-- PaperBroker.py       # Local simulated broker
+    |   `-- RiskGuard.py         # Paper/research risk controls
+    |-- renderers/               # Chart and strategy overlay rendering
+    |-- models/                  # Shared UI/domain models
+    |-- ui/
+    |   |-- tabs_ui.py           # Dashboard and Watch layouts
+    |   |-- newsroom_ui.py       # Newsroom, including the source checklist
+    |   |-- auto_lab_ui.py       # AI Auto Lab
+    |   |-- data_library_ui.py   # Data Library
+    |   |-- settings_ui.py       # Settings
+    |   |-- structured_evidence_preview_ui.py
+    |   `-- research_autolab_ui.py
+    |-- services/
+    |   |-- ai/                  # AI providers, advisor, Auto Lab orchestrator
+    |   |-- research/            # Sources, routing, evidence, briefs
+    |   |-- research_loop/       # Candidate generation and evaluation
+    |   |-- replay/              # Range jobs, safety policy, timeframe routing
+    |   |-- market_data/         # Provider factory, IBKR and CSV providers
+    |   |-- market_calendar/     # Trading-session helpers
+    |   |-- data_catalog/        # Artifact scanning, catalog, preview, ingestion
+    |   |-- database/            # SQLite/PostgreSQL backends and migrations
+    |   |-- quant_schema/        # Typed experiment persistence
+    |   |-- quant_dashboard/     # Dashboard queries, callbacks, UI
+    |   |-- artifacts/           # Artifact registry and writers
+    |   |-- exports_service/     # Export helpers
+    |   |-- platform_health/     # Startup subsystem health report
+    |   |-- config/              # Provider and credential configuration
+    |   |-- llm/                 # LLM provider abstractions
+    |   |-- watch/               # Watch workspace services and guards
+    |   `-- safety/              # AI safety policy
+    |-- data/                    # Local/generated data (gitignored)
+    |-- docs/
+    |   |-- requirements.txt     # Application dependencies
+    |   |-- STRATEGY_LANGUAGE.md
+    |   |-- CHANGELOG_DEV.md
+    |   |-- architecture/
+    |   |-- patches/             # Historical log, not current design
+    |   `-- strategy_examples/
+    |-- scripts/                 # Local maintenance and diagnostic scripts
+    `-- utils/                   # Shared chart and utility helpers
 ```
 
-macOS/Linux:
+## Development
+
+Run the suite from the repository root:
 
 ```bash
-python -m py_compile Live/app.py Live/callbacks.py
+.venv/bin/python -m pytest
 ```
 
-Run focused Auto Lab checks:
+`pyproject.toml` puts `Live/` on `sys.path` because `Live/app.py` imports
+`callbacks` and `config` as top-level modules. Markers in use: `smoke`
+(boots the Dash app and checks wiring), `characterization` (locks in current
+behaviour), `slow`.
 
-```powershell
-python Live\services\ai\auto_lab_orchestrator\symbol_discovery_self_test.py
-python Live\services\ai\auto_lab_orchestrator\walk_forward_self_test.py --contract-only
-python Live\services\ai\auto_lab_orchestrator\auto_lab_main_ui_self_test.py
-```
+`python -m py_compile Live/app.py Live/callbacks.py` only checks that the files
+parse. It is not a test.
 
-macOS/Linux:
+Module-local `*_self_test.py` scripts sit beside several subsystems. They are
+development aids, not the gate; `tests/` is the gate.
 
-```bash
-python Live/services/ai/auto_lab_orchestrator/symbol_discovery_self_test.py
-python Live/services/ai/auto_lab_orchestrator/walk_forward_self_test.py --contract-only
-python Live/services/ai/auto_lab_orchestrator/auto_lab_main_ui_self_test.py
-```
+`AGENTS.md` carries the contribution rules for this repository, including why new
+subsystems must expose `build_<name>_layout()` / `register_<name>_callbacks(app)`
+and be imported declaratively by `Live/app.py` rather than appended to it.
 
-Additional module-specific `*_self_test.py` scripts are colocated with Research Loop, Data Library, Quant Dashboard, quantitative schema, and Auto Lab modules.
+## Limitations
 
-## Generated and Local Files
+- Market-data availability depends on IBKR permissions, session state and
+  provider limits, or on what is already in the local CSV cache.
+- Replay completeness depends on available historical bars and cache quality.
+- Dense Plotly charts with many overlays are browser-intensive.
+- Symbol discovery draws on a finite local peer/theme catalog and cycles once
+  candidates are exhausted.
+- Auto Lab runtime grows with symbols, date range, candidate count, rolling
+  windows and stress configurations.
+- Research Loop results may be proxy-evaluated rather than engine-evaluated; check
+  `evaluation_source` on the persisted row.
+- `IBKR_HOST` / `IBKR_PORT` / `IBKR_CLIENT_ID` are displayed in Settings but not
+  yet consumed; the connection target is hardcoded in `Live/app.py`.
+- The platform targets equities.
 
-The `.gitignore` excludes local secrets and generated state, including:
+## Safety and disclaimer
 
-- `.env`, `.env.local`, and local provider credentials
-- `.idea/`, virtual environments, and Python caches
-- replay/paper caches and generated `Live/data/` research runs
-- exports, reports, strategy context, and research briefs
-- local SQLite databases and PostgreSQL credentials
+This project is for education and research. It is not financial, investment or
+trading advice. Historical and simulated performance does not guarantee future
+results.
 
-Do not delete generated data while a replay or Auto Lab background job is running.
+All strategy, backtest, paper-trading, walk-forward, Auto Lab and Research Loop
+output is simulation. The application does not place orders and has no order
+path. Do not connect research-generated signals to real-money execution without
+an independent audit of broker integration, position sizing, risk controls,
+failure recovery, monitoring, security and regulatory requirements.
 
-## Current Limitations
-
-- Market-data availability depends on IBKR permissions, session state, and provider limits.
-- Replay completeness depends on the available historical bars and cache quality.
-- Dense Plotly charts and complex overlays can still be browser-intensive.
-- Symbol Explorer uses a finite local peer/theme catalog and eventually cycles when candidates are exhausted.
-- Auto Lab runtime grows with symbols, date range, candidates, rolling windows, and stress configurations.
-- Auto Lab and Research Loop are simulation-only; promoted candidates require manual Paper Review.
-- SQLite is intended for local use. PostgreSQL is recommended for larger persistent experiment collections.
-- The platform primarily targets equities.
-
-## Safety and Disclaimer
-
-This project is for education, research, backtesting, and paper-trading simulation. It is not financial, investment, or trading advice. Historical or simulated performance does not guarantee future results.
-
-Do not connect research-generated signals to real-money execution without an independent audit of broker integration, position sizing, risk controls, failure recovery, monitoring, security, and regulatory requirements.
-
-Interactive Brokers, IBKR, TWS, and IB Gateway are trademarks or services of Interactive Brokers Group and/or its affiliates. This project is not affiliated with or endorsed by Interactive Brokers.
+Interactive Brokers, IBKR, TWS and IB Gateway are trademarks or services of
+Interactive Brokers Group and/or its affiliates. This project is not affiliated
+with or endorsed by Interactive Brokers.
