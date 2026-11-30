@@ -188,7 +188,7 @@ class DataCatalogStore:
                 [artifact_id, kind, dumps(keys), dumps(preview), "preview_only", error],
             )
 
-    def upsert_csv_preview(self, artifact_id: str, headers: list[str], rows: int, cols: int, sample: list[dict], error: str = "") -> None:
+    def upsert_csv_preview(self, artifact_id: str, headers: list[str], rows: int, cols: int, sample: list[dict], error: str = "", delimiter: str = ",") -> None:
         with self.session() as conn:
             conn.execute(
                 """
@@ -199,9 +199,10 @@ class DataCatalogStore:
                 column_count=excluded.column_count,
                 sample_rows_json=excluded.sample_rows_json,
                 payload_status=excluded.payload_status,
+                delimiter=excluded.delimiter,
                 error=excluded.error
                 """,
-                [artifact_id, ",", dumps(headers), int(rows), int(cols), dumps(sample), "preview_only", error],
+                [artifact_id, delimiter or ",", dumps(headers), int(rows), int(cols), dumps(sample), "preview_only", error],
             )
 
     def upsert_markdown(self, artifact_id: str, doc: dict) -> None:

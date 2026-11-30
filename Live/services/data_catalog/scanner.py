@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timezone
 
 from .artifact_registry import classify_artifact, infer_symbol, infer_theme, source_module, tags_for
+from .csv_dialect import delimiter_of, sniff_dialect
 from .markdown_index import parse_markdown
 from .models import dumps, utc_now_iso
 from .storage import DataCatalogStore, default_data_catalog_paths
@@ -209,9 +210,18 @@ def _json_preview(path: Path):
 
 
 def _csv_preview(path: Path):
+    """Preview a CSV using its OWN delimiter, not an assumed comma.
+
+    Returns the detected delimiter so the catalog records what was actually
+    parsed. Previously this used DictReader's default dialect while the
+    ingestion path sniffed, so a semicolon file previewed as one wide column.
+    See bd ReEquity-5ut.8.
+    """
     try:
+        dialect = sniff_dialect(path)
+        delimiter = delimiter_of(dialect)
         with path.open("r", encoding="utf-8", errors="replace", newline="") as handle:
-            reader = csv.DictReader(handle)
+            reader = csv.DictReader(handle, dialect=dialect)
             headers = list(reader.fieldnames or [])
             sample = []
             count = 0
@@ -219,9 +229,9 @@ def _csv_preview(path: Path):
                 count += 1
                 if len(sample) < 25:
                     sample.append(dict(row))
-        return headers, count, len(headers), sample, ""
+        return headers, count, len(headers), sample, "", delimiter
     except Exception as exc:
-        return [], 0, 0, [], str(exc)
+        return [], 0, 0, [], str(exc), ","
 
 
 def scan_data_folder(live_root: Path, data_root: Path | None = None, store: DataCatalogStore | None = None) -> dict:
@@ -298,8 +308,8 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
                 kind, keys, preview, err = _json_preview(path)
                 store.upsert_json_preview(row["artifact_id"], kind, keys, preview, err)
             elif ext == "csv":
-                headers, rows, cols, sample, err = _csv_preview(path)
-                store.upsert_csv_preview(row["artifact_id"], headers, rows, cols, sample, err)
+                headers, rows, cols, sample, err, delimiter = _csv_preview(path)
+                store.upsert_csv_preview(row["artifact_id"], headers, rows, cols, sample, err, delimiter)
             elif ext == "md":
                 store.upsert_markdown(row["artifact_id"], parse_markdown(path))
 

@@ -13,6 +13,7 @@ from typing import Any
 import uuid
 
 from services.database import connect_database, load_database_config, migrate_database
+from services.data_catalog.csv_dialect import sniff_dialect
 
 
 def _now() -> str:
@@ -221,11 +222,13 @@ def _ingest_json(db, artifact: CatalogArtifact, max_json_bytes: int) -> bool:
 
 
 def _dialect(path: Path):
-    try:
-        sample = path.read_text(encoding="utf-8", errors="replace")[:4096]
-        return csv.Sniffer().sniff(sample)
-    except Exception:
-        return csv.excel
+    """Delegates to the shared sniffer (bd ReEquity-5ut.8).
+
+    This used to be a second, slightly different Sniffer call: a 4096-byte
+    sample and unrestricted delimiters, against the preview path's assumed
+    comma. One sniffer now serves both.
+    """
+    return sniff_dialect(path)
 
 
 def _ingest_csv(db, artifact: CatalogArtifact, max_csv_rows: int) -> tuple[bool, int]:
