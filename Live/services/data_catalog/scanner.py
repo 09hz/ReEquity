@@ -168,9 +168,25 @@ def _shrink(value, budget: int):
 def _bounded_preview(value):
     if _fits(value):
         return value
-    shrunk = _shrink(value, JSON_PREVIEW_MAX_CHARS)
-    if _fits(shrunk):
-        return shrunk
+
+    # _shrink can overshoot its budget, because both container branches append
+    # an element and only then re-measure, and each nested call can overshoot
+    # in the same way. The excess is usually tiny -- measured on the owner's
+    # catalog, one 11.8 MB payload shrank to 65,677 chars, 141 over the bound.
+    #
+    # Retry with a smaller budget rather than giving up on the first miss. The
+    # previous code dropped straight to the describe-only fallback, which threw
+    # away the whole structure for an overshoot of 0.2%: 16 of the 65 oversized
+    # rows in the real catalog lost their shape entirely and became a 49-char
+    # string. Shape is the entire point of a preview, so trade a smaller
+    # preview for a present one.
+    budget = JSON_PREVIEW_MAX_CHARS
+    for _ in range(8):
+        shrunk = _shrink(value, budget)
+        if _fits(shrunk):
+            return shrunk
+        budget //= 2
+
     # Last resort: describe rather than store.
     return {
         _TRUNCATION_NOTE: f"payload truncated; type {type(value).__name__}"

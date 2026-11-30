@@ -26,7 +26,11 @@ LIVE_ROOT = Path(__file__).resolve().parents[1] / "Live"
 if str(LIVE_ROOT) not in sys.path:
     sys.path.insert(0, str(LIVE_ROOT))
 
-from services.data_catalog.scanner import _json_preview, JSON_PREVIEW_MAX_CHARS
+from services.data_catalog.scanner import (
+    _bounded_preview,
+    _json_preview,
+    JSON_PREVIEW_MAX_CHARS,
+)
 
 
 def _write(tmp_path: Path, name: str, obj) -> Path:
@@ -144,3 +148,53 @@ class TestPreviewStaysUseful:
         kind, keys, preview, err = _json_preview(bad)
         assert err, "a parse failure must be reported, not swallowed"
         assert kind == "" and keys == [] and preview == {}
+
+    def test_a_narrow_overshoot_does_not_discard_the_whole_structure(self):
+        """_shrink can exceed its budget; that must not cost the shape.
+
+        Both container branches in _shrink append an element and only then
+        re-measure, and nested calls overshoot the same way, so the result can
+        land slightly over the bound. _bounded_preview used to treat that single
+        miss as fatal and substitute a ~49-character description.
+
+        Measured on the owner's real catalog: 16 of the 65 oversized rows went
+        that way, one of them an 11.8 MB payload whose shrink came to 65,677
+        chars - 141 over, 0.2%. Those 16 previews lost every key and every
+        nesting level, which is the whole value of a preview, to save 141 bytes.
+
+        A list of fat dicts is used because that is the shape that actually
+        triggered it (Auto Lab walk-forward runs), rather than a shape invented
+        to fail.
+        """
+        payload = [
+            {
+                "fold": i,
+                "metrics": {"sharpe": 1.0 + i, "trades": list(range(400))},
+                "log": "y" * 4000,
+            }
+            for i in range(20)
+        ]
+        assert _serialized(payload) > JSON_PREVIEW_MAX_CHARS, (
+            "fixture is not oversized; the test would prove nothing"
+        )
+
+        preview = _bounded_preview(payload)
+
+        assert _serialized(preview) <= JSON_PREVIEW_MAX_CHARS, (
+            f"preview is {_serialized(preview)} chars, over the "
+            f"{JSON_PREVIEW_MAX_CHARS} bound"
+        )
+        assert isinstance(preview, list) and preview, (
+            f"the list shape was discarded rather than shortened: {preview!r}"
+        )
+        assert any(isinstance(item, dict) for item in preview), (
+            "no element survived as a dict, so the nesting is gone: "
+            f"{json.dumps(preview)[:200]}"
+        )
+        assert "fold" in json.dumps(preview), (
+            "element keys did not survive truncation: "
+            f"{json.dumps(preview)[:200]}"
+        )
+        assert "truncat" in json.dumps(preview).lower(), (
+            "a clipped preview must still say so"
+        )
