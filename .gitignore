@@ -100,6 +100,11 @@ Live/run_autolab_csv_smoke.py
 .beads/proxieddb/
 *.gate.lock*
 uv.lock
-pyproject.toml
+
+# pyproject.toml is deliberately NOT ignored (bd ReEquity-8tt). It is the whole
+# pytest configuration - pythonpath=["Live"], --strict-markers, and the smoke /
+# characterization / slow markers - so ignoring it made AGENTS.md rule 8
+# unsatisfiable: the mandated gate gave a different answer in a git worktree
+# than in the main checkout, and the weaker answer was the mandated one.
 .coveragerc_walk
 .coverage_walk

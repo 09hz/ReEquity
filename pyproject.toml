@@ -1,0 +1,45 @@
+[tool.pytest.ini_options]
+# Live/ must be on sys.path because Live/app.py does `from callbacks import ...`
+# and `from config import ...` — i.e. it treats Live/ as the import root.
+pythonpath = ["Live"]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "smoke: boots the Dash app and asserts wiring integrity (slow-ish, no network)",
+    "characterization: locks in CURRENT behaviour as golden output, not correctness",
+    "slow: spawns subprocesses or scans trees; seconds rather than milliseconds",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+# Deliberately NO [project] table.
+# Adding one makes setuptools try to install this repo as a package, and the flat
+# Live/ + tests/ + scripts/ + docs/ layout breaks auto-discovery. Dependencies
+# stay in Live/docs/requirements.txt and requirements-dev.txt.
+
+[tool.coverage.run]
+source = ["Live"]
+omit = [
+    "*/.venv/*",
+    "*/__pycache__/*",
+    "*/tests/*",
+    "*_self_test*.py",
+    "*_smoke_test*.py",
+]
+
+[tool.coverage.report]
+show_missing = false
+skip_empty = true
+
+# Editors and type checkers do not read pytest's `pythonpath` setting above, so
+# without this every `from services... import` in tests/ is reported as an
+# unresolved import even though the suite runs green. Keep this list in sync
+# with pythonpath.
+[tool.pyright]
+extraPaths = ["Live"]
+include = ["Live", "tests"]
+exclude = ["**/.venv", "**/__pycache__", "Live/cache"]
+
+[tool.mypy]
+mypy_path = "Live"
