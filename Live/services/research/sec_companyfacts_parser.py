@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from services.research.http_identity import research_headers, research_user_agent
+
 
 SEC_TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json"
 
@@ -96,19 +98,16 @@ class SecFactPoint:
         }
 
 
-def _http_json(url: str, *, user_agent: str) -> Any:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": user_agent,
-            "Accept": "application/json",
-        },
-    )
+def _http_json(url: str, *, user_agent: str = "") -> Any:
+    headers = research_headers()
+    if user_agent:
+        headers["User-Agent"] = user_agent
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=45) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def resolve_ticker_to_cik(ticker: str, *, user_agent: str) -> tuple[str, str]:
+def resolve_ticker_to_cik(ticker: str, *, user_agent: str = "") -> tuple[str, str]:
     ticker = str(ticker or "").strip().upper()
     data = _http_json(SEC_TICKER_MAP_URL, user_agent=user_agent)
     for row in data.values() if isinstance(data, dict) else []:
@@ -119,7 +118,7 @@ def resolve_ticker_to_cik(ticker: str, *, user_agent: str) -> tuple[str, str]:
     raise RuntimeError(f"SEC ticker map did not contain ticker: {ticker}")
 
 
-def fetch_companyfacts(ticker: str, *, user_agent: str) -> dict[str, Any]:
+def fetch_companyfacts(ticker: str, *, user_agent: str = "") -> dict[str, Any]:
     cik, _name = resolve_ticker_to_cik(ticker, user_agent=user_agent)
     url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
     return _http_json(url, user_agent=user_agent)
@@ -194,7 +193,7 @@ def build_sec_evidence_cards(
     ticker: str,
     *,
     metrics: list[str] | None = None,
-    user_agent: str,
+    user_agent: str = "",
     limit_per_metric: int = 6,
 ) -> list[dict[str, Any]]:
     metrics = metrics or ["revenue", "net_income", "eps", "operating_income", "cash", "shares"]
@@ -265,7 +264,11 @@ def main() -> int:
     parser.add_argument("--metrics", default="revenue,net_income,eps,operating_income,cash,shares")
     parser.add_argument("--out-json", type=Path, default=Path("data/autolab_payload/sec_companyfacts_cards.json"))
     parser.add_argument("--out-csv", type=Path, default=Path("data/autolab_payload/sec_companyfacts_points.csv"))
-    parser.add_argument("--user-agent", default="AlgoTrader Research contact@example.com")
+    parser.add_argument(
+        "--user-agent",
+        default=research_user_agent(),
+        help="override the declared identity; defaults to the shared project User-Agent",
+    )
     args = parser.parse_args()
 
     metrics = [x.strip() for x in args.metrics.split(",") if x.strip()]

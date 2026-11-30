@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from services.research.http_identity import research_headers
+
 
 DEFAULT_SERIES_IDS = (
     "CPIAUCSL,CPILFESL,PCEPI,PCEPILFE,DGS2,DGS10,FEDFUNDS,T10Y2Y,"
@@ -20,10 +22,9 @@ def download_fred_graph_csv(series_id: str) -> list[dict[str, object]]:
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
     req = Request(
         url,
-        headers={
-            "User-Agent": "Mozilla/5.0 research-autolab/1.0",
-            "Accept": "text/csv,*/*",
-        },
+        # Was "Mozilla/5.0 research-autolab/1.0": claiming to be a browser
+        # misrepresents automated traffic to the Fed. Declare what this is.
+        headers=research_headers(accept="text/csv,*/*"),
     )
     with urlopen(req, timeout=30) as resp:
         text = resp.read().decode("utf-8", errors="replace")

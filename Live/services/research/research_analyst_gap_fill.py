@@ -5,7 +5,9 @@ import os
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+
+from services.research.http_identity import research_headers
 
 from services.research.research_analyst_scope import plan_research_scope
 
@@ -52,7 +54,10 @@ def _fetch_fred_observations(series_id: str, *, limit: int = 6, api_key: str = "
         "limit": str(max(2, min(12, int(limit or 6)))),
     }
     url = "https://api.stlouisfed.org/fred/series/observations?" + urlencode(params)
-    with urlopen(url, timeout=12) as response:  # nosec B310 - approved FRED API endpoint only
+    # A Request rather than a bare URL so the identity header is sent; a bare
+    # urlopen(str) sends Python-urllib/x.y and no contact at all.
+    request = Request(url, headers=research_headers())
+    with urlopen(request, timeout=12) as response:  # nosec B310 - approved FRED API endpoint only
         payload = json.loads(response.read().decode("utf-8"))
 
     observations = payload.get("observations") or []

@@ -19,6 +19,8 @@ from typing import Any, Dict, Iterable, List, Optional
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from services.research.http_identity import research_headers
+
 
 FRED_API_BASE_URL = "https://api.stlouisfed.org/fred"
 FRED_SERIES_PAGE_BASE_URL = "https://fred.stlouisfed.org/series"
@@ -363,10 +365,7 @@ def _api_get_json(
     request_url = f"{url}?{urlencode(query)}"
     request = Request(
         request_url,
-        headers={
-            "User-Agent": "AlgoTrader-Newsroom/1.0 (+local research tool)",
-            "Accept": "application/json",
-        },
+        headers=research_headers(),
     )
 
     with urlopen(request, timeout=timeout) as response:

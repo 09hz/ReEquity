@@ -4,6 +4,8 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from services.research.http_identity import research_user_agent
+
 @dataclass(frozen=True)
 class ValidationResult:
     status: str
@@ -17,7 +19,7 @@ class ValidationResult:
     def is_usable(self) -> bool:
         return self.status in {"ok", "manual-search"}
 
-def validate_research_url(url: str, *, timeout: float = 8, user_agent: str = "AlgoTraderResearch/0.1 local-newsroom-validator", fetch: bool = False) -> ValidationResult:
+def validate_research_url(url: str, *, timeout: float = 8, user_agent: str = "", fetch: bool = False) -> ValidationResult:
     url = str(url or "").strip()
     if not url:
         return ValidationResult(status="failed", confidence="failed", message="Missing URL.")
@@ -26,7 +28,7 @@ def validate_research_url(url: str, *, timeout: float = 8, user_agent: str = "Al
     if not fetch:
         return ValidationResult(status="manual-search", confidence="manual-search", message="Not network-validated. Open the link or enable validation to verify live availability.", final_url=url)
     try:
-        request = Request(url, method="GET", headers={"User-Agent": user_agent})
+        request = Request(url, method="GET", headers={"User-Agent": user_agent or research_user_agent()})
         with urlopen(request, timeout=timeout) as response:
             status = int(getattr(response, "status", 200))
             final_url = response.geturl()

@@ -9,6 +9,8 @@ from typing import Any
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
+from services.research.http_identity import research_headers
+
 
 @dataclass
 class NewsItem:
@@ -114,10 +116,9 @@ def _parse_date(value: str) -> str:
 def fetch_rss_feed(url: str, source: str = "", per_feed: int = 5, timeout: float = 12) -> list[NewsItem]:
     request = Request(
         url,
-        headers={
-            "User-Agent": "AlgoTraderResearchBot/0.1 research-only contact=local",
-            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
-        },
+        headers=research_headers(
+            accept="application/rss+xml, application/atom+xml, application/xml, text/xml"
+        ),
         method="GET",
     )
 

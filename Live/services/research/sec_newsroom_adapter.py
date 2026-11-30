@@ -7,10 +7,18 @@ from typing import Any
 
 import requests
 
+from services.research.http_identity import research_headers
+
 _SEC_TICKER_MAP_CACHE: dict[str, Any] = {"loaded_at": 0.0, "data": {}}
 
-SEC_USER_AGENT = os.getenv("SEC_USER_AGENT", "AlgoTrader research prototype contact@example.com")
-SEC_HEADERS = {"User-Agent": SEC_USER_AGENT, "Accept-Encoding": "gzip, deflate"}
+def sec_headers() -> dict[str, str]:
+    """Headers for SEC endpoints (bd ReEquity-zna.5, bd ReEquity-c9v).
+
+    A function, not a module constant: the old SEC_HEADERS was built at import
+    time, so setting SEC_USER_AGENT afterwards had no effect and the
+    placeholder example.com contact went to sec.gov anyway.
+    """
+    return research_headers(accept="application/json", **{"Accept-Encoding": "gzip, deflate"})
 
 METRIC_SPECS: list[dict[str, Any]] = [
     {
@@ -51,7 +59,7 @@ def _ticker_map() -> dict[str, dict[str, Any]]:
     if _SEC_TICKER_MAP_CACHE["data"] and now - float(_SEC_TICKER_MAP_CACHE["loaded_at"]) < 86400:
         return _SEC_TICKER_MAP_CACHE["data"]
 
-    response = requests.get("https://www.sec.gov/files/company_tickers.json", headers=SEC_HEADERS, timeout=20)
+    response = requests.get("https://www.sec.gov/files/company_tickers.json", headers=sec_headers(), timeout=20)
     response.raise_for_status()
     raw = response.json()
 
@@ -84,7 +92,7 @@ def _companyfacts_for_ticker(ticker: str) -> tuple[dict[str, Any], dict[str, Any
 
     cik_padded = row["cik_padded"]
     url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik_padded}.json"
-    response = requests.get(url, headers=SEC_HEADERS, timeout=30)
+    response = requests.get(url, headers=sec_headers(), timeout=30)
     response.raise_for_status()
     return row, response.json()
 

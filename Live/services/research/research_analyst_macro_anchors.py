@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+
+from services.research.http_identity import research_headers
 
 
 FRED_OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
@@ -142,7 +144,9 @@ def _fetch_fred_observations(series_id: str, *, api_key: str, limit: int = 16, t
         "limit": str(max(1, min(100, int(limit or 16)))),
     }
     url = FRED_OBSERVATIONS_URL + "?" + urlencode(params)
-    with urlopen(url, timeout=timeout) as response:  # noqa: S310 - approved FRED endpoint only.
+    # See research_analyst_gap_fill: a bare urlopen(str) cannot carry headers.
+    request = Request(url, headers=research_headers())
+    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - approved FRED endpoint only.
         payload = json.loads(response.read().decode("utf-8"))
     observations = payload.get("observations") or []
     if not isinstance(observations, list):

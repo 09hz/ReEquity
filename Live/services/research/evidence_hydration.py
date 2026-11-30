@@ -8,6 +8,8 @@ from typing import Any
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from services.research.http_identity import research_headers
+
 
 FRED_GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
 
@@ -92,10 +94,7 @@ def _fetch_fred_csv_observations(series_id: str, *, timeout_seconds: float = 10.
     url = FRED_GRAPH_CSV_URL.format(series_id=quote(series_id, safe=""))
     request = Request(
         url,
-        headers={
-            "User-Agent": "AlgoTrader-Newsroom/1.0 (+local research tool)",
-            "Accept": "text/csv,*/*",
-        },
+        headers=research_headers(accept="text/csv,*/*"),
     )
     with urlopen(request, timeout=timeout_seconds) as response:
         payload = response.read().decode("utf-8", errors="replace")

@@ -7,6 +7,8 @@ from typing import Any, Iterable, Optional
 
 import requests
 
+from services.research.http_identity import research_headers
+
 
 BLS_API_URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
 BLS_API_KEY = os.getenv("BLS_API_KEY", "").strip()
@@ -174,7 +176,7 @@ def _fetch_bls_series(series_ids: list[str]) -> dict[str, Any]:
     response = requests.post(
         BLS_API_URL,
         json=payload,
-        headers={"Content-Type": "application/json"},
+        headers=research_headers(**{"Content-Type": "application/json"}),
         timeout=30,
     )
     response.raise_for_status()

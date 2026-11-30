@@ -10,6 +10,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from services.research.http_identity import research_headers
+
 
 @dataclass(frozen=True)
 class OfficialSourceCandidate:
@@ -34,8 +36,11 @@ class OfficialSourceCandidate:
 SEC_TICKER_CACHE_URL = "https://www.sec.gov/files/company_tickers.json"
 
 
-def _http_json(url: str, *, user_agent: str = "AlgoTrader Research contact@example.com") -> Any:
-    req = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": "application/json"})
+def _http_json(url: str, *, user_agent: str = "") -> Any:
+    headers = research_headers()
+    if user_agent:
+        headers["User-Agent"] = user_agent
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=45) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -44,7 +49,7 @@ def _upper(value: str) -> str:
     return str(value or "").strip().upper()
 
 
-def resolve_sec_company_sources(symbol: str, *, user_agent: str = "AlgoTrader Research contact@example.com") -> list[OfficialSourceCandidate]:
+def resolve_sec_company_sources(symbol: str, *, user_agent: str = "") -> list[OfficialSourceCandidate]:
     symbol = _upper(symbol)
     if not symbol:
         return []
