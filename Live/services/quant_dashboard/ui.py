@@ -1,180 +1,291 @@
+"""Quant Dashboard layout and view renderers.
+
+This module is the one implementation of the Quant Dashboard screen.
+
+History worth knowing before editing (bd ReEquity-3d0.1, bd ReEquity-68o.1):
+
+Commit 828355c ("remove legacy standalone and Data Library variants; rebuild
+native tab") deleted ``services/data_catalog/quant_dashboard_ui.py`` on
+purpose and rebuilt this screen natively per
+``docs/patches/v24_8_3_native_quant_dashboard_tab.md`` - no iframe, no second
+Dash server on port 8061. But the rebuild was written *inline inside
+``Live/app.py``* as a ``_v24_8_3_*`` block, and the older wrapper left behind in
+this file kept importing the module that commit had just deleted. So
+``build_quant_dashboard_layout()`` raised ``RuntimeError`` on every call, the
+tab never rendered from here, and the live screen was the copy in ``app.py``.
+That is the "UI was not appearing, so it got called again" bug: two
+implementations of one concept, with the working one in the wrong file.
+
+This file now holds that rebuilt implementation, moved out of ``app.py`` with
+its behaviour unchanged. The old placeholder wrapper and its 13 empty module
+cards are gone with it.
+
+The layout is read-only: it renders what ``queries.load_quant_dashboard()``
+returns and never writes. Keep it that way (bd ReEquity-8ez).
+"""
+
 from __future__ import annotations
 
-from dash import html, dcc
+import os
+from pathlib import Path
+from typing import Any, Iterable, Mapping, Sequence
 
-try:
-    # Reuse existing, proven UI builder
-    from services.data_catalog.quant_dashboard_ui import (
-        build_quant_dashboard_panel as _original_build_panel,
-    )
-except Exception as exc:  # pragma: no cover
-    _original_build_panel = None  # type: ignore
-    _IMPORT_ERROR = exc
-else:
-    _IMPORT_ERROR = None
+from dash import dcc, html
 
-
-_MODULE_TITLES = [
-    "Market Overview",
-    "Screening Results",
-    "Factor Analysis",
-    "Momentum",
-    "Value",
-    "Growth",
-    "Quality",
-    "Volatility",
-    "Liquidity",
-    "Risk",
-    "Correlation",
-    "Sector Analysis",
-    "Market Breadth",
-    "Data Quality",
-    "Research Notes",
+__all__ = [
+    "build_quant_dashboard_layout",
+    "coerce_payload",
+    "find_repo_root",
+    "format_cell",
+    "render_counts",
+    "render_section_table",
+    "render_status",
 ]
 
+SECTION_TITLES: Mapping[str, str] = {
+    "recent_experiments": "Recent Experiments",
+    "recent_strategies": "Recent Strategies",
+    "best_backtests": "Best Backtests",
+    "walk_forward_runs": "Walk-Forward Runs",
+    "universe_runs": "Universe Runs",
+    "data_quality_events": "Data Quality Events",
+}
 
-def _placeholder_card(title: str):
+# Columns shown first, when the rows actually carry them. Anything else in the
+# rows is appended after these, and the result is capped at 10 columns.
+#
+# NOTE (bd ReEquity-7ti.4): a column missing from this map is not dropped, but
+# it can fall outside the 10-column cap and so become invisible. That is how
+# ``evaluation_source`` - which says whether a row came from the real engine or
+# the proxy - is written by the pipeline yet never shown. Fix that in 7ti.4,
+# not by quietly reordering this map.
+SECTION_PREFERRED_COLUMNS: Mapping[str, Sequence[str]] = {
+    "recent_experiments": ["created_at", "experiment_id", "module", "experiment_name", "status"],
+    "recent_strategies": ["created_at", "strategy_run_id", "strategy_name", "strategy_family", "symbol", "status"],
+    "best_backtests": ["created_at", "backtest_run_id", "symbol", "strategy_name", "sharpe", "total_return", "max_drawdown", "win_rate", "trade_count"],
+    "walk_forward_runs": ["created_at", "walk_forward_run_id", "symbol", "strategy_name", "avg_sharpe", "pass_rate", "status"],
+    "universe_runs": ["created_at", "universe_run_id", "universe_name", "theme", "selected_count", "status"],
+    "data_quality_events": ["created_at", "event_id", "symbol", "severity", "event_type", "message"],
+}
+
+MAX_SECTION_COLUMNS = 10
+
+
+def find_repo_root() -> Path:
+    """Walk up from this file to the directory that contains ``Live/app.py``."""
+    here = Path(__file__).resolve()
+    for parent in [here, *here.parents]:
+        if (parent / "Live" / "app.py").exists():
+            return parent
+        if parent.name.lower() == "live" and (parent / "app.py").exists():
+            return parent.parent
+    return here.parent.parent
+
+
+def default_backend() -> str:
+    """Backend preselected in the dropdown, from ``ALGOTRADER_DB_BACKEND``."""
+    backend = os.environ.get("ALGOTRADER_DB_BACKEND", "sqlite").strip().lower()
+    return backend if backend in {"sqlite", "postgres"} else "sqlite"
+
+
+def format_cell(value: Any) -> str:
+    """Render one table cell: floats to 4dp, long text truncated."""
+    if value is None:
+        return ""
+    if isinstance(value, float):
+        return f"{value:.4f}"
+    text = str(value)
+    return text if len(text) <= 140 else text[:137] + "..."
+
+
+def coerce_payload(payload: Any) -> dict:
+    """Normalise a dashboard payload to a plain dict.
+
+    Accepts the dataclass ``queries.load_quant_dashboard`` returns, a dict, or
+    anything else - the last case becomes a FAIL payload rather than an
+    exception, so a payload-shape change cannot blank the whole tab.
+    """
+    if hasattr(payload, "to_dict"):
+        return payload.to_dict()
+    if isinstance(payload, dict):
+        return payload
+    return {
+        "status": "FAIL",
+        "backend": "",
+        "repo_root": "",
+        "counts": {},
+        "sections": {},
+        "errors": [f"Unsupported payload type: {type(payload).__name__}"],
+        "message": "Quant Dashboard payload could not be rendered.",
+    }
+
+
+def render_status(payload_data: Mapping[str, Any]) -> Any:
+    """Status card: PASS/WARN/FAIL pill, backend, message, repo, errors."""
+    status = str(payload_data.get("status", "UNKNOWN"))
+    class_name = (
+        "quant-native-status-pass" if status == "PASS"
+        else "quant-native-status-warn" if status == "WARN"
+        else "quant-native-status-fail"
+    )
+    children: list[Any] = [
+        html.Div(f"Status: {status}", className=class_name),
+        html.Div(f"Backend: {payload_data.get('backend', '')}"),
+        html.Div(str(payload_data.get("message", ""))),
+        html.Div(f"Repo: {payload_data.get('repo_root', '')}", className="quant-native-muted"),
+    ]
+    errors = payload_data.get("errors") or []
+    if errors:
+        children.append(
+            html.Details(
+                children=[
+                    html.Summary("Warnings / errors"),
+                    html.Pre("\n".join(str(item) for item in errors[:15])),
+                ]
+            )
+        )
+    return html.Div(children=children, className="quant-native-card")
+
+
+def render_counts(counts: Mapping[str, Any] | None) -> Any:
+    """Tile grid of quant_schema row counts."""
+    counts = counts or {}
+    if not counts:
+        return html.Div("No quant table counts available yet.", className="quant-native-muted")
+    tiles = []
+    for table, value in counts.items():
+        # bd ReEquity-e9s.1: -1 means the table does not exist, which is a
+        # different statement from "0 rows". Rendering the raw sentinel
+        # would just move the confusion rather than remove it.
+        try:
+            missing = int(value) < 0
+        except (TypeError, ValueError):
+            missing = False
+        display = "not created" if missing else str(value)
+        value_class = "quant-native-count-value"
+        if missing:
+            value_class += " quant-native-count-missing"
+        tiles.append(
+            html.Div(
+                className="quant-native-count-tile",
+                children=[
+                    html.Div(str(table).replace("_", " ").title(), className="quant-native-count-label"),
+                    html.Div(display, className=value_class),
+                ],
+            )
+        )
+    return html.Div(className="quant-native-count-grid", children=tiles)
+
+
+def render_section_table(section_key: str, rows: Sequence[Mapping[str, Any]] | None) -> Any:
+    """One titled table per payload section, or a 'No rows yet.' card."""
+    rows = list(rows or [])
+    title = SECTION_TITLES.get(section_key, str(section_key).replace("_", " ").title())
+    if not rows:
+        return html.Div(
+            className="quant-native-card",
+            children=[
+                html.H3(title),
+                html.Div("No rows yet.", className="quant-native-muted"),
+            ],
+        )
+    preferred = [
+        col for col in SECTION_PREFERRED_COLUMNS.get(section_key, [])
+        if any(col in row for row in rows)
+    ]
+    extras: list[str] = []
+    for row in rows:
+        for col in row.keys():
+            if col not in preferred and col not in extras:
+                extras.append(col)
+    columns = (preferred + extras)[:MAX_SECTION_COLUMNS]
     return html.Div(
         className="quant-native-card quant-native-table-card",
         children=[
-            html.H4(title),
-            html.Div("Placeholder — wired when module queries are available.", className="quant-native-muted"),
+            html.H3(title),
+            html.Table([
+                html.Thead(html.Tr([html.Th(col) for col in columns])),
+                html.Tbody([
+                    html.Tr([html.Td(format_cell(row.get(col))) for col in columns])
+                    for row in rows
+                ]),
+            ]),
         ],
     )
 
 
-def build_quant_dashboard_layout():
-    """Canonical Quant Dashboard layout.
+def build_quant_dashboard_layout(extra_panels: Iterable[Any] = ()) -> Any:
+    """Build the Quant Dashboard page body.
 
-    Wraps the reused Quant Dashboard panel in a quant-native page container
-    and appends placeholder research modules. No new CSS; uses existing
-    quant-native-* classes.
+    ``extra_panels`` are placed after the controls card and before the status
+    panel. ``Live/app.py`` passes the Research Loop controls panel there.
+
+    That argument exists to replace DOM hunting. The previous ``_v24_9_1_``
+    block in ``app.py`` located this page by searching the whole layout for a
+    component whose className contained ``quant-native-page``, then spliced
+    itself into ``children`` at hardcoded index 2 - and when the search missed
+    it only printed a line while still reporting the subsystem as registered
+    (bd ReEquity-0e6). Composition is now explicit and checked by the import.
+
+    The ``quant-native-page`` class is kept because the stylesheet keys off it.
+    It is no longer an injection anchor.
     """
-    if _original_build_panel is None:
-        raise RuntimeError(f"Quant Dashboard UI unavailable: {_IMPORT_ERROR}")
-
-    header = html.Div(
-        className="quant-native-header",
-        children=[
-            html.Div(children=[html.H2("Quant Dashboard"), html.Div("Quantitative Research Workspace", className="quant-native-muted")]),
-            html.Div("Research-only", className="quant-native-safety-pill"),
-        ],
-    )
-
-    modules = html.Div(
-        className="quant-native-controls",
-        children=[
-            html.Div(id="quant-module-market-overview", className="quant-native-card"),
-            html.Div(id="quant-module-screening", className="quant-native-card"),
-            html.Div(id="quant-module-factor", className="quant-native-card"),
-            html.Div(id="quant-module-momentum", className="quant-native-card"),
-            html.Div(id="quant-module-value", className="quant-native-card"),
-            html.Div(id="quant-module-growth", className="quant-native-card"),
-            html.Div(id="quant-module-quality", className="quant-native-card"),
-            html.Div(id="quant-module-volatility", className="quant-native-card"),
-            html.Div(id="quant-module-liquidity", className="quant-native-card"),
-            html.Div(id="quant-module-risk", className="quant-native-card"),
-            html.Div(id="quant-module-correlation", className="quant-native-card"),
-            html.Div(id="quant-module-sector", className="quant-native-card"),
-            html.Div(id="quant-module-breadth", className="quant-native-card"),
-            html.Div(id="quant-module-data-quality", className="quant-native-card"),
-            html.Div(id="quant-module-notes", className="quant-native-card"),
-        ],
-    )
-
-    controls = html.Div(
-        className="quant-native-card",
-        children=[
-            html.Div(
-                className="quant-native-controls",
-                children=[
-                    html.Div([
-                        html.Label("Dataset"),
-                        dcc.Dropdown(
-                            id="quant-dataset",
-                            options=[
-                                {"label": "Recent Experiments", "value": "recent_experiments"},
-                                {"label": "Recent Strategies", "value": "recent_strategies"},
-                                {"label": "Best Backtests", "value": "best_backtests"},
-                                {"label": "Walk-Forward Runs", "value": "walk_forward_runs"},
-                                {"label": "Universe Runs", "value": "universe_runs"},
-                                {"label": "Data Quality Events", "value": "data_quality_events"},
-                            ],
-                            value="recent_experiments",
-                            clearable=False,
-                        ),
-                    ]),
-                    html.Div([
-                        html.Label("Universe"),
-                        dcc.Dropdown(id="quant-universe", options=[], value=None, placeholder="Select universe..."),
-                    ]),
-                    html.Div([
-                        html.Label("Market"),
-                        dcc.Dropdown(id="quant-market", options=[], value=None, placeholder="Select market..."),
-                    ]),
-                    html.Div([
-                        html.Label("Date Range"),
-                        dcc.DatePickerRange(id="quant-date-range"),
-                    ]),
-                    html.Button("Reset", id="quant-dashboard-reset", n_clicks=0, className="data-library-button"),
-                    html.Button("Export", id="quant-dashboard-export", n_clicks=0, className="data-library-button"),
-                    dcc.Download(id="quant-dashboard-download"),
-                ],
-            )
-        ],
-    )
-
-    results_controls = html.Div(
-        className="quant-native-card",
-        children=[
-            html.Div(
-                className="quant-native-controls",
-                children=[
-                    html.Div([
-                        html.Label("Results Section"),
-                        dcc.Dropdown(
-                            id="quant-results-section",
-                            options=[
-                                {"label": "Recent Experiments", "value": "recent_experiments"},
-                                {"label": "Recent Strategies", "value": "recent_strategies"},
-                                {"label": "Best Backtests", "value": "best_backtests"},
-                                {"label": "Walk-Forward Runs", "value": "walk_forward_runs"},
-                                {"label": "Universe Runs", "value": "universe_runs"},
-                                {"label": "Data Quality Events", "value": "data_quality_events"},
-                            ],
-                            value="recent_experiments",
-                            clearable=False,
-                        ),
-                    ]),
-                    html.Div([
-                        html.Label("Sort By"),
-                        dcc.Dropdown(id="quant-results-sort", options=[], value=None, clearable=False),
-                    ]),
-                    html.Div([
-                        html.Label("Direction"),
-                        dcc.Dropdown(
-                            id="quant-results-direction",
-                            options=[{"label": "Descending", "value": "desc"}, {"label": "Ascending", "value": "asc"}],
-                            value="desc",
-                            clearable=False,
-                        ),
-                    ]),
-                ],
-            )
-        ],
-    )
-
-    results_table = html.Div(id="quant-dashboard-results-table", className="quant-dashboard-table-card")
-
     return html.Div(
         className="quant-native-page",
         children=[
-            header,
-            controls,
-            _original_build_panel(),
-            html.Div(id="quant-dashboard-status-panel", className="quant-native-card"),
-            results_controls,
-            results_table,
-            modules,
+            html.Div(
+                className="quant-native-header",
+                children=[
+                    html.Div([
+                        html.H2("Quant Research Dashboard"),
+                        html.Div(
+                            "Native read-only dashboard. One main app, no second terminal. Research/simulation only.",
+                            className="quant-native-muted",
+                        ),
+                    ]),
+                    html.Div("No broker calls. No live orders.", className="quant-native-safety-pill"),
+                ],
+            ),
+            html.Div(
+                className="quant-native-card quant-native-controls",
+                children=[
+                    html.Label("Rows"),
+                    dcc.Dropdown(
+                        id="quant-dashboard-row-limit",
+                        options=[
+                            {"label": "5 rows", "value": 5},
+                            {"label": "10 rows", "value": 10},
+                            {"label": "25 rows", "value": 25},
+                            {"label": "50 rows", "value": 50},
+                            {"label": "100 rows", "value": 100},
+                            {"label": "150 rows", "value": 150},
+                            {"label": "200 rows", "value": 200},
+                            {"label": "Max", "value": 9999},
+                        ],
+                        value=5,
+                        searchable=False,
+                        clearable=False,
+                        className="dropdownInteriorValueBlack",
+                    ),
+                    html.Label("Backend"),
+                    dcc.Dropdown(
+                        id="quant-dashboard-native-backend",
+                        value=default_backend(),
+                        searchable=False,
+                        clearable=False,
+                        options=[
+                            {"label": "SQLite fallback", "value": "sqlite"},
+                            {"label": "PostgreSQL", "value": "postgres"},
+                        ],
+                        className="dropdownInteriorValueBlack",
+                    ),
+                    html.Button("Refresh", id="quant-dashboard-native-refresh", n_clicks=0),
+                    dcc.Store(id="quant-dashboard-native-repo-root", data=str(find_repo_root())),
+                ],
+            ),
+            *list(extra_panels),
+            html.Div(id="quant-dashboard-native-status"),
+            html.Div(id="quant-dashboard-native-counts"),
+            html.Div(id="quant-dashboard-native-sections", className="quant-native-sections"),
         ],
     )

@@ -228,6 +228,127 @@ class TestResearchLoopControls:
         assert wired, "no callback takes research-loop-run-button as an Input"
 
 
+class TestTabsAreDeclaredNotInjected:
+    """The screens must be ordinary layout children, not grafts.
+
+    Until bd ReEquity-3d0.1 both of these screens were built by generated
+    blocks at the bottom of Live/app.py that attached themselves by walking
+    app.layout at import time: the Quant Dashboard searched the tab list for
+    Settings and inserted itself before it, and the Research Loop panel
+    searched for a component whose className contained "quant-native-page" and
+    spliced itself into that component's children at hardcoded index 2.
+
+    Both tolerated a miss by printing a single console line - and both then
+    recorded STATUS_REGISTERED anyway, so the startup health report read green
+    while the UI was absent. The tests above would have caught a total failure,
+    but not a return to the injection technique, which is what makes the
+    failure silent. These do.
+    """
+
+    def test_quant_dashboard_tab_is_a_direct_child_of_the_tabs_container(self, app_module):
+        tabs = _by_id(app_module.app.layout, "main-tabs")
+        assert tabs is not None, "main-tabs container not in layout"
+        children = tabs.children
+        if not isinstance(children, (list, tuple)):
+            children = [children]
+        values = [getattr(c, "value", None) for c in children]
+        assert "quant-dashboard" in values, (
+            "the Quant Dashboard tab is not a declared child of main-tabs; it is "
+            f"being attached some other way. Direct children: {values}"
+        )
+
+    def test_research_loop_panel_is_inside_the_quant_dashboard_tab(self, app_module):
+        """Containment, not mere presence.
+
+        The injected version could land anywhere - including the bottom of the
+        page, which is what the Data Library graft's fallback did. Asserting
+        only that the id exists somewhere in the layout would pass for a panel
+        rendered outside the tab entirely.
+        """
+        tab = _quant_tab(app_module.app.layout)
+        assert tab is not None, "no Tab with value 'quant-dashboard' in the layout"
+        assert "research-loop-controls-panel" in _ids(tab), (
+            "research-loop-controls-panel is not inside the Quant Dashboard tab"
+        )
+
+    def test_no_injection_machinery_survives_in_the_app_module(self, app_module):
+        """AGENTS.md rule 2: no version-prefixed identifiers.
+
+        These three families were the generated blocks. Any of them reappearing
+        as a module attribute means a block was re-added rather than a module
+        imported.
+        """
+        leaked = sorted(
+            name for name in vars(app_module)
+            if name.startswith(("_v23_4_", "_v24_8_3_", "_v24_9_1_"))
+        )
+        assert not leaked, f"version-prefixed identifiers back in Live/app.py: {leaked}"
+
+    def test_the_service_modules_build_on_their_own(self):
+        """The layout builders must work without importing Live/app.py.
+
+        This is the regression that caused the duplicate in the first place
+        (bd ReEquity-68o.1). Commit 828355c deleted
+        services/data_catalog/quant_dashboard_ui.py and rebuilt the screen
+        natively, but services/quant_dashboard/ui.py was left importing that
+        deleted module behind a bare try/except. So build_quant_dashboard_layout
+        raised RuntimeError on every call, the tab never rendered from the
+        service package, and a working copy was written inline in app.py
+        instead - two implementations of one concept.
+
+        A module that only works because app.py happens to have imported
+        something first is the same trap, so build both here directly.
+        """
+        from services.quant_dashboard.ui import build_quant_dashboard_layout
+        from services.research_loop.ui import build_research_loop_panel
+
+        panel = build_research_loop_panel()
+        assert getattr(panel, "id", None) == "research-loop-controls-panel"
+
+        page = build_quant_dashboard_layout(extra_panels=[panel])
+        page_ids = _ids(page)
+        required = {
+            "quant-dashboard-native-refresh",
+            "quant-dashboard-native-backend",
+            "quant-dashboard-row-limit",
+            "quant-dashboard-native-repo-root",
+            "quant-dashboard-native-status",
+            "quant-dashboard-native-counts",
+            "quant-dashboard-native-sections",
+            "research-loop-controls-panel",
+        }
+        missing = sorted(required - page_ids)
+        assert not missing, f"build_quant_dashboard_layout is missing {missing}"
+
+    def test_extra_panels_land_between_the_controls_and_the_status_panel(self):
+        """Position is part of the contract the injection used to provide.
+
+        The old block spliced the panel in at children[2] of the page, which
+        put it after the controls card and before the status panel. extra_panels
+        replaces that hardcoded index, so pin the resulting order - otherwise
+        "it renders somewhere" would count as a pass.
+        """
+        from services.quant_dashboard.ui import build_quant_dashboard_layout
+
+        import dash.html as html
+
+        marker = html.Div(id="test-extra-panel-marker")
+        page = build_quant_dashboard_layout(extra_panels=[marker])
+        order = [getattr(c, "id", None) for c in page.children]
+        assert order.index("test-extra-panel-marker") < order.index("quant-dashboard-native-status"), (
+            f"extra panel is not before the status panel; order is {order}"
+        )
+
+    def test_the_page_builds_with_no_extra_panels(self):
+        """extra_panels defaults to empty, so the Quant Dashboard does not
+        depend on the Research Loop module to render."""
+        from services.quant_dashboard.ui import build_quant_dashboard_layout
+
+        page = build_quant_dashboard_layout()
+        assert "quant-dashboard-native-refresh" in _ids(page)
+        assert "research-loop-controls-panel" not in _ids(page)
+
+
 class TestStylesheet:
     """CSS has no behaviour to exercise, so these stay content checks — but
     they are checks on the stylesheet itself, not on app.py's comments."""

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dash import Input, Output, State, callback_context, no_update
 
 from .data_library_queries import get_artifact_preview, refresh_or_scan_catalog
+from .postgres_status_callbacks import register_postgres_status_callbacks
 
 
 def register_data_library_callbacks(app) -> None:
@@ -10,9 +11,9 @@ def register_data_library_callbacks(app) -> None:
 
     Research/simulation only. These callbacks read/index artifacts but never move/delete files.
     """
-    if getattr(app, "_v23_4_data_library_callbacks_registered", False):
+    if getattr(app, "_data_library_callbacks_registered", False):
         return
-    setattr(app, "_v23_4_data_library_callbacks_registered", True)
+    setattr(app, "_data_library_callbacks_registered", True)
 
     @app.callback(
         Output("data-library-status", "children"),
@@ -110,16 +111,28 @@ def register_data_library_callbacks(app) -> None:
         except Exception as exc:
             return f"Preview failed:\n\n```text\n{exc}\n```"
 
-# --- v24.1 PostgreSQL Status Callback integration ---
-try:
-    from services.data_catalog.postgres_status_callbacks import register_postgres_status_callbacks as _v24_1_register_postgres_status_callbacks
+    # Registered here, inside the sentinel guard above, so it cannot run twice.
+    register_postgres_status_callbacks(app)
 
-    _v24_1_original_register_data_library_callbacks = register_data_library_callbacks
 
-    def register_data_library_callbacks(app):
-        result = _v24_1_original_register_data_library_callbacks(app)
-        _v24_1_register_postgres_status_callbacks(app)
-        return result
-except Exception as _v24_1_pg_callback_error:
-    print(f"v24.1 PostgreSQL callback integration failed: {_v24_1_pg_callback_error}")
-# --- end v24.1 PostgreSQL Status Callback integration ---
+# The v24.1 PostgreSQL Status Callback integration block was DELETED here
+# (bd ReEquity-68o.3). It rebound register_data_library_callbacks to a wrapper
+# that called the original and then registered the Postgres callbacks - one of
+# four stacked wrappers around one panel, and a module-level rebinding of a
+# public name, so an importer could not tell which function it was calling.
+#
+# Checked and NOT a bug, recorded so the next reader does not re-derive it:
+# the wrapper called the Postgres registration unconditionally, past the
+# original's early return, but register_postgres_status_callbacks carries its
+# own sentinel (postgres_status_callbacks.py:120, set at :208), so a second
+# call was already a no-op. Verified by calling it twice against the old code:
+# 3 callbacks both times, no DuplicateCallback. The call now sits inside this
+# function's guard, which makes that safety local and visible instead of
+# depending on a sentinel two modules away.
+#
+# The try/except was not protecting an optional dependency: psycopg is imported
+# lazily inside the service functions, so this import cannot fail on a
+# SQLite-only install. It only converted a real error into a printed line while
+# leaving the Data Library callbacks registered and the Postgres panel inert -
+# a dead panel in a healthy-looking app. Failures now surface through
+# STARTUP_HEALTH.guard in app.py.

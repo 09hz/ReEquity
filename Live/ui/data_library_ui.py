@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dash import dcc, html
+from services.data_catalog.postgres_status_ui import build_postgres_status_panel
 
 
 ARTIFACT_TYPE_OPTIONS = [
@@ -163,49 +164,24 @@ def build_data_library_layout():
                     ),
                 ],
             ),
+            build_postgres_status_panel(),
         ],
     )
 
-try:
-    from services.data_catalog.postgres_status_ui import build_postgres_status_panel as _v24_1_build_postgres_status_panel
-
-    _v24_1_original_build_data_library_layout = build_data_library_layout
-
-    def _v24_1_has_postgres_panel(component):
-        stack = [component]
-        while stack:
-            item = stack.pop()
-            if item is None:
-                continue
-            if isinstance(item, (list, tuple)):
-                stack.extend(item)
-                continue
-            if getattr(item, "id", None) == "data-library-postgres-status-panel":
-                return True
-            children = getattr(item, "children", None)
-            if isinstance(children, (list, tuple)):
-                stack.extend(children)
-            elif children is not None and not isinstance(children, str):
-                stack.append(children)
-        return False
-
-    def build_data_library_layout(*args, **kwargs):
-        layout = _v24_1_original_build_data_library_layout(*args, **kwargs)
-        if _v24_1_has_postgres_panel(layout):
-            return layout
-        panel = _v24_1_build_postgres_status_panel()
-        children = getattr(layout, "children", None)
-        try:
-            if children is None:
-                layout.children = [panel]
-            elif isinstance(children, (list, tuple)):
-                layout.children = [*list(children), panel]
-            else:
-                layout.children = [children, panel]
-            return layout
-        except Exception:
-            from dash import html as _v24_1_html
-            return _v24_1_html.Div([layout, panel])
-except Exception as _v24_1_pg_ui_error:
-    print(f"v24.1 PostgreSQL panel integration failed: {_v24_1_pg_ui_error}")
-# --- end v24.1 PostgreSQL Status Panel integration ---
+# The v24.1 PostgreSQL Status Panel integration block was DELETED here
+# (bd ReEquity-68o.3). It rebound the module-level name
+# build_data_library_layout to a wrapper that called the original, walked the
+# returned tree looking for #data-library-postgres-status-panel, and appended
+# the panel if it was absent - one of four stacked wrappers around one panel.
+#
+# The panel is now an ordinary child in the layout above, which is why the
+# tree-walking duplicate check is gone too: a declared child cannot be added
+# twice, so there is nothing to detect.
+#
+# Its try/except was not protecting anything. postgres_status_ui imports only
+# dash, and psycopg is imported lazily inside the service functions, so the
+# import it guarded cannot fail on a SQLite-only install. What the except did
+# do was swallow real errors into a printed line while leaving the unwrapped
+# original bound - the panel would silently vanish and the app would look
+# healthy (AGENTS.md: a substantially broken app looks like a working one).
+# Registration failures now surface through STARTUP_HEALTH.guard in app.py.
