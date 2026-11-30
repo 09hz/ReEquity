@@ -57,7 +57,15 @@ def _connect(repo_root: Path, backend: str):
         from services.database.backend import connect_database
     except Exception:
         from services.database.connections import connect_database  # type: ignore
-    return connect_database(load_database_config(repo_root=str(repo_root), backend=backend))
+    # read_only=True: this module is a screen loader and must never create the
+    # database it reads. sqlite3.connect(path) creates an empty file when the
+    # path is absent, which planted a zero-byte data_catalog.sqlite on every
+    # fresh install and defeated the existence guard in
+    # data_library_self_test.py (bd ReEquity-bx7 / bd ReEquity-34h).
+    return connect_database(
+        load_database_config(repo_root=str(repo_root), backend=backend),
+        read_only=True,
+    )
 
 def _raw_connection(db: Any) -> Any:
     for attr in ["conn", "connection", "_conn", "_connection"]:
@@ -134,6 +142,19 @@ def _select_rows(conn: Any, table: str, *, order_by: str | None, limit: int) -> 
             _rollback(conn)
             return [], f"{table}: {type(second_exc).__name__}: {second_exc}; ordered_query_error={type(first_exc).__name__}: {first_exc}"
 
+def _sqlite_catalog_path(repo_root: Path, backend: str) -> Path | None:
+    """The SQLite file this call would read, or None for non-SQLite backends."""
+    if backend != "sqlite":
+        return None
+    try:
+        from services.database.config import load_database_config
+
+        configured = load_database_config(repo_root=str(repo_root), backend=backend).sqlite_path
+    except Exception:
+        return None
+    return Path(configured) if configured else None
+
+
 def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | None = None, limit: int = 10) -> QuantDashboardPayload:
     root = find_repo_root(repo_root)
     selected_backend = _preferred_backend(backend)
@@ -143,8 +164,43 @@ def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | 
     # not claim every table exists and is empty.
     counts = {table: MISSING_TABLE for table in QUANT_TABLES}
     sections = {key: [] for key in SECTION_SPECS}
+
+    # Connecting is separated from querying so that "there is no database yet"
+    # can be told apart from "the database is there but broken". The read is
+    # read-only (see _connect), so an absent SQLite file now RAISES here
+    # instead of being silently created — which is the whole point of
+    # bd ReEquity-bx7. A fresh install is an expected state, not a crash, so it
+    # degrades to the same honest WARN the missing-table path already produces.
     try:
-        with _connect(root, selected_backend) as db:
+        connection = _connect(root, selected_backend)
+    except Exception as exc:
+        catalog = _sqlite_catalog_path(root, selected_backend)
+        if catalog is not None and not catalog.exists():
+            return QuantDashboardPayload(
+                "WARN",
+                selected_backend,
+                str(root),
+                counts,
+                sections,
+                [
+                    f"No research database at {catalog}. "
+                    "Nothing has been recorded yet, so there is nothing to show.",
+                    f"connect: {type(exc).__name__}: {exc}",
+                ],
+                "No research database yet.",
+            )
+        return QuantDashboardPayload(
+            "FAIL",
+            selected_backend,
+            str(root),
+            counts,
+            sections,
+            [f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=8)],
+            "Quant dashboard could not connect.",
+        )
+
+    try:
+        with connection as db:
             conn = _raw_connection(db)
             for table in QUANT_TABLES:
                 count, error = _count_table(conn, table)
@@ -160,3 +216,4 @@ def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | 
         return QuantDashboardPayload(status, selected_backend, str(root), counts, sections, errors[:25], "Quant dashboard loaded." if status == "PASS" else "Loaded with warnings.")
     except Exception as exc:
         return QuantDashboardPayload("FAIL", selected_backend, str(root), counts, sections, [f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=8)], "Quant dashboard could not connect.")
+

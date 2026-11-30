@@ -48,13 +48,37 @@ def _safe_schema_name(raw: str | None) -> str:
     return schema or "algotrader"
 
 
-def connect_database(config: DatabaseConfig) -> DatabaseConnection:
+def connect_database(config: DatabaseConfig, *, read_only: bool = False) -> DatabaseConnection:
+    """Open a database connection.
+
+    ``read_only=True`` is for screen loaders and status probes — any caller that
+    only reads. On SQLite it opens the file with the ``mode=ro`` URI, which
+    raises ``sqlite3.OperationalError`` when the file is absent INSTEAD of
+    creating it, and it does not create the parent directory.
+
+    WHY THIS FLAG EXISTS: ``sqlite3.connect(path)`` creates an empty database
+    when the path does not exist, so merely *reading* the Quant Dashboard on a
+    fresh install planted a zero-byte ``data_catalog.sqlite``. A zero-byte file
+    satisfies ``Path.exists()``, which defeated the existence guard in
+    ``services/data_catalog/data_library_self_test.py`` (bd ReEquity-34h) and
+    let that self-test manufacture a full nine-table catalog. A read path must
+    leave the disk alone. See bd ReEquity-bx7.
+
+    The flag is deliberately a parameter rather than a ``DatabaseConfig`` field:
+    read-only-ness is a property of the CALL, not of where the database lives,
+    and the same config is reused by writers.
+    """
     if config.is_sqlite:
         if not config.sqlite_path:
             raise ValueError("SQLite backend requires sqlite_path. Pass repo_root or set ALGOTRADER_SQLITE_DB_PATH.")
         path = Path(config.sqlite_path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(path)
+        if read_only:
+            # as_uri() handles spaces and Windows drive letters; resolve() because
+            # a relative path would otherwise be interpreted against the CWD.
+            conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         return DatabaseConnection(conn=conn, backend="sqlite", schema=config.schema)
