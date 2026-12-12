@@ -108,3 +108,10 @@ uv.lock
 # than in the main checkout, and the weaker answer was the mandated one.
 .coveragerc_walk
 .coverage_walk
+
+# Agent-only project notes (bd ReEquity-37j.18). Hidden and never tracked.
+# This is the agent's working memory for the project. It replaces docs/.context,
+# which served the same purpose but was committed by accident and published in a
+# public repo. It is NOT a substitute for docs/ - anything the team needs goes in
+# docs/. If this folder is absent in a fresh clone, that is correct.
+.agent-notes/
