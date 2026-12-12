@@ -490,41 +490,95 @@ class TestPaperBrokerRejections:
             **_broker_state(broker, {"AAPL": 100.0}),
         })
 
-    def test_rejected_cover_then_long_leaves_the_cover_applied(self, golden):
-        """SUSPECTED DEFECT, pinned: a rejected order can half-execute.
+    def test_rejected_cover_then_long_is_atomic(self, golden):
+        """A rejected BUY-while-short flip leaves the account exactly as it was.
 
-        BUY-while-short covers the short (moving cash, the position and
-        realized PnL) and only THEN checks cash for the remaining long leg
-        (PaperBroker.py:264-270). When that check fails the ValueError
-        propagates, the order is stamped REJECTED and NO PaperFill is written —
-        but the cover is already committed to the account. The position and
-        cash below reflect a cover that no order or fill record accounts for.
+        BUY-while-short covers the short and then needs cash for the remaining
+        long leg. When that second leg is unaffordable the whole order is
+        rejected, and because the cash check now runs BEFORE any mutation, the
+        cover is never applied: cash, position, realized PnL and the short
+        reserve are untouched, the order reads REJECTED and no PaperFill
+        exists. Fixed in bd ReEquity-0ih.12; this golden previously pinned the
+        half-applied state as a known defect.
         """
         broker = PaperBroker(starting_cash=1_000.0)
         broker.submit_order(TradeIntent("AAPL", "SELL", 5), last_price=100.0, timestamp=FROZEN_TS)
         with pytest.raises(ValueError) as excinfo:
             broker.submit_order(TradeIntent("AAPL", "BUY", 20), last_price=100.0, timestamp=LATER_TS)
-        golden("paper_broker_rejected_order_partially_applied", {
+        golden("paper_broker_rejected_cover_then_long_is_atomic", {
             "error": str(excinfo.value),
             **_broker_state(broker, {"AAPL": 100.0}),
         })
 
-    def test_rejected_short_leg_leaves_the_long_close_applied(self, golden):
-        """SUSPECTED DEFECT, pinned: the mirror case on the SELL side.
+    def test_rejected_short_leg_is_atomic(self, golden):
+        """The mirror case: a rejected SELL-while-long flip changes nothing.
 
-        SELL-while-long books the long close, then checks collateral for the
-        remaining short leg (PaperBroker.py:313-320). A failure there rolls
-        back nothing: the long is closed, realized PnL is booked, no fill is
-        recorded, and the order reads REJECTED.
+        SELL-while-long closes the long and then needs collateral for the
+        remaining short leg. The collateral check runs before the close is
+        applied, so a failure leaves the long open, no realized PnL booked and
+        no fill recorded. Fixed in bd ReEquity-0ih.12.
         """
         broker = PaperBroker(starting_cash=1_000.0)
         broker.submit_order(TradeIntent("AAPL", "BUY", 10), last_price=100.0, timestamp=FROZEN_TS)
         with pytest.raises(ValueError) as excinfo:
             broker.submit_order(TradeIntent("AAPL", "SELL", 60), last_price=100.0, timestamp=LATER_TS)
-        golden("paper_broker_rejected_short_leg_partially_applied", {
+        golden("paper_broker_rejected_short_leg_is_atomic", {
             "error": str(excinfo.value),
             **_broker_state(broker, {"AAPL": 100.0}),
         })
+
+    @pytest.mark.parametrize(
+        "setup_side, setup_qty, setup_price, flip_side, flip_qty, flip_price, commission",
+        [
+            # BUY while short: cover is profitable, long leg still unaffordable.
+            ("SELL", 5, 100.0, "BUY", 20, 90.0, 5.0),
+            # BUY while short: cover is a loss, which shrinks projected cash.
+            ("SELL", 5, 100.0, "BUY", 50, 110.0, 5.0),
+            # SELL while long: close is profitable, short collateral too large.
+            # Setup qty is 9 so the entry itself (905 + 5 commission) is
+            # affordable from 1000 — the rejection under test must come from
+            # the flip, not from the setup order.
+            ("BUY", 9, 100.0, "SELL", 60, 110.0, 5.0),
+            # SELL while long: close at a loss.
+            ("BUY", 10, 100.0, "SELL", 60, 90.0, 0.0),
+        ],
+    )
+    def test_a_rejected_flip_mutates_no_account_state(
+        self, setup_side, setup_qty, setup_price, flip_side, flip_qty, flip_price, commission
+    ):
+        """Every observable field is byte-identical before and after a rejection.
+
+        This asserts the invariant directly rather than through a golden, so it
+        cannot be made to pass by regenerating a file. It is the regression
+        guard for bd ReEquity-0ih.12: the old code moved cash, the position,
+        both realized-PnL accumulators and the short reserve before discovering
+        the order was unaffordable, and rolled none of it back.
+        """
+        broker = PaperBroker(starting_cash=1_000.0, commission_per_order=commission)
+        broker.submit_order(
+            TradeIntent("AAPL", setup_side, setup_qty), last_price=setup_price, timestamp=FROZEN_TS
+        )
+
+        before = _broker_state(broker, {"AAPL": flip_price})
+        fills_before = len(broker.fills)
+
+        with pytest.raises(ValueError):
+            broker.submit_order(
+                TradeIntent("AAPL", flip_side, flip_qty), last_price=flip_price, timestamp=LATER_TS
+            )
+
+        after = _broker_state(broker, {"AAPL": flip_price})
+
+        # A rejected order IS recorded and consumes an order id, so the order
+        # log and the order count inside the summary are expected to move.
+        # Everything describing the ACCOUNT must not.
+        for field in ("cash", "starting_cash", "positions", "fills"):
+            assert after[field] == before[field], f"{field} changed on a rejected flip"
+        before_summary = {k: v for k, v in before["summary"].items() if k != "orders"}
+        after_summary = {k: v for k, v in after["summary"].items() if k != "orders"}
+        assert after_summary == before_summary, "summary changed on a rejected flip"
+        assert len(broker.fills) == fills_before, "a rejected order wrote a fill"
+        assert broker.orders[-1].status == "REJECTED"
 
 
 class TestPaperBrokerPositionMath:

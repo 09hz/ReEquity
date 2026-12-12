@@ -205,7 +205,9 @@ class PaperBroker:
 
         return price
 
-    def _release_short_reserve(self, position: PaperPosition, cover_qty: float) -> float:
+    @staticmethod
+    def _short_reserve_release_amount(position: PaperPosition, cover_qty: float) -> float:
+        """Reserve that covering ``cover_qty`` would release. Pure: mutates nothing."""
         old_short_qty = abs(float(position.quantity))
         cover_qty = float(cover_qty)
 
@@ -213,7 +215,10 @@ class PaperBroker:
             return 0.0
 
         release_ratio = min(1.0, cover_qty / old_short_qty)
-        released = float(position.short_margin_reserved) * release_ratio
+        return float(position.short_margin_reserved) * release_ratio
+
+    def _release_short_reserve(self, position: PaperPosition, cover_qty: float) -> float:
+        released = self._short_reserve_release_amount(position, cover_qty)
         position.short_margin_reserved = max(0.0, float(position.short_margin_reserved) - released)
         return released
 
@@ -246,29 +251,35 @@ class PaperBroker:
             if old_qty < 0:
                 old_short_qty = abs(old_qty)
                 cover_qty = min(quantity, old_short_qty)
+                remaining_buy_qty = quantity - cover_qty
 
-                released_reserve = self._release_short_reserve(position, cover_qty)
+                # Validate the second leg against the cash the cover would
+                # leave, before touching the account.
+                released_reserve = self._short_reserve_release_amount(position, cover_qty)
                 cover_pnl = (position.avg_price - price) * cover_qty
+                projected_cash = self.cash + released_reserve + cover_pnl - commission
+
+                if remaining_buy_qty > 0:
+                    long_cost = remaining_buy_qty * price
+                    if long_cost > projected_cash:
+                        raise ValueError(
+                            f"Insufficient paper cash after covering short. "
+                            f"Needed ${long_cost:,.2f}, available ${projected_cash:,.2f}."
+                        )
+
+                self._release_short_reserve(position, cover_qty)
 
                 realized_pnl += cover_pnl
                 position.realized_pnl += cover_pnl
                 self.cash += released_reserve + cover_pnl - commission
 
                 position.quantity = old_qty + cover_qty
-                remaining_buy_qty = quantity - cover_qty
 
                 if position.quantity == 0:
                     position.avg_price = 0.0
                     position.short_margin_reserved = 0.0
 
                 if remaining_buy_qty > 0:
-                    long_cost = remaining_buy_qty * price
-                    if long_cost > self.cash:
-                        raise ValueError(
-                            f"Insufficient paper cash after covering short. "
-                            f"Needed ${long_cost:,.2f}, available ${self.cash:,.2f}."
-                        )
-
                     position.quantity = remaining_buy_qty
                     position.avg_price = price
                     position.short_margin_reserved = 0.0
@@ -296,29 +307,33 @@ class PaperBroker:
             # SELL while long closes long first. Any remaining sell opens short.
             if old_qty > 0:
                 close_qty = min(quantity, old_qty)
+                remaining_sell_qty = quantity - close_qty
 
+                # Validate the second leg against the cash the close would
+                # leave, before touching the account.
                 long_pnl = (price - position.avg_price) * close_qty
                 proceeds = close_qty * price
+                projected_cash = self.cash + proceeds - commission
+
+                if remaining_sell_qty > 0:
+                    short_reserve_needed = remaining_sell_qty * price
+
+                    if short_reserve_needed > projected_cash:
+                        raise ValueError(
+                            f"Insufficient paper cash to reserve short collateral. "
+                            f"Needed ${short_reserve_needed:,.2f}, available ${projected_cash:,.2f}."
+                        )
 
                 realized_pnl += long_pnl
                 position.realized_pnl += long_pnl
                 self.cash += proceeds - commission
 
                 position.quantity = old_qty - close_qty
-                remaining_sell_qty = quantity - close_qty
 
                 if position.quantity == 0:
                     position.avg_price = 0.0
 
                 if remaining_sell_qty > 0:
-                    short_reserve_needed = remaining_sell_qty * price
-
-                    if short_reserve_needed > self.cash:
-                        raise ValueError(
-                            f"Insufficient paper cash to reserve short collateral. "
-                            f"Needed ${short_reserve_needed:,.2f}, available ${self.cash:,.2f}."
-                        )
-
                     position.quantity = -remaining_sell_qty
                     position.avg_price = price
                     position.short_margin_reserved = short_reserve_needed
