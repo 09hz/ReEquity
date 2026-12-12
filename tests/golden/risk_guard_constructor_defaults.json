@@ -1,0 +1,7 @@
+{
+  "allow_short": false,
+  "allowed_symbols": null,
+  "live_trading_enabled": false,
+  "max_notional": 25000.0,
+  "max_quantity": 1000.0
+}

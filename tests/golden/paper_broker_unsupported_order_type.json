@@ -1,0 +1,46 @@
+{
+  "cash": 100000.0,
+  "fills": [],
+  "next_order_id": 2,
+  "order": {
+    "fill_price": null,
+    "filled_at": null,
+    "limit_price": null,
+    "order_id": 1,
+    "order_type": "STOP",
+    "quantity": 10.0,
+    "reason": "",
+    "side": "BUY",
+    "source": "manual",
+    "status": "SUBMITTED",
+    "submitted_at": "2026-01-02 14:30:00",
+    "symbol": "AAPL"
+  },
+  "orders": [
+    {
+      "fill_price": null,
+      "filled_at": null,
+      "limit_price": null,
+      "order_id": 1,
+      "order_type": "STOP",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "status": "SUBMITTED",
+      "submitted_at": "2026-01-02 14:30:00",
+      "symbol": "AAPL"
+    }
+  ],
+  "positions": {},
+  "starting_cash": 100000.0,
+  "summary": {
+    "cash": 100000.0,
+    "equity": 100000.0,
+    "fills": 0,
+    "open_positions": 0,
+    "orders": 1,
+    "short_margin_reserved": 0,
+    "starting_cash": 100000.0
+  }
+}

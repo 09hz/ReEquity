@@ -1,0 +1,41 @@
+{
+  "cash": 100000.0,
+  "error": "Unsupported side: HOLD",
+  "fills": [],
+  "next_order_id": 2,
+  "orders": [
+    {
+      "fill_price": null,
+      "filled_at": null,
+      "limit_price": null,
+      "order_id": 1,
+      "order_type": "MARKET",
+      "quantity": 5.0,
+      "reason": "Rejected: Unsupported side: HOLD",
+      "side": "HOLD",
+      "source": "manual",
+      "status": "REJECTED",
+      "submitted_at": "2026-01-02 14:30:00",
+      "symbol": "AAPL"
+    }
+  ],
+  "positions": {
+    "AAPL": {
+      "avg_price": 0.0,
+      "quantity": 0.0,
+      "realized_pnl": 0.0,
+      "short_margin_reserved": 0.0,
+      "symbol": "AAPL"
+    }
+  },
+  "starting_cash": 100000.0,
+  "summary": {
+    "cash": 100000.0,
+    "equity": 100000.0,
+    "fills": 0,
+    "open_positions": 0,
+    "orders": 1,
+    "short_margin_reserved": 0,
+    "starting_cash": 100000.0
+  }
+}

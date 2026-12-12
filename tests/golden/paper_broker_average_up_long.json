@@ -1,0 +1,77 @@
+{
+  "cash": 97798.0,
+  "fills": [
+    {
+      "order_id": 1,
+      "price": 100.0,
+      "quantity": 10.0,
+      "realized_pnl": 0.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "symbol": "AAPL",
+      "timestamp": "2026-01-02 14:30:00"
+    },
+    {
+      "order_id": 2,
+      "price": 120.0,
+      "quantity": 10.0,
+      "realized_pnl": 0.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "symbol": "AAPL",
+      "timestamp": "2026-01-02 15:45:00"
+    }
+  ],
+  "next_order_id": 3,
+  "orders": [
+    {
+      "fill_price": 100.0,
+      "filled_at": "2026-01-02 14:30:00",
+      "limit_price": null,
+      "order_id": 1,
+      "order_type": "MARKET",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "status": "FILLED",
+      "submitted_at": "2026-01-02 14:30:00",
+      "symbol": "AAPL"
+    },
+    {
+      "fill_price": 120.0,
+      "filled_at": "2026-01-02 15:45:00",
+      "limit_price": null,
+      "order_id": 2,
+      "order_type": "MARKET",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "status": "FILLED",
+      "submitted_at": "2026-01-02 15:45:00",
+      "symbol": "AAPL"
+    }
+  ],
+  "positions": {
+    "AAPL": {
+      "avg_price": 110.0,
+      "quantity": 20.0,
+      "realized_pnl": 0.0,
+      "short_margin_reserved": 0.0,
+      "symbol": "AAPL"
+    }
+  },
+  "starting_cash": 100000.0,
+  "summary": {
+    "cash": 97798.0,
+    "equity": 100398.0,
+    "fills": 2,
+    "open_positions": 1,
+    "orders": 2,
+    "short_margin_reserved": 0,
+    "starting_cash": 100000.0
+  }
+}

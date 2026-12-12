@@ -1,0 +1,18 @@
+{
+  "cash": 50000.0,
+  "fills": [],
+  "next_order_id": 1,
+  "orders": [],
+  "positions": {},
+  "returned": 50000.0,
+  "starting_cash": 50000.0,
+  "summary": {
+    "cash": 50000.0,
+    "equity": 50000.0,
+    "fills": 0,
+    "open_positions": 0,
+    "orders": 0,
+    "short_margin_reserved": 0,
+    "starting_cash": 50000.0
+  }
+}

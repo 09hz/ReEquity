@@ -1,0 +1,29 @@
+{
+  "allow_short_false": {
+    "approved": true,
+    "intent": {
+      "limit_price": null,
+      "order_type": "MARKET",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "SELL",
+      "source": "manual",
+      "symbol": "AAPL"
+    },
+    "message": "Approved."
+  },
+  "allow_short_true": {
+    "approved": true,
+    "intent": {
+      "limit_price": null,
+      "order_type": "MARKET",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "SELL",
+      "source": "manual",
+      "symbol": "AAPL"
+    },
+    "message": "Approved."
+  },
+  "decisions_identical": true
+}

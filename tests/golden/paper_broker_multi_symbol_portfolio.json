@@ -1,0 +1,98 @@
+{
+  "cash": 97998.0,
+  "fills": [
+    {
+      "order_id": 1,
+      "price": 100.05,
+      "quantity": 10.0,
+      "realized_pnl": 0.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "symbol": "AAPL",
+      "timestamp": "2026-01-02 14:30:00"
+    },
+    {
+      "order_id": 2,
+      "price": 199.9,
+      "quantity": 5.0,
+      "realized_pnl": 0.0,
+      "reason": "",
+      "side": "SELL",
+      "source": "manual",
+      "symbol": "MSFT",
+      "timestamp": "2026-01-02 14:30:00"
+    }
+  ],
+  "next_order_id": 4,
+  "orders": [
+    {
+      "fill_price": 100.05,
+      "filled_at": "2026-01-02 14:30:00",
+      "limit_price": null,
+      "order_id": 1,
+      "order_type": "MARKET",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "status": "FILLED",
+      "submitted_at": "2026-01-02 14:30:00",
+      "symbol": "AAPL"
+    },
+    {
+      "fill_price": 199.9,
+      "filled_at": "2026-01-02 14:30:00",
+      "limit_price": null,
+      "order_id": 2,
+      "order_type": "MARKET",
+      "quantity": 5.0,
+      "reason": "",
+      "side": "SELL",
+      "source": "manual",
+      "status": "FILLED",
+      "submitted_at": "2026-01-02 14:30:00",
+      "symbol": "MSFT"
+    },
+    {
+      "fill_price": null,
+      "filled_at": null,
+      "limit_price": 300.0,
+      "order_id": 3,
+      "order_type": "LIMIT",
+      "quantity": 2.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "status": "SUBMITTED",
+      "submitted_at": "2026-01-02 15:45:00",
+      "symbol": "TSLA"
+    }
+  ],
+  "positions": {
+    "AAPL": {
+      "avg_price": 100.05,
+      "quantity": 10.0,
+      "realized_pnl": 0.0,
+      "short_margin_reserved": 0.0,
+      "symbol": "AAPL"
+    },
+    "MSFT": {
+      "avg_price": 199.9,
+      "quantity": -5.0,
+      "realized_pnl": 0.0,
+      "short_margin_reserved": 999.5,
+      "symbol": "MSFT"
+    }
+  },
+  "starting_cash": 100000.0,
+  "summary": {
+    "cash": 97998.0,
+    "equity": 100097.0,
+    "fills": 2,
+    "open_positions": 2,
+    "orders": 3,
+    "short_margin_reserved": 999.5,
+    "starting_cash": 100000.0
+  }
+}

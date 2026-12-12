@@ -1,0 +1,120 @@
+{
+  "fills_df": {
+    "columns": [
+      "order_id",
+      "symbol",
+      "side",
+      "quantity",
+      "price",
+      "timestamp",
+      "realized_pnl",
+      "reason",
+      "source"
+    ],
+    "records": [
+      {
+        "order_id": 1,
+        "price": 100.0,
+        "quantity": 10.0,
+        "realized_pnl": 0.0,
+        "reason": "entry",
+        "side": "BUY",
+        "source": "strategy",
+        "symbol": "AAPL",
+        "timestamp": "2026-01-02 14:30:00"
+      },
+      {
+        "order_id": 2,
+        "price": 105.0,
+        "quantity": 4.0,
+        "realized_pnl": 20.0,
+        "reason": "",
+        "side": "SELL",
+        "source": "manual",
+        "symbol": "AAPL",
+        "timestamp": "2026-01-02 15:45:00"
+      }
+    ],
+    "row_count": 2
+  },
+  "orders_df": {
+    "columns": [
+      "order_id",
+      "symbol",
+      "side",
+      "quantity",
+      "order_type",
+      "status",
+      "submitted_at",
+      "filled_at",
+      "limit_price",
+      "fill_price",
+      "reason",
+      "source"
+    ],
+    "records": [
+      {
+        "fill_price": 100.0,
+        "filled_at": "2026-01-02 14:30:00",
+        "limit_price": NaN,
+        "order_id": 1,
+        "order_type": "MARKET",
+        "quantity": 10.0,
+        "reason": "entry",
+        "side": "BUY",
+        "source": "strategy",
+        "status": "FILLED",
+        "submitted_at": "2026-01-02 14:30:00",
+        "symbol": "AAPL"
+      },
+      {
+        "fill_price": 105.0,
+        "filled_at": "2026-01-02 15:45:00",
+        "limit_price": 105.0,
+        "order_id": 2,
+        "order_type": "LIMIT",
+        "quantity": 4.0,
+        "reason": "",
+        "side": "SELL",
+        "source": "manual",
+        "status": "FILLED",
+        "submitted_at": "2026-01-02 15:45:00",
+        "symbol": "AAPL"
+      },
+      {
+        "fill_price": NaN,
+        "filled_at": "NaT",
+        "limit_price": 50.0,
+        "order_id": 3,
+        "order_type": "LIMIT",
+        "quantity": 1.0,
+        "reason": "",
+        "side": "BUY",
+        "source": "manual",
+        "status": "SUBMITTED",
+        "submitted_at": "2026-01-02 15:45:00",
+        "symbol": "MSFT"
+      }
+    ],
+    "row_count": 3
+  },
+  "positions_df": {
+    "columns": [
+      "symbol",
+      "quantity",
+      "avg_price",
+      "realized_pnl",
+      "short_margin_reserved"
+    ],
+    "records": [
+      {
+        "avg_price": 100.0,
+        "quantity": 6.0,
+        "realized_pnl": 20.0,
+        "short_margin_reserved": 0.0,
+        "symbol": "AAPL"
+      }
+    ],
+    "row_count": 1
+  }
+}

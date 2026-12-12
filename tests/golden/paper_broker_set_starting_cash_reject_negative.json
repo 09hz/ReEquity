@@ -1,0 +1,5 @@
+{
+  "cash_after": 10000.0,
+  "error": "Starting cash must be greater than zero.",
+  "starting_cash_after": 10000.0
+}

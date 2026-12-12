@@ -1,0 +1,10 @@
+{
+  "allow_short": true,
+  "allowed_symbols": [
+    "AAPL",
+    "MSFT"
+  ],
+  "live_trading_enabled": true,
+  "max_notional": 1.0,
+  "max_quantity": 50.0
+}

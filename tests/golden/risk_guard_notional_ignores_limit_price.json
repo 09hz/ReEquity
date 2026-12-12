@@ -1,0 +1,20 @@
+{
+  "limit_10000_last_50": {
+    "approved": true,
+    "intent": {
+      "limit_price": 10000.0,
+      "order_type": "LIMIT",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "symbol": "AAPL"
+    },
+    "message": "Approved."
+  },
+  "limit_1_last_5000": {
+    "approved": false,
+    "intent": null,
+    "message": "Order notional $50,000.00 exceeds max $1,000.00."
+  }
+}

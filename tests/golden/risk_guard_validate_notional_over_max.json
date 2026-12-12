@@ -1,0 +1,5 @@
+{
+  "approved": false,
+  "intent": null,
+  "message": "Order notional $100,000.00 exceeds max $25,000.00."
+}

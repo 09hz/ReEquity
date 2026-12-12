@@ -1,0 +1,25 @@
+{
+  "notional_1000_point_1": {
+    "approved": false,
+    "intent": null,
+    "message": "Order notional $1,000.10 exceeds max $1,000.00."
+  },
+  "quantity_10_notional_1000": {
+    "approved": true,
+    "intent": {
+      "limit_price": null,
+      "order_type": "MARKET",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "symbol": "AAPL"
+    },
+    "message": "Approved."
+  },
+  "quantity_11": {
+    "approved": false,
+    "intent": null,
+    "message": "Quantity 11.0 exceeds max quantity 10.0."
+  }
+}

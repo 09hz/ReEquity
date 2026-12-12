@@ -1,0 +1,13 @@
+{
+  "approved": true,
+  "intent": {
+    "limit_price": 99.5,
+    "order_type": "LIMIT",
+    "quantity": 5.0,
+    "reason": "",
+    "side": "SELL",
+    "source": "manual",
+    "symbol": "AAPL"
+  },
+  "message": "Approved."
+}

@@ -1,0 +1,19 @@
+{
+  "cash": 5000.0,
+  "commission_per_order": 1.0,
+  "fills": [],
+  "next_order_id": 1,
+  "orders": [],
+  "positions": {},
+  "slippage_bps": 10.0,
+  "starting_cash": 5000.0,
+  "summary": {
+    "cash": 5000.0,
+    "equity": 5000.0,
+    "fills": 0,
+    "open_positions": 0,
+    "orders": 0,
+    "short_margin_reserved": 0,
+    "starting_cash": 5000.0
+  }
+}

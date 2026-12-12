@@ -1,0 +1,33 @@
+{
+  "cash": 100000.0,
+  "error": "Quantity must be greater than zero.",
+  "fills": [],
+  "next_order_id": 2,
+  "orders": [
+    {
+      "fill_price": null,
+      "filled_at": null,
+      "limit_price": null,
+      "order_id": 1,
+      "order_type": "MARKET",
+      "quantity": -5.0,
+      "reason": "Rejected: Quantity must be greater than zero.",
+      "side": "BUY",
+      "source": "manual",
+      "status": "REJECTED",
+      "submitted_at": "2026-01-02 14:30:00",
+      "symbol": "AAPL"
+    }
+  ],
+  "positions": {},
+  "starting_cash": 100000.0,
+  "summary": {
+    "cash": 100000.0,
+    "equity": 100000.0,
+    "fills": 0,
+    "open_positions": 0,
+    "orders": 1,
+    "short_margin_reserved": 0,
+    "starting_cash": 100000.0
+  }
+}

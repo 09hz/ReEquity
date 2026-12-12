@@ -1,0 +1,67 @@
+{
+  "cash": 1000.0,
+  "error": "Insufficient paper cash to reserve short collateral. Needed $5,000.00, available $1,000.00.",
+  "fills": [
+    {
+      "order_id": 1,
+      "price": 100.0,
+      "quantity": 10.0,
+      "realized_pnl": 0.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "symbol": "AAPL",
+      "timestamp": "2026-01-02 14:30:00"
+    }
+  ],
+  "next_order_id": 3,
+  "orders": [
+    {
+      "fill_price": 100.0,
+      "filled_at": "2026-01-02 14:30:00",
+      "limit_price": null,
+      "order_id": 1,
+      "order_type": "MARKET",
+      "quantity": 10.0,
+      "reason": "",
+      "side": "BUY",
+      "source": "manual",
+      "status": "FILLED",
+      "submitted_at": "2026-01-02 14:30:00",
+      "symbol": "AAPL"
+    },
+    {
+      "fill_price": null,
+      "filled_at": null,
+      "limit_price": null,
+      "order_id": 2,
+      "order_type": "MARKET",
+      "quantity": 60.0,
+      "reason": "Rejected: Insufficient paper cash to reserve short collateral. Needed $5,000.00, available $1,000.00.",
+      "side": "SELL",
+      "source": "manual",
+      "status": "REJECTED",
+      "submitted_at": "2026-01-02 15:45:00",
+      "symbol": "AAPL"
+    }
+  ],
+  "positions": {
+    "AAPL": {
+      "avg_price": 0.0,
+      "quantity": 0.0,
+      "realized_pnl": 0.0,
+      "short_margin_reserved": 0.0,
+      "symbol": "AAPL"
+    }
+  },
+  "starting_cash": 1000.0,
+  "summary": {
+    "cash": 1000.0,
+    "equity": 1000.0,
+    "fills": 1,
+    "open_positions": 0,
+    "orders": 2,
+    "short_margin_reserved": 0,
+    "starting_cash": 1000.0
+  }
+}

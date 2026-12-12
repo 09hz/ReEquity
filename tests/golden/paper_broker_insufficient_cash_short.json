@@ -1,0 +1,41 @@
+{
+  "cash": 500.0,
+  "error": "Insufficient paper cash to reserve short collateral. Needed $1,005.00, available $500.00.",
+  "fills": [],
+  "next_order_id": 2,
+  "orders": [
+    {
+      "fill_price": null,
+      "filled_at": null,
+      "limit_price": null,
+      "order_id": 1,
+      "order_type": "MARKET",
+      "quantity": 10.0,
+      "reason": "Rejected: Insufficient paper cash to reserve short collateral. Needed $1,005.00, available $500.00.",
+      "side": "SELL",
+      "source": "manual",
+      "status": "REJECTED",
+      "submitted_at": "2026-01-02 14:30:00",
+      "symbol": "AAPL"
+    }
+  ],
+  "positions": {
+    "AAPL": {
+      "avg_price": 0.0,
+      "quantity": 0.0,
+      "realized_pnl": 0.0,
+      "short_margin_reserved": 0.0,
+      "symbol": "AAPL"
+    }
+  },
+  "starting_cash": 500.0,
+  "summary": {
+    "cash": 500.0,
+    "equity": 500.0,
+    "fills": 0,
+    "open_positions": 0,
+    "orders": 1,
+    "short_margin_reserved": 0,
+    "starting_cash": 500.0
+  }
+}

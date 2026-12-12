@@ -1,0 +1,13 @@
+{
+  "approved": true,
+  "intent": {
+    "limit_price": null,
+    "order_type": "MARKET",
+    "quantity": 10.0,
+    "reason": " entry ",
+    "side": "BUY",
+    "source": "ui",
+    "symbol": "AAPL"
+  },
+  "message": "Approved."
+}
