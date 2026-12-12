@@ -4,11 +4,11 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timezone, timedelta
 import json
 from pathlib import Path
-import re
 import sqlite3
 from typing import Any
 
 from services.artifacts.artifact_writer import register_existing_file, repo_root, registry_path, sha256_file, dumps
+from services.data_catalog.artifact_registry import classify_all
 
 
 SUPPORTED_EXTENSIONS = {"json", "csv", "md", "txt"}
@@ -77,115 +77,17 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _safe_lower_path(path: Path) -> str:
-    return str(path).replace("\\", "/").lower()
-
-
-def _extract_symbol(path: Path) -> str | None:
-    """Extract a likely stock/ETF ticker from a file name.
-
-    This intentionally splits on underscores, dashes, dots, spaces, and other
-    separators because Python regex word-boundaries treat underscores as word
-    characters. Example: autolab_NVDA_result.json -> NVDA.
-    """
-    text = path.stem.upper()
-    tokens = [token for token in re.split(r"[^A-Z0-9]+|_", text) if token]
-    noise = {
-        "JSON",
-        "CSV",
-        "MD",
-        "TXT",
-        "PASS",
-        "FAIL",
-        "WARN",
-        "INFO",
-        "DATA",
-        "RUN",
-        "TEST",
-        "AUTO",
-        "AUTOLAB",
-        "LAB",
-        "MARKET",
-        "MEMORY",
-        "REPORT",
-        "PACKET",
-        "BACKTEST",
-        "RESULT",
-        "RESULTS",
-        "UNIVERSE",
-        "WALK",
-        "FORWARD",
-        "RESEARCH",
-        "AI",
-        "ML",
-        "ENV",
-        "LIVE",
-    }
-    for token in tokens:
-        if 1 <= len(token) <= 5 and token.isalpha() and token not in noise:
-            return token
-    return None
-
-def _extract_theme(path: Path) -> str | None:
-    text = path.stem.replace("_", " ").replace("-", " ")
-    lowered = text.lower()
-    known = [
-        "ai infrastructure semiconductors",
-        "semiconductors",
-        "market memory",
-        "newsroom",
-        "walk forward",
-        "universe",
-        "backtest",
-        "auto lab",
-    ]
-    for item in known:
-        if item in lowered:
-            return item
-    return None
-
-
 def classify_artifact(path: Path) -> tuple[str, str, str | None, str | None]:
-    lower = _safe_lower_path(path)
-    symbol = _extract_symbol(path)
-    theme = _extract_theme(path)
+    """Classify one path for the router, delegating every heuristic.
 
-    if "market_memory" in lower or "market-memory" in lower:
-        if "research_packet" in lower or "research-packet" in lower or "packet" in lower:
-            return "market_memory", "research_packet", symbol, theme
-        if "memory_report" in lower or "memory_reports" in lower or "report" in lower:
-            return "market_memory", "memory_report", symbol, theme
-        return "market_memory", "market_memory_artifact", symbol, theme
-
-    if "autolab" in lower or "auto_lab" in lower or "auto-lab" in lower:
-        return "auto_lab", "auto_lab_result", symbol, theme or "auto lab"
-
-    if "walk_forward" in lower or "walk-forward" in lower:
-        return "walk_forward", "walk_forward_result", symbol, theme or "walk forward"
-
-    if "universe" in lower:
-        return "universe_runner", "universe_run", symbol, theme or "universe"
-
-    if "backtest" in lower or "back_test" in lower:
-        return "backtest", "backtest_result", symbol, theme or "backtest"
-
-    if "newsroom" in lower:
-        return "newsroom", "newsroom_export", symbol, theme or "newsroom"
-
-    if "diagnostic" in lower or "diagnostics" in lower:
-        return "diagnostics", "diagnostic_report", symbol, theme
-
-    if "strategy" in lower:
-        return "strategy_engine", "strategy_result", symbol, theme
-
-    ext = path.suffix.lower().lstrip(".")
-    if ext == "json":
-        return "data_catalog", "json_export", symbol, theme
-    if ext == "csv":
-        return "data_catalog", "csv_export", symbol, theme
-    if ext == "md":
-        return "data_catalog", "markdown_report", symbol, theme
-    return "data_catalog", "file_artifact", symbol, theme
+    This module used to carry its OWN copy of the classification heuristics and
+    disagreed with the catalog's about the same file, so nothing could be joined
+    across the two registries (bd ReEquity-5ut.2). The heuristics now live in
+    exactly one place and this function only adapts the shape: the registry
+    returns "" for an unknown symbol or theme, while this path stores NULL.
+    """
+    module, artifact_type, symbol, theme = classify_all(path)
+    return module, artifact_type, symbol or None, theme or None
 
 
 def should_skip_path(path: Path) -> bool:
