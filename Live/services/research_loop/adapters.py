@@ -12,10 +12,10 @@ class AdapterResult:
 
 
 class BacktestAdapter(Protocol):
-    """Future adapter for the real BackTestEngine.
+    """Interface for integrating the real BackTestEngine.
 
-    v24.9.2 only defines the interface. The research loop still uses
-    deterministic proxy evaluation until v24.9.3 implements a concrete adapter.
+    The research loop currently uses deterministic proxy evaluation; this
+    interface does not mean a real backtest is being run.
     """
 
     def run_backtest(self, *, candidate: Any, symbol: str, repo_root: str) -> AdapterResult:
@@ -44,7 +44,7 @@ class UniverseAdapter(Protocol):
 
 
 class ProxyBacktestAdapter:
-    """Explicit marker for the current v24.9.x deterministic proxy path."""
+    """Explicit marker for the current deterministic proxy path."""
 
     name = "proxy_backtest_adapter"
     mode = "simulation_only"
@@ -56,5 +56,8 @@ class ProxyBacktestAdapter:
             "real_backtest_engine": False,
             "broker_calls": False,
             "order_placement": False,
-            "next_adapter": "v24.9.3 Real BackTestEngine Adapter",
+            "next_adapter": (
+                "Real BackTestEngine integration is not active; "
+                "results use deterministic proxy evaluation."
+            ),
         }

@@ -55,7 +55,7 @@ from services.research_loop.models import (
     StrategyCandidate,
     SymbolBacktestResult,
 )
-from services.research_loop.orchestrator import _persist_to_quant_schema
+from services.research_loop.orchestrator import _build_report_markdown, _persist_to_quant_schema
 
 
 def _candidate(cid: str, symbols: list[str]) -> StrategyCandidate:
@@ -179,12 +179,74 @@ def test_data_quality_events_stay_conditional(persisted):
     _, conn = persisted
 
     assert _count(conn, "data_quality_events") == 1
-
     row = conn.execute(
         "SELECT symbol, dataset_name, event_type FROM data_quality_events"
     ).fetchone()
     assert row[1] == "research_loop_proxy"
     assert row[2] == "research_loop_filter"
+
+
+def test_report_discloses_proxy_evaluation_and_limits():
+    report = _build_report_markdown({})
+
+    assert "deterministic proxy scoring" in report
+    assert "not the real BackTestEngine" in report
+    assert "v24.9.3" not in report
+
+
+def test_report_keeps_its_explanatory_sections():
+    """Ported from the retired standalone rich-report self-test.
+
+    These sections are what makes the report readable by someone who did not
+    run the loop. They render from an empty payload, so their absence means
+    the report structure was dropped, not that the loop produced no results.
+    """
+    report = _build_report_markdown({})
+
+    for section in (
+        "What this loop does",
+        "Auto Lab is the experiment worker",
+        "## Research gates",
+    ):
+        assert section in report, f"report lost its {section!r} section"
+
+
+def test_report_renders_per_candidate_breakdowns():
+    """The per-symbol and universe sections are payload-driven.
+
+    They render only inside the candidate loop, so an empty payload cannot
+    cover them -- which is why the retired self-test ran the whole
+    orchestrator to reach them. One evaluation entry is enough.
+    """
+    report = _build_report_markdown(
+        {
+            "loop_id": "test-loop",
+            "evaluations": [
+                {
+                    "candidate": {"strategy_name": "Probe", "candidate_id": "c1"},
+                    "status": "pass",
+                    "score": 1.0,
+                    "aggregate_metrics": {},
+                    "walk_forward_metrics": {},
+                    "universe_metrics": {"symbols_tested": 2, "pass_symbols": ["AAA"]},
+                    "symbol_results": [{"symbol": "AAA"}],
+                }
+            ],
+        }
+    )
+
+    assert "#### Per-symbol simulated results" in report
+    assert "#### Universe robustness" in report
+
+
+def test_proxy_adapter_description_does_not_promise_a_patch():
+    from services.research_loop.adapters import ProxyBacktestAdapter
+
+    description = ProxyBacktestAdapter().describe()
+
+    assert description["real_backtest_engine"] is False
+    assert "deterministic proxy evaluation" in description["next_adapter"]
+    assert "v24.9.3" not in description["next_adapter"]
 
 
 def test_typed_columns_are_populated_not_just_present(persisted):
