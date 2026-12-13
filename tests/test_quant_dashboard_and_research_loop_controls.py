@@ -22,13 +22,10 @@ intent of the originals is preserved item for item; see each test's docstring.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.smoke
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
@@ -350,19 +347,26 @@ class TestTabsAreDeclaredNotInjected:
 
 
 class TestStylesheet:
-    """CSS has no behaviour to exercise, so these stay content checks — but
-    they are checks on the stylesheet itself, not on app.py's comments."""
+    """Verify the consolidated main-tab styles are served by Dash."""
 
-    def test_required_css_classes_exist(self):
-        css_files = list((REPO_ROOT / "Live" / "assets").glob("*.css"))
-        assert css_files, "no stylesheets found under Live/assets/"
-        css = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in css_files)
+    def test_main_tab_stylesheet_is_served_and_linked(self, app_module):
+        client = app_module.app.server.test_client()
+        page = client.get("/")
+        assert page.status_code == 200
+        assert b"/assets/style.workstation.css" in page.data
+
+        stylesheet = client.get("/assets/style.workstation.css")
+        assert stylesheet.status_code == 200
+        css = stylesheet.get_data(as_text=True)
 
         required = [
+            ".main-tab",
+            ".main-tab-selected",
+            '[role="tab"]',
             ".quant-native-page",
             ".quant-native-controls",
             ".research-loop-controls-panel",
             ".research-loop-run-button",
         ]
         missing = [cls for cls in required if cls not in css]
-        assert not missing, f"CSS classes missing from Live/assets: {missing}"
+        assert not missing, f"main-tab styles missing from served stylesheet: {missing}"
