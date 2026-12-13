@@ -68,7 +68,7 @@ def managed_artifact_id(path: Path) -> str:
     """Recover the Artifact Writer's own id from a managed artifact's filename.
 
     Returns "" for anything that is not clearly an Artifact Writer file, so the
-    caller falls back to the content hash.
+    caller falls back to the path-derived id.
 
     WHY: the typed quant_schema tables store the Artifact Writer's id, while the
     Data Library reads this catalog. The catalog used to mint its OWN
@@ -90,12 +90,33 @@ def managed_artifact_id(path: Path) -> str:
     return candidate if _MANAGED_ID_RE.match(candidate) else ""
 
 
+def path_artifact_id(path: Path, live_root: Path) -> str:
+    """Derive a stable artifact id from the normalized catalog file path."""
+    relative_path = _rel(Path(path), Path(live_root))
+    return hashlib.sha256(relative_path.encode("utf-8")).hexdigest()[:24]
+
+
 def _skip(path: Path) -> bool:
     if any(part in SKIP_DIRS for part in path.parts):
         return True
     if path.name.startswith("data_catalog.sqlite"):
         return True
     return path.suffix.lower() in SKIP_SUFFIXES
+
+
+def _catalog_artifacts(store: DataCatalogStore) -> dict[str, str]:
+    with store.session() as conn:
+        return {
+            row["file_path"]: row["artifact_type"]
+            for row in conn.execute("SELECT file_path, artifact_type FROM data_artifacts")
+        }
+
+
+def _artifact_type_counts(artifacts: dict[str, str]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for artifact_type in artifacts.values():
+        counts[artifact_type] = counts.get(artifact_type, 0) + 1
+    return counts
 
 
 # How much serialized JSON a single artifact "preview" may occupy.
@@ -250,8 +271,12 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
         "errors": [],
         "artifact_type_counts": {},
     }
+    indexed_types: dict[str, str] = {}
 
     if not data_root.exists():
+        # files_indexed stays 0: this scan indexed nothing. Reporting the rows
+        # the catalog already holds would answer a different question than the
+        # field name asks, and record_scan persists it as a per-run number.
         result["status"] = "missing_data_root"
         result["completed_at"] = utc_now_iso()
         store.record_scan(result)
@@ -275,11 +300,11 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
             row = {
                 # One physical file must have ONE id. For files the Artifact
                 # Writer produced, adopt ITS id instead of minting a second,
-                # content-derived one — otherwise the typed quant_schema tables
+                # path-derived one — otherwise the typed quant_schema tables
                 # (which store the writer's id) can never be joined to the Data
                 # Library (which reads this catalog), and the join fails as an
                 # empty result rather than an error. See bd ReEquity-5ut.11.
-                "artifact_id": managed_id or sha[:24],
+                "artifact_id": managed_id or path_artifact_id(path, live_root),
                 "artifact_type": artifact_type,
                 "file_path": _rel(path, live_root),
                 "file_name": path.name,
@@ -300,8 +325,7 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
                 "metadata_json": dumps({"absolute_path": str(path), "policy": "metadata_preview_only_no_move_no_delete"}),
             }
             store.upsert_artifact(row)
-            result["files_indexed"] += 1
-            result["artifact_type_counts"][artifact_type] = result["artifact_type_counts"].get(artifact_type, 0) + 1
+            indexed_types[row["file_path"]] = artifact_type
 
             ext = row["extension"]
             if ext == "json":
@@ -316,6 +340,25 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
         except Exception as exc:
             result["errors"].append({"path": str(path), "error": str(exc)})
 
+    # The bug this closes: files_indexed used to be incremented per upsert, so a
+    # row that collided away was still counted. Count what the TABLE actually
+    # holds for the paths this scan touched -- intersecting with indexed_types
+    # rather than taking the whole catalog, so a scan of a subset never inherits
+    # rows from an earlier scan of a different root.
+    persisted = _catalog_artifacts(store)
+    missing_paths = sorted(set(indexed_types) - set(persisted))
+    for file_path in missing_paths:
+        result["errors"].append({
+            "path": file_path,
+            "error": "artifact row is missing after the scan upsert",
+        })
+    confirmed = {
+        file_path: artifact_type
+        for file_path, artifact_type in indexed_types.items()
+        if file_path in persisted
+    }
+    result["files_indexed"] = len(confirmed)
+    result["artifact_type_counts"] = _artifact_type_counts(confirmed)
     result["status"] = "PASS" if not result["errors"] else "PASS_WITH_ERRORS"
     result["completed_at"] = utc_now_iso()
     store.record_scan(result)

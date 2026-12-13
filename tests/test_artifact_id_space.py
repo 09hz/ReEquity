@@ -21,7 +21,11 @@ import sqlite3
 import pytest
 
 from services.artifacts.artifact_writer import save_json
-from services.data_catalog.scanner import managed_artifact_id, scan_data_folder
+from services.data_catalog.scanner import (
+    managed_artifact_id,
+    path_artifact_id,
+    scan_data_folder,
+)
 from services.data_catalog.storage import (
     DataCatalogStore,
     default_data_catalog_paths,
@@ -139,8 +143,8 @@ class TestOneFileOneId:
         )
         assert written.artifact_id in row["file_name"]
 
-    def test_unmanaged_files_still_get_a_content_hash_id(self, fake_repo):
-        """The fallback must survive: ordinary data files are content-addressed."""
+    def test_unmanaged_files_get_a_path_derived_id(self, fake_repo):
+        """Ordinary data files are identified by their normalized catalog path."""
         plain = fake_repo / "Live" / "data" / "exports" / "note.json"
         plain.parent.mkdir(parents=True, exist_ok=True)
         plain.write_text('{"hello": "world"}')
@@ -148,15 +152,13 @@ class TestOneFileOneId:
         self._scan(fake_repo)
         db = default_data_catalog_paths(fake_repo / "Live")["db_path"]
         with sqlite3.connect(db) as conn:
-            conn.row_factory = sqlite3.Row
-            rows = [dict(r) for r in conn.execute(
-                "SELECT artifact_id, file_name, sha256 FROM data_artifacts"
-            )]
+            row = conn.execute(
+                "SELECT artifact_id FROM data_artifacts WHERE file_name = ?",
+                ("note.json",),
+            ).fetchone()
 
-        note = [r for r in rows if r["file_name"] == "note.json"]
-        assert note, f"plain file was not indexed; rows={rows}"
-        # id is the first 24 chars of the content hash
-        assert note[0]["artifact_id"] == note[0]["sha256"][:24]
+        assert row is not None, "plain file was not indexed"
+        assert row[0] == path_artifact_id(plain, fake_repo / "Live")
 
     def test_rescanning_does_not_duplicate_the_artifact(self, fake_repo):
         """Two ids for one file also meant two ROWS once both registries ran."""
