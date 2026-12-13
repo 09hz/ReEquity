@@ -114,6 +114,27 @@ def get_tool_registry_diagnostics() -> ToolRegistryDiagnostics:
             "notes": ("official GDP/PCE/income/spending source",),
         },
         {
+            # Keyless public API, so it is reported as enabled like SEC
+            # companyfacts. Its polite pool wants a contact address, which the
+            # shared identity deliberately omits; the adapter (bd
+            # ReEquity-6bk.2) must send research_headers(), not its own.
+            "name": "OpenAlex works",
+            "source_family": "OpenAlex",
+            "env_var": None,
+            "required": False,
+            "official": False,
+            "auto_fetch_allowed": False,
+            "config_hint": (
+                "OpenAlex's polite pool asks for a contact email. Set "
+                "REEQUITY_USER_AGENT to include 'mailto:<address>' to opt in; "
+                "the default identity carries no email."
+            ),
+            "notes": (
+                "scholarly index; mechanism evidence only, never a current numeric value",
+                "polite pool needs a contact email in REEQUITY_USER_AGENT; default identity has none",
+            ),
+        },
+        {
             "name": "OpenAI API",
             "source_family": "AI",
             "env_var": "OPENAI_API_KEY",

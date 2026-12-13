@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from services.research.sources import get as catalog_source
+
 
 OFFICIAL_AUTHORITATIVE_SOURCES = {
     "SEC",
@@ -31,6 +33,10 @@ THIRD_PARTY_CONTEXT_ONLY_SOURCES = {
     "news_api",
     "market_news",
     "analyst_article",
+    # Scholarly index: high quality, but a paper's finding is mechanism
+    # evidence, not a current value, so it must never supply or override a
+    # numeric fact. The academic rubric is bd ReEquity-6bk.3's to build.
+    "OpenAlex",
 }
 
 BLOCKED_OR_LOW_TRUST_SOURCES = {
@@ -66,6 +72,13 @@ def normalize_source_name(source_name: str | None) -> str:
     value = str(source_name or "").strip()
     if not value:
         return "unknown"
+    # A catalog source is named by its catalog label, so the canonical key
+    # ("sec", "openalex") and the display name classify identically. Without
+    # this, lowercase keys fell through to unclassified and lost numeric
+    # authority. Normalizer consolidation is bd ReEquity-oqq.
+    descriptor = catalog_source(value)
+    if descriptor is not None:
+        value = descriptor.selector_label or descriptor.display_name
     lowered = value.lower()
 
     aliases = {
