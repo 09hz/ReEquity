@@ -383,13 +383,13 @@ class TestPaperBrokerFills:
             **_broker_state(broker, {"AAPL": 100.0}),
         })
 
-    def test_limit_buy_fills_at_limit_not_at_market(self, golden):
-        """SUSPECTED DEFECT, pinned: a triggered limit fills AT the limit price.
+    def test_limit_buy_fills_at_slippage_adjusted_market_price(self, golden):
+        """A BUY limit crossed through by the market keeps the better price.
 
-        ``_get_fill_price`` returns ``limit_price`` rather than the (better)
-        market price when the market has crossed through it
-        (PaperBroker.py:187-191). A BUY limit at 110 with the market at 100
-        pays 110. Slippage is also never applied to limit fills.
+        The market price (slippage-adjusted) is below the limit here, so the
+        fill is strictly better than the limit. Behaviour asserted directly in
+        ``TestPaperBrokerLimitFillPricing``; this golden captures the whole
+        resulting account state.
         """
         broker = PaperBroker(starting_cash=100_000.0, slippage_bps=50.0)
         order = broker.submit_order(
@@ -397,19 +397,19 @@ class TestPaperBrokerFills:
             last_price=100.0,
             timestamp=FROZEN_TS,
         )
-        golden("paper_broker_limit_buy_fills_at_limit", {
+        golden("paper_broker_limit_buy_fills_at_market", {
             "order": _order_dict(order),
             **_broker_state(broker, {"AAPL": 100.0}),
         })
 
-    def test_limit_sell_fills_at_limit(self, golden):
+    def test_limit_sell_fills_at_slippage_adjusted_market_price(self, golden):
         broker = PaperBroker(starting_cash=100_000.0, slippage_bps=50.0)
         order = broker.submit_order(
             TradeIntent("AAPL", "SELL", 10, order_type="LIMIT", limit_price=90.0),
             last_price=100.0,
             timestamp=FROZEN_TS,
         )
-        golden("paper_broker_limit_sell_fills_at_limit", {
+        golden("paper_broker_limit_sell_fills_at_market", {
             "order": _order_dict(order),
             **_broker_state(broker, {"AAPL": 100.0}),
         })

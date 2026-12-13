@@ -184,11 +184,23 @@ class PaperBroker:
 
             limit_price = float(order.limit_price)
 
+            # A triggered limit fills at the market price, not at the limit: if
+            # the market has crossed through the limit, that better price is
+            # real and the simulation should keep it. Slippage applies here for
+            # the same reason it applies to a MARKET order -- otherwise limit
+            # fills are frictionless and the backtest's two pricing paths are
+            # biased in opposite directions.
+            #
+            # The clamp is NOT redundant. Slippage can push a BUY fill above
+            # the limit (market 99.9, limit 100, 20bps -> 100.0998), and a limit
+            # order that fills worse than its limit is wrong by definition: the
+            # limit is a guarantee to the holder, not merely a trigger
+            # condition. min()/max() cap the slipped price at that guarantee.
             if order.side == "BUY" and price <= limit_price:
-                return limit_price
+                return min(self._apply_slippage(price, order.side), limit_price)
 
             if order.side == "SELL" and price >= limit_price:
-                return limit_price
+                return max(self._apply_slippage(price, order.side), limit_price)
 
             return None
 

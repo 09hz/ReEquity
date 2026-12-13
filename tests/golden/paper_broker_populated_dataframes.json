@@ -25,9 +25,9 @@
       },
       {
         "order_id": 2,
-        "price": 105.0,
+        "price": 110.0,
         "quantity": 4.0,
-        "realized_pnl": 20.0,
+        "realized_pnl": 40.0,
         "reason": "",
         "side": "SELL",
         "source": "manual",
@@ -68,7 +68,7 @@
         "symbol": "AAPL"
       },
       {
-        "fill_price": 105.0,
+        "fill_price": 110.0,
         "filled_at": "2026-01-02 15:45:00",
         "limit_price": 105.0,
         "order_id": 2,
@@ -110,7 +110,7 @@
       {
         "avg_price": 100.0,
         "quantity": 6.0,
-        "realized_pnl": 20.0,
+        "realized_pnl": 40.0,
         "short_margin_reserved": 0.0,
         "symbol": "AAPL"
       }
