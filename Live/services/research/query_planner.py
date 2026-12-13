@@ -2,6 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable
 import re
+from services.research.sources import all_sources, normalize
 
 @dataclass(frozen=True)
 class PlannedQuery:
@@ -51,17 +52,13 @@ def plan_query(query: str, *, selected_sources: Iterable[str] | None = None) -> 
     if lowered in {"inflation", "inflation rate"}:
         terms.extend(["CPIAUCSL", "CPILFESL", "PCEPI", "FEDFUNDS"])
     tickers = extract_tickers(normalized)
-    source_hints: list[str] = []
-    if any(word in lowered for word in ["inflation", "cpi", "pce", "rates", "fed"]):
-        source_hints.extend(["fred", "bls", "bea", "federal_reserve"])
-    if tickers or any(word in lowered for word in ["filing", "10-k", "10-q", "earnings", "sec"]):
-        source_hints.extend(["sec_edgar"])
-    if any(word in lowered for word in ["jobs", "unemployment", "wages", "payroll"]):
-        source_hints.extend(["bls", "fred"])
-    if any(word in lowered for word in ["gdp", "growth", "nipa"]):
-        source_hints.extend(["bea", "fred"])
+    source_hints = [
+        source.key
+        for source in sorted(all_sources(), key=lambda item: item.hint_priority)
+        if source.hint_matcher(lowered, bool(tickers))
+    ]
     if selected_sources:
-        source_hints.extend(str(source).strip().lower() for source in selected_sources if str(source).strip())
+        source_hints.extend(normalize(str(source)) for source in selected_sources if str(source).strip())
     return PlannedQuery(
         original=str(query or ""),
         normalized=normalized,
