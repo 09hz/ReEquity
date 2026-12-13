@@ -176,6 +176,10 @@ def _route_news(topics: set[str], name: str) -> tuple[str, str, bool]:
     return "high", "General economic news can provide current articles; verify important facts with primary sources.", True
 
 
+def _route_pending_adapter(topics: set[str], name: str) -> tuple[str, str, bool]:
+    return "skip", f"{name} is registered but has no fetch adapter yet (bd ReEquity-6bk.2).", False
+
+
 def _route_global(topics: set[str], name: str) -> tuple[str, str, bool]:
     if topics & {"macro", "growth", "inflation", "rates", "labor", "fiscal"}:
         return "medium", f"{name} can provide broader economic context, but it may be less direct than primary U.S. data sources.", True
@@ -276,6 +280,19 @@ _SOURCES: dict[str, SourceDescriptor] = {
         link_builder=_news_links, route_builder=_route_news,
         selector_label="General Economic News", selected_by_default=True,
         route_priority=70,
+    ),
+    # Registered, not yet fetchable. A scholarly index supplies mechanism
+    # evidence, never a current value, so it is policy-classified as context
+    # only. Hidden from the selector and skipped by routing until the fetch
+    # adapter lands in bd ReEquity-6bk.2; it has no link page to offer.
+    "openalex": SourceDescriptor(
+        key="openalex", display_name="OpenAlex", category="scholarly_literature",
+        homepage_url="https://openalex.org/",
+        description="Open index of scholarly works, authors, venues and citations.",
+        ai_use="Use for published mechanism evidence; never as a source of current numeric values.",
+        priority=80, enabled_by_default=False,
+        link_builder=lambda planned, relevance, reason: [],
+        route_builder=_route_pending_adapter, route_priority=110,
     ),
 }
 
