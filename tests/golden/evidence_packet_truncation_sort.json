@@ -1,0 +1,120 @@
+{
+  "as_dict": {
+    "created_at": "2026-01-02T14:30:00+00:00",
+    "instructions": [
+      "Use only the evidence items in this packet for current facts.",
+      "Do not invent dates, prices, events, or source claims.",
+      "Separate confirmed facts from interpretation and trading implications.",
+      "Call out low-confidence or single-source claims.",
+      "Include the most relevant source links in the final answer."
+    ],
+    "items": [
+      {
+        "confidence": 1.0,
+        "highlights": [],
+        "raw": {
+          "confidence": 0.9,
+          "publisher": "Official Wire",
+          "relevance": 0.9,
+          "title": "Rel high confidence high primary URL",
+          "url": "https://fred.stlouisfed.org/data",
+          "values": {}
+        },
+        "relevance": 0.9,
+        "source": {
+          "domain": "fred.stlouisfed.org",
+          "primary": true,
+          "published_at": "",
+          "publisher": "Official Wire",
+          "source_type": "official",
+          "title": "Official Wire",
+          "url": "https://fred.stlouisfed.org/data"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Rel high confidence high primary URL",
+        "topics": [],
+        "validity": "high",
+        "values": {}
+      },
+      {
+        "confidence": 0.9,
+        "highlights": [],
+        "raw": {
+          "confidence": 0.9,
+          "publisher": "SEC",
+          "relevance": 0.9,
+          "title": "Rel high confidence high primary no URL",
+          "values": {}
+        },
+        "relevance": 0.9,
+        "source": {
+          "domain": "",
+          "primary": true,
+          "published_at": "",
+          "publisher": "SEC",
+          "source_type": "filing",
+          "title": "SEC",
+          "url": ""
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Rel high confidence high primary no URL",
+        "topics": [],
+        "validity": "low",
+        "values": {}
+      },
+      {
+        "confidence": 0.9,
+        "highlights": [],
+        "raw": {
+          "confidence": 0.9,
+          "publisher": "Reuters",
+          "relevance": 0.9,
+          "title": "Rel high confidence low primary URL",
+          "url": "https://reuters.com/world/report",
+          "values": {}
+        },
+        "relevance": 0.9,
+        "source": {
+          "domain": "reuters.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Reuters",
+          "source_type": "major_news",
+          "title": "Reuters",
+          "url": "https://reuters.com/world/report"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Rel high confidence low primary URL",
+        "topics": [],
+        "validity": "medium-high",
+        "values": {}
+      }
+    ],
+    "question": "What evidence supports the outlook?",
+    "symbol": "AAPL",
+    "topic": "earnings",
+    "warnings": [
+      "Evidence packet was truncated from 5 items to 3 top-ranked items."
+    ]
+  },
+  "markdown": "# Research Analyst Evidence Packet\n\nQuestion: What evidence supports the outlook?\nSymbol: AAPL\nTopic: earnings\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Validity Warnings\n- Evidence packet was truncated from 5 items to 3 top-ranked items.\n\n## Evidence Items\n1. Rel high confidence high primary URL - Official Wire; type=official; primary; relevance=0.90; confidence=1.00. [https://fred.stlouisfed.org/data]\n2. Rel high confidence high primary no URL - SEC; type=filing; primary; relevance=0.90; confidence=0.90.\n3. Rel high confidence low primary URL - Reuters; type=major_news; secondary; relevance=0.90; confidence=0.90. [https://reuters.com/world/report]\n\n## Source Links\n1. Official Wire - Rel high confidence high primary URL; type=official; url=https://fred.stlouisfed.org/data\n2. Reuters - Rel high confidence low primary URL; type=major_news; url=https://reuters.com/world/report\n",
+  "source_links": [
+    {
+      "published_at": "",
+      "publisher": "Official Wire",
+      "source_type": "official",
+      "title": "Rel high confidence high primary URL",
+      "url": "https://fred.stlouisfed.org/data"
+    },
+    {
+      "published_at": "",
+      "publisher": "Reuters",
+      "source_type": "major_news",
+      "title": "Rel high confidence low primary URL",
+      "url": "https://reuters.com/world/report"
+    }
+  ]
+}

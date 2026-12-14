@@ -1,0 +1,353 @@
+{
+  "as_dict": {
+    "created_at": "2026-01-02T14:30:00+00:00",
+    "instructions": [
+      "Use only the evidence items in this packet for current facts.",
+      "Do not invent dates, prices, events, or source claims.",
+      "Separate confirmed facts from interpretation and trading implications.",
+      "Call out low-confidence or single-source claims.",
+      "Include the most relevant source links in the final answer."
+    ],
+    "items": [
+      {
+        "confidence": 1.0,
+        "highlights": [],
+        "raw": {
+          "publisher": "Example",
+          "title": "Official domain",
+          "url": "https://fred.stlouisfed.org/data/series",
+          "values": {}
+        },
+        "relevance": 0.1,
+        "source": {
+          "domain": "fred.stlouisfed.org",
+          "primary": true,
+          "published_at": "",
+          "publisher": "Example",
+          "source_type": "official",
+          "title": "Example",
+          "url": "https://fred.stlouisfed.org/data/series"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Official domain",
+        "topics": [],
+        "validity": "high",
+        "values": {}
+      },
+      {
+        "confidence": 1.0,
+        "highlights": [],
+        "raw": {
+          "publisher": "FRED",
+          "title": "Official publisher",
+          "url": "https://example.com/report",
+          "values": {}
+        },
+        "relevance": 0.1,
+        "source": {
+          "domain": "example.com",
+          "primary": true,
+          "published_at": "",
+          "publisher": "FRED",
+          "source_type": "official",
+          "title": "FRED",
+          "url": "https://example.com/report"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Official publisher",
+        "topics": [],
+        "validity": "high",
+        "values": {}
+      },
+      {
+        "confidence": 1.0,
+        "highlights": [],
+        "raw": {
+          "publisher": "SEC EDGAR",
+          "title": "SEC publisher",
+          "url": "https://example.com/filing",
+          "values": {}
+        },
+        "relevance": 0.1,
+        "source": {
+          "domain": "example.com",
+          "primary": true,
+          "published_at": "",
+          "publisher": "SEC EDGAR",
+          "source_type": "filing",
+          "title": "SEC EDGAR",
+          "url": "https://example.com/filing"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "SEC publisher",
+        "topics": [],
+        "validity": "high",
+        "values": {}
+      },
+      {
+        "confidence": 1.0,
+        "highlights": [],
+        "raw": {
+          "publisher": "EDGAR",
+          "title": "SEC host",
+          "url": "https://sec.gov/Archives/report.htm",
+          "values": {}
+        },
+        "relevance": 0.1,
+        "source": {
+          "domain": "sec.gov",
+          "primary": true,
+          "published_at": "",
+          "publisher": "EDGAR",
+          "source_type": "official",
+          "title": "EDGAR",
+          "url": "https://sec.gov/Archives/report.htm"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "SEC host",
+        "topics": [],
+        "validity": "high",
+        "values": {}
+      },
+      {
+        "confidence": 0.59,
+        "highlights": [],
+        "raw": {
+          "publisher": "Wire Desk",
+          "title": "Major domain",
+          "url": "https://www.reuters.com/world/report",
+          "values": {}
+        },
+        "relevance": 0.06,
+        "source": {
+          "domain": "www.reuters.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Wire Desk",
+          "source_type": "major_news",
+          "title": "Wire Desk",
+          "url": "https://www.reuters.com/world/report"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Major domain",
+        "topics": [],
+        "validity": "medium-high",
+        "values": {}
+      },
+      {
+        "confidence": 0.59,
+        "highlights": [],
+        "raw": {
+          "publisher": "Bloomberg",
+          "title": "Major publisher",
+          "url": "https://example.com/bloomberg-copy",
+          "values": {}
+        },
+        "relevance": 0.06,
+        "source": {
+          "domain": "example.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Bloomberg",
+          "source_type": "major_news",
+          "title": "Bloomberg",
+          "url": "https://example.com/bloomberg-copy"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Major publisher",
+        "topics": [],
+        "validity": "medium-high",
+        "values": {}
+      },
+      {
+        "confidence": 0.59,
+        "highlights": [],
+        "raw": {
+          "publisher": "News Desk",
+          "title": "Explicit news remap",
+          "type": "news",
+          "url": "https://example.com/news",
+          "values": {}
+        },
+        "relevance": 0.06,
+        "source": {
+          "domain": "example.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "News Desk",
+          "source_type": "major_news",
+          "title": "News Desk",
+          "url": "https://example.com/news"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Explicit news remap",
+        "topics": [],
+        "validity": "medium-high",
+        "values": {}
+      },
+      {
+        "confidence": 0.42,
+        "highlights": [],
+        "raw": {
+          "publisher": "Market Substack",
+          "title": "Blog",
+          "url": "https://analysis.substack.com/p/report",
+          "values": {}
+        },
+        "relevance": 0.0,
+        "source": {
+          "domain": "analysis.substack.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Market Substack",
+          "source_type": "blog",
+          "title": "Market Substack",
+          "url": "https://analysis.substack.com/p/report"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Blog",
+        "topics": [],
+        "validity": "medium",
+        "values": {}
+      },
+      {
+        "confidence": 0.37,
+        "highlights": [],
+        "raw": {
+          "publisher": "Example Net",
+          "title": "Unknown fallback",
+          "url": "https://example.net/report",
+          "values": {}
+        },
+        "relevance": 0.0,
+        "source": {
+          "domain": "example.net",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Example Net",
+          "source_type": "unknown",
+          "title": "Example Net",
+          "url": "https://example.net/report"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Unknown fallback",
+        "topics": [],
+        "validity": "medium",
+        "values": {}
+      },
+      {
+        "confidence": 0.37,
+        "highlights": [],
+        "raw": {
+          "publisher": "Research Desk",
+          "source_type": "research",
+          "title": "Explicit research",
+          "url": "https://example.com/research",
+          "values": {}
+        },
+        "relevance": 0.0,
+        "source": {
+          "domain": "example.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Research Desk",
+          "source_type": "research",
+          "title": "Research Desk",
+          "url": "https://example.com/research"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Explicit research",
+        "topics": [],
+        "validity": "medium",
+        "values": {}
+      }
+    ],
+    "question": "What evidence supports the outlook?",
+    "symbol": "AAPL",
+    "topic": "earnings",
+    "warnings": []
+  },
+  "markdown": "# Research Analyst Evidence Packet\n\nQuestion: What evidence supports the outlook?\nSymbol: AAPL\nTopic: earnings\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Evidence Items\n1. Official domain - Example; type=official; primary; relevance=0.10; confidence=1.00. [https://fred.stlouisfed.org/data/series]\n2. Official publisher - FRED; type=official; primary; relevance=0.10; confidence=1.00. [https://example.com/report]\n3. SEC publisher - SEC EDGAR; type=filing; primary; relevance=0.10; confidence=1.00. [https://example.com/filing]\n4. SEC host - EDGAR; type=official; primary; relevance=0.10; confidence=1.00. [https://sec.gov/Archives/report.htm]\n5. Major domain - Wire Desk; type=major_news; secondary; relevance=0.06; confidence=0.59. [https://www.reuters.com/world/report]\n6. Major publisher - Bloomberg; type=major_news; secondary; relevance=0.06; confidence=0.59. [https://example.com/bloomberg-copy]\n7. Explicit news remap - News Desk; type=major_news; secondary; relevance=0.06; confidence=0.59. [https://example.com/news]\n8. Blog - Market Substack; type=blog; secondary; relevance=0.00; confidence=0.42. [https://analysis.substack.com/p/report]\n9. Unknown fallback - Example Net; type=unknown; secondary; relevance=0.00; confidence=0.37. [https://example.net/report]\n10. Explicit research - Research Desk; type=research; secondary; relevance=0.00; confidence=0.37. [https://example.com/research]\n\n## Source Links\n1. Example - Official domain; type=official; url=https://fred.stlouisfed.org/data/series\n2. FRED - Official publisher; type=official; url=https://example.com/report\n3. SEC EDGAR - SEC publisher; type=filing; url=https://example.com/filing\n4. EDGAR - SEC host; type=official; url=https://sec.gov/Archives/report.htm\n5. Wire Desk - Major domain; type=major_news; url=https://www.reuters.com/world/report\n6. Bloomberg - Major publisher; type=major_news; url=https://example.com/bloomberg-copy\n7. News Desk - Explicit news remap; type=major_news; url=https://example.com/news\n8. Market Substack - Blog; type=blog; url=https://analysis.substack.com/p/report\n9. Example Net - Unknown fallback; type=unknown; url=https://example.net/report\n10. Research Desk - Explicit research; type=research; url=https://example.com/research\n",
+  "source_links": [
+    {
+      "published_at": "",
+      "publisher": "Example",
+      "source_type": "official",
+      "title": "Official domain",
+      "url": "https://fred.stlouisfed.org/data/series"
+    },
+    {
+      "published_at": "",
+      "publisher": "FRED",
+      "source_type": "official",
+      "title": "Official publisher",
+      "url": "https://example.com/report"
+    },
+    {
+      "published_at": "",
+      "publisher": "SEC EDGAR",
+      "source_type": "filing",
+      "title": "SEC publisher",
+      "url": "https://example.com/filing"
+    },
+    {
+      "published_at": "",
+      "publisher": "EDGAR",
+      "source_type": "official",
+      "title": "SEC host",
+      "url": "https://sec.gov/Archives/report.htm"
+    },
+    {
+      "published_at": "",
+      "publisher": "Wire Desk",
+      "source_type": "major_news",
+      "title": "Major domain",
+      "url": "https://www.reuters.com/world/report"
+    },
+    {
+      "published_at": "",
+      "publisher": "Bloomberg",
+      "source_type": "major_news",
+      "title": "Major publisher",
+      "url": "https://example.com/bloomberg-copy"
+    },
+    {
+      "published_at": "",
+      "publisher": "News Desk",
+      "source_type": "major_news",
+      "title": "Explicit news remap",
+      "url": "https://example.com/news"
+    },
+    {
+      "published_at": "",
+      "publisher": "Market Substack",
+      "source_type": "blog",
+      "title": "Blog",
+      "url": "https://analysis.substack.com/p/report"
+    },
+    {
+      "published_at": "",
+      "publisher": "Example Net",
+      "source_type": "unknown",
+      "title": "Unknown fallback",
+      "url": "https://example.net/report"
+    },
+    {
+      "published_at": "",
+      "publisher": "Research Desk",
+      "source_type": "research",
+      "title": "Explicit research",
+      "url": "https://example.com/research"
+    }
+  ]
+}

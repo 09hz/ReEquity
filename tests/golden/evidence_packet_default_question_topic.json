@@ -1,0 +1,21 @@
+{
+  "as_dict": {
+    "created_at": "2026-01-02T14:30:00+00:00",
+    "instructions": [
+      "Use only the evidence items in this packet for current facts.",
+      "Do not invent dates, prices, events, or source claims.",
+      "Separate confirmed facts from interpretation and trading implications.",
+      "Call out low-confidence or single-source claims.",
+      "Include the most relevant source links in the final answer."
+    ],
+    "items": [],
+    "question": "Summarize the provided market evidence.",
+    "symbol": "",
+    "topic": "market research",
+    "warnings": [
+      "No evidence items were provided."
+    ]
+  },
+  "markdown": "# Research Analyst Evidence Packet\n\nQuestion: Summarize the provided market evidence.\nTopic: market research\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Validity Warnings\n- No evidence items were provided.\n\n## Evidence Items\n- No evidence items were provided.\n\n## Source Links\n- No direct source links were included.\n",
+  "source_links": []
+}
