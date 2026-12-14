@@ -1,0 +1,87 @@
+{
+  "chart_ready_data": [
+    {
+      "date": "2025-12-01",
+      "row_id": "evidence-fixed-1",
+      "series_or_metric": "CPIAUCSL",
+      "source_family": "FRED",
+      "title": "CPI series",
+      "unit": "Index",
+      "url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+      "value": 321.2
+    }
+  ],
+  "created_at": "2026-01-02T14:31:00+00:00",
+  "markdown_summary": "# Evidence Summary\n\n## Source counts\n- FRED: 1 row(s)\n- Reuters: 1 row(s)\n\n## Source quality\n- official_authoritative: 1\n- third_party_context_only: 1\n\n## Guardrail reminder\n- Official data rows override third-party context.\n- Third-party context cannot override SEC/FRED/BLS/BEA/Fed/Treasury official facts.\n- This is research/advisory/simulation only; no broker orders or live trading execution.",
+  "packet_id": "packet-fixed",
+  "plan": {
+    "output_mode": "evidence_packet_markdown_summary_chart_ready",
+    "question": "inflation and CPI",
+    "router_mode": "experimental_foundation",
+    "steps": [
+      {
+        "auto_fetch": false,
+        "context_only": false,
+        "evidence_goal": "official macro time-series observations",
+        "priority": 20,
+        "reason": "question includes inflation/price-level terms",
+        "source_family": "FRED"
+      },
+      {
+        "auto_fetch": false,
+        "context_only": false,
+        "evidence_goal": "official CPI/PPI/labor observations",
+        "priority": 21,
+        "reason": "question includes CPI/PPI/inflation terms",
+        "source_family": "BLS"
+      },
+      {
+        "auto_fetch": false,
+        "context_only": false,
+        "evidence_goal": "official PCE and national accounts data",
+        "priority": 30,
+        "reason": "question includes PCE/inflation terms",
+        "source_family": "BEA"
+      }
+    ],
+    "third_party_context_allowed": true
+  },
+  "question": "How is inflation moving?",
+  "rows": [
+    {
+      "confidence": "high",
+      "evidence_type": "macro_timeseries",
+      "fetched_at": "2026-01-02T14:30:00+00:00",
+      "metadata": {
+        "release": "Monthly"
+      },
+      "notes": [],
+      "row_id": "evidence-fixed-1",
+      "source_family": "FRED",
+      "source_quality": "official_authoritative",
+      "title": "CPI series",
+      "tool_name": "",
+      "url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+      "values": {
+        "latest_date": "2025-12-01",
+        "latest_value": 321.2,
+        "series_id": "CPIAUCSL",
+        "unit": "Index"
+      }
+    },
+    {
+      "confidence": "medium",
+      "evidence_type": "news",
+      "fetched_at": "2026-01-02T14:30:00+00:00",
+      "metadata": {},
+      "notes": [],
+      "row_id": "evidence-fixed-2",
+      "source_family": "Reuters",
+      "source_quality": "third_party_context_only",
+      "title": "Inflation narrative",
+      "tool_name": "",
+      "url": "https://reuters.com/world/inflation",
+      "values": {}
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+[
+  {
+    "confidence": "unknown",
+    "evidence_type": "research_link",
+    "fetched_at": "2026-01-02T14:30:00+00:00",
+    "metadata": {},
+    "notes": [
+      "Converted from legacy Newsroom item; v19 router foundation only."
+    ],
+    "row_id": "evidence-fixed-1",
+    "source_family": "unknown",
+    "source_quality": "legacy_newsroom_row",
+    "title": "Untitled",
+    "tool_name": "",
+    "url": "",
+    "values": {}
+  },
+  {
+    "confidence": "high",
+    "evidence_type": "bls-data",
+    "fetched_at": "2026-01-02T14:30:00+00:00",
+    "metadata": {
+      "extra": {
+        "nested": "metadata"
+      }
+    },
+    "notes": [
+      "Converted from legacy Newsroom item; v19 router foundation only."
+    ],
+    "row_id": "evidence-fixed-2",
+    "source_family": "unknown",
+    "source_quality": "legacy_newsroom_row",
+    "title": "BLS headline",
+    "tool_name": "",
+    "url": "https://www.bls.gov/cpi/",
+    "values": {
+      "latest_date": "2025-11-01",
+      "latest_value": "314.1",
+      "units": "Index"
+    }
+  },
+  {
+    "confidence": "medium",
+    "evidence_type": "fred-data",
+    "fetched_at": "2026-01-02T14:30:00+00:00",
+    "metadata": {
+      "value": 30123.4
+    },
+    "notes": [
+      "Converted from legacy Newsroom item; v19 router foundation only."
+    ],
+    "row_id": "evidence-fixed-3",
+    "source_family": "FRED",
+    "source_quality": "legacy_newsroom_row",
+    "title": "Fed series",
+    "tool_name": "",
+    "url": "https://fred.stlouisfed.org/series/GDP",
+    "values": {
+      "metric": "Gross Domestic Product",
+      "period_end": "2025-09-30",
+      "series_id": "GDP"
+    }
+  }
+]
