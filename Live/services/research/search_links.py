@@ -71,6 +71,10 @@ def _links_for_source(planned: PlannedQuery, source: str, relevance: str, reason
     source = normalize_source_id(source)
     descriptor = get(source)
     if descriptor:
+        # A known fetch-only source has no page to link to. It must not fall
+        # through to the unknown-source Google fallback below.
+        if descriptor.link_builder is None:
+            return []
         return descriptor.link_builder(planned, relevance, reason)
     return [ResearchLink(
         f"{source} fallback search: {planned.normalized}",

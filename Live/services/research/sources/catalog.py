@@ -284,14 +284,14 @@ _SOURCES: dict[str, SourceDescriptor] = {
     # Registered, not yet fetchable. A scholarly index supplies mechanism
     # evidence, never a current value, so it is policy-classified as context
     # only. Hidden from the selector and skipped by routing until the fetch
-    # adapter lands in bd ReEquity-6bk.2; it has no link page to offer.
+    # adapter lands in bd ReEquity-6bk.2. It has no link page to offer, so it
+    # has no link_builder; 6bk.2 adds its fetch here, on the descriptor.
     "openalex": SourceDescriptor(
         key="openalex", display_name="OpenAlex", category="scholarly_literature",
         homepage_url="https://openalex.org/",
         description="Open index of scholarly works, authors, venues and citations.",
         ai_use="Use for published mechanism evidence; never as a source of current numeric values.",
         priority=80, enabled_by_default=False,
-        link_builder=lambda planned, relevance, reason: [],
         route_builder=_route_pending_adapter, route_priority=110,
     ),
 }
@@ -309,6 +309,11 @@ def normalize(key: str) -> str:
         for alias in source.aliases
     }
     return aliases.get(normalized, normalized)
+
+
+def evidence_sources() -> list[SourceDescriptor]:
+    """Registered sources that can supply evidence, not just links to it."""
+    return [source for source in all_sources() if source.can_supply_evidence]
 
 
 def get(key: str) -> SourceDescriptor | None:
