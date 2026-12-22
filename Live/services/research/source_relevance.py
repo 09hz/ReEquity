@@ -117,9 +117,12 @@ def route_source_for_query(source: str, query: str) -> SourceRoute:
 def route_sources_for_query(query: str, source_ids: Iterable[str] | None = None, *, include_skipped: bool = True) -> list[SourceRoute]:
     requested = [normalize_source_id(s) for s in (source_ids or []) if str(s).strip()]
     if not requested:
+        # Unasked, route only sources enabled by default; an opt-in source
+        # (OpenAlex) is reached only by an explicit request (bd ReEquity-5ou).
         requested = [
             source.key
             for source in sorted(all_sources(), key=lambda item: item.route_priority)
+            if source.enabled_by_default
         ]
     routes = [route_source_for_query(source, query) for source in dict.fromkeys(requested)]
     return routes if include_skipped else [route for route in routes if route.is_relevant]

@@ -43,19 +43,24 @@ class TestCatalogEntry:
     def test_the_display_name_resolves_to_the_same_descriptor(self):
         assert get("OpenAlex") is get("openalex")
 
-    def test_it_is_not_offered_before_it_can_fetch(self):
-        # No adapter yet (6bk.2), so the newsroom must not offer it.
-        assert "openalex" not in {option["value"] for option in selector_options()}
+    def test_it_is_offered_once_it_can_fetch_but_never_preselected(self):
+        # Changed deliberately by bd ReEquity-6bk.2: this test asserted the
+        # source was hidden *because* it had no adapter yet. It has one now, so
+        # the newsroom offers it -- but only ever on explicit request.
+        assert "openalex" in {option["value"] for option in selector_options()}
+        assert get("openalex").selected_by_default is False
 
     def test_default_routing_does_not_send_queries_to_it(self):
         routed = {route.source_id for route in route_sources_for_query("inflation", include_skipped=False)}
         assert "openalex" not in routed
         assert all(link.source != "OpenAlex" for link in build_source_search_links("inflation"))
 
-    def test_an_explicit_request_reports_a_skip_not_a_link(self):
-        links = build_source_search_links("inflation", ["openalex"])
-        assert [link.result_type for link in links] == ["skipped"]
-        assert "6bk.2" in links[0].summary
+    def test_an_explicit_request_yields_no_link_and_no_skip(self):
+        # Changed deliberately by bd ReEquity-6bk.2: an explicit request used to
+        # report "no fetch adapter yet". OpenAlex is now fetch-only: it has no
+        # page to link to, so link building yields nothing and the Newsroom
+        # fetch supplies its evidence (tests/test_openalex_reaches_the_research_analyst.py).
+        assert build_source_search_links("inflation", ["openalex"]) == []
 
 
 class TestPolicyClassification:

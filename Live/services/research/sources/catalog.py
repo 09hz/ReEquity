@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.research.openalex_adapter import fetch_openalex_works
+
 from .descriptor import SourceDescriptor
 
 
@@ -176,8 +178,8 @@ def _route_news(topics: set[str], name: str) -> tuple[str, str, bool]:
     return "high", "General economic news can provide current articles; verify important facts with primary sources.", True
 
 
-def _route_pending_adapter(topics: set[str], name: str) -> tuple[str, str, bool]:
-    return "skip", f"{name} is registered but has no fetch adapter yet (bd ReEquity-6bk.2).", False
+def _route_openalex(topics: set[str], name: str) -> tuple[str, str, bool]:
+    return "medium", f"{name} supplies peer-reviewed mechanism evidence on request; it never supplies current values.", True
 
 
 def _route_global(topics: set[str], name: str) -> tuple[str, str, bool]:
@@ -281,18 +283,19 @@ _SOURCES: dict[str, SourceDescriptor] = {
         selector_label="General Economic News", selected_by_default=True,
         route_priority=70,
     ),
-    # Registered, not yet fetchable. A scholarly index supplies mechanism
-    # evidence, never a current value, so it is policy-classified as context
-    # only. Hidden from the selector and skipped by routing until the fetch
-    # adapter lands in bd ReEquity-6bk.2. It has no link page to offer, so it
-    # has no link_builder; 6bk.2 adds its fetch here, on the descriptor.
+    # Fetch-only and explicit-request-only. A scholarly index supplies
+    # mechanism evidence, never a current value, so it is policy-classified as
+    # context only. It is offered in the selector (it has an adapter) but is
+    # neither preselected nor routed by default, so it is only ever fetched
+    # when the user picks it. It has no link page to offer: no link_builder.
     "openalex": SourceDescriptor(
         key="openalex", display_name="OpenAlex", category="scholarly_literature",
         homepage_url="https://openalex.org/",
         description="Open index of scholarly works, authors, venues and citations.",
         ai_use="Use for published mechanism evidence; never as a source of current numeric values.",
-        priority=80, enabled_by_default=False,
-        route_builder=_route_pending_adapter, route_priority=110,
+        priority=80, enabled_by_default=False, selected_by_default=False,
+        fetch=fetch_openalex_works,
+        route_builder=_route_openalex, route_priority=110,
     ),
 }
 
@@ -328,7 +331,7 @@ def selector_options() -> list[dict[str, str]]:
     return [
         {"label": source.selector_label or source.display_name, "value": source.key}
         for source in all_sources()
-        if source.enabled_by_default
+        if source.has_adapter
     ]
 
 
