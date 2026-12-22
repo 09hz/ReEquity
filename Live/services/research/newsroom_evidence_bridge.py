@@ -278,7 +278,7 @@ def _coerce_item(raw: Any, *, fallback_index: int) -> dict[str, Any] | None:
 
     metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
 
-    return {
+    coerced = {
         "id": str(_first_present(item, ("id", "uid", "key"), f"item-{fallback_index}")),
         "title": title,
         "summary": summary,
@@ -297,6 +297,13 @@ def _coerce_item(raw: Any, *, fallback_index: int) -> dict[str, Any] | None:
         "metadata": metadata,
         "raw_keys": sorted(str(k) for k in item.keys()),
     }
+    # Carry real numeric values through to the packet builder. Before bd
+    # ReEquity-i13 they were dropped here, and the builder rendered
+    # ``getattr(item, "values")`` -- the dict method -- in their place.
+    values = item.get("values")
+    if isinstance(values, dict) and values:
+        coerced["values"] = dict(values)
+    return coerced
 
 
 def extract_newsroom_evidence_items(

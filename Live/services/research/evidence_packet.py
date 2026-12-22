@@ -43,18 +43,24 @@ def _num(value: Any, default: float = 0.0) -> float:
 
 
 def _get(obj: Any, keys: Sequence[str], default: Any = None) -> Any:
+    """First present, non-empty field of ``obj`` among ``keys``.
+
+    A Mapping is read by key only: its attributes are its methods
+    (``dict.values``, ``dict.items``), never its data. Any other object is read
+    by attribute, but a callable is never a field value -- on a ``str`` every
+    attribute (``title``, ``upper``) is a bound method (bd ReEquity-i13).
+    """
+    if obj is None:
+        return default
+    is_mapping = isinstance(obj, Mapping)
     for key in keys:
         try:
-            if isinstance(obj, Mapping) and key in obj and obj.get(key) not in (None, ""):
-                return obj.get(key)
+            value = obj.get(key) if is_mapping else getattr(obj, key, None)
         except Exception:
-            pass
-        try:
-            value = getattr(obj, key)
-            if value not in (None, ""):
-                return value
-        except Exception:
-            pass
+            continue
+        if value in (None, "") or callable(value):
+            continue
+        return value
     return default
 
 
@@ -279,6 +285,9 @@ def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> E
         raw = {**row.metadata, **{k: v for k, v in row_dict.items() if k not in ("metadata", "confidence")}}
 
     source_obj = _get(raw, ("source", "source_info", "provider"), None)
+    # Newsroom cards carry the publisher as a plain string ("Reuters"); a string
+    # has no fields to look up, so it is the publisher name itself.
+    source_name = _text(source_obj) if isinstance(source_obj, str) else ""
     title = _text(_get(raw, ("title", "headline", "name", "series_title", "label"), "Untitled evidence item"))
     summary = _text(_get(raw, ("summary", "snippet", "description", "text", "body", "abstract", "note"), ""))
     url = _text(_get(raw, ("url", "link", "href", "source_url", "article_url"), ""))
@@ -287,7 +296,7 @@ def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> E
 
     publisher = _text(_get(raw, ("publisher", "source_name", "provider_name", "agency"), ""))
     if not publisher:
-        publisher = _text(_get(source_obj, ("name", "source_name", "publisher", "label", "title"), ""))
+        publisher = source_name or _text(_get(source_obj, ("name", "source_name", "publisher", "label", "title"), ""))
     if not publisher and row is not None:
         publisher = _text(row.source_family)
 
