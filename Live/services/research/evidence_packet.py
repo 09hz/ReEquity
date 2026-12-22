@@ -6,6 +6,7 @@ from typing import Any, Mapping, Sequence
 from urllib.parse import urlparse
 import re
 
+from services.research.evidence_recency import parse_published_at, recency_profile, recency_weight
 from services.research.evidence_row import EvidenceRow
 
 
@@ -376,6 +377,44 @@ def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> E
     return item
 
 
+def _raw_field(item: EvidenceItem, key: str) -> str:
+    """``key`` from the item's raw input, else from its ``metadata`` dict --
+    Newsroom cards keep frequency/series_id/latest_date in metadata."""
+    value = _get(item.raw, (key,), None)
+    if value is None:
+        metadata = item.raw.get("metadata")
+        if isinstance(metadata, Mapping):
+            value = _get(metadata, (key,), None)
+    return _text(value)
+
+
+def _rank_key(item: EvidenceItem, now: datetime) -> tuple:
+    """Relevance scaled by source-aware freshness, then the old tie-breakers.
+
+    An undated item weighs 0, so when every item is undated the rank is
+    relevance * 0.5 and the order is exactly the pre-recency order. Weight and
+    is-dated come last so a dated item never ranks below an undated twin even
+    when its weight underflows to 0 (bd ReEquity-liz.2).
+    """
+    profile = recency_profile(
+        source_type=item.source.source_type,
+        kind=_raw_field(item, "evidence_type") or _raw_field(item, "kind"),
+        frequency=_raw_field(item, "frequency"),
+        series_id=_raw_field(item, "series_id"),
+    )
+    weight = recency_weight(item.source.published_at, profile, now=now)
+    is_dated = 1 if parse_published_at(item.source.published_at) is not None else 0
+    return (
+        item.relevance * (0.5 + 0.5 * weight),
+        item.relevance,
+        item.confidence,
+        1 if item.source.primary else 0,
+        1 if item.source.url else 0,
+        weight,
+        is_dated,
+    )
+
+
 class EvidencePacketBuilder:
     def build(
         self,
@@ -384,7 +423,9 @@ class EvidencePacketBuilder:
         symbol: str = "",
         topic: str = "",
         max_items: int = 12,
+        now: datetime | None = None,
     ) -> EvidencePacket:
+        now = now or datetime.now(timezone.utc)
         question = _text(question, "Summarize the provided market evidence.")
         symbol = _text(symbol).upper()
         topic = _text(topic, "market research")
@@ -401,7 +442,7 @@ class EvidencePacketBuilder:
                     validity="low",
                 ))
 
-        items.sort(key=lambda x: (x.relevance, x.confidence, 1 if x.source.primary else 0, 1 if x.source.url else 0), reverse=True)
+        items.sort(key=lambda x: _rank_key(x, now), reverse=True)
         kept = items[: max(1, int(max_items or 12))]
 
         warnings = []
