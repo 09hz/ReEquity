@@ -59,9 +59,9 @@ except Exception:
 from ui.tabs_ui import (
     build_dashboard_tab,
     build_watch_tab,
-    build_quotes_tab,
-    build_charts_tab,
 )
+from ui.newsroom_ui import build_newsroom_tab
+from ui.settings_ui import build_settings_tab
 from ui.auto_lab_ui import build_auto_lab_tab
 from ui.data_library_ui import build_data_library_layout
 from services.quant_dashboard.ui import build_quant_dashboard_layout
@@ -169,14 +169,11 @@ app.layout = html.Div(
                 ),
                 dcc.Tab(
                     label="Newsroom",
-                    value="quotes",
+                    value="newsroom",
                     className="main-tab",
                     selected_className="main-tab-selected",
                     children=[
-                        build_quotes_tab(
-                            symbol_options=SYMBOL_OPTIONS,
-                            default_symbol=DEFAULT_SYMBOL,
-                        )
+                        build_newsroom_tab(),
                     ],
                 ),
                 dcc.Tab(
@@ -205,8 +202,8 @@ app.layout = html.Div(
                     ],
                 ),
                 dcc.Tab(
-                    label="Quant Dashboard",
-                    value="quant-dashboard",
+                    label="Experiments",
+                    value="experiments",
                     className="main-tab",
                     selected_className="main-tab-selected",
                     children=[
@@ -223,16 +220,11 @@ app.layout = html.Div(
                 ),
                 dcc.Tab(
                     label="Settings",
-                    value="charts",
+                    value="settings",
                     className="main-tab",
                     selected_className="main-tab-selected",
                     children=[
-                        build_charts_tab(
-                            symbol_options=SYMBOL_OPTIONS,
-                            timeframe_map=TIMEFRAME_MAP,
-                            default_symbol=DEFAULT_SYMBOL,
-                            default_timeframe=DEFAULT_TIMEFRAME,
-                        )
+                        build_settings_tab(),
                     ],
                 ),
             ],

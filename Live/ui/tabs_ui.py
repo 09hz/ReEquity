@@ -4,7 +4,6 @@ from dash import dcc, html
 from datetime import date, timedelta
 import sys
 from datetime import datetime
-from ui.newsroom_ui import build_newsroom_tab
 
 
 CHART_CONFIG = {
@@ -844,50 +843,6 @@ def build_watch_tab(symbol_options, default_symbol, default_speed=1, default_ind
     )
 
 
-
-def build_charts_tab(*args, **kwargs):
-    try:
-        from ui.settings_ui import build_settings_tab as _build_settings_tab
-        return _build_settings_tab(*args, **kwargs)
-    except TypeError:
-        from ui.settings_ui import build_settings_tab as _build_settings_tab
-        return _build_settings_tab()
-    except Exception:
-        try:
-            from dash import html
-            return html.Div([
-                html.H2("Settings"),
-                html.P("Settings tab builder failed to load. Check ui/settings_ui.py.")
-            ])
-        except Exception:
-            return None
-
-
-def build_settings_tab(*args, **kwargs):
-    try:
-        from ui.settings_ui import build_settings_tab as _build_settings_tab
-        return _build_settings_tab(*args, **kwargs)
-    except TypeError:
-        from ui.settings_ui import build_settings_tab as _build_settings_tab
-        return _build_settings_tab()
-
-
-def build_quotes_tab(*args, **kwargs):
-    try:
-        from ui.newsroom_ui import build_newsroom_tab as _build_newsroom_tab
-        return _build_newsroom_tab(*args, **kwargs)
-    except TypeError:
-        from ui.newsroom_ui import build_newsroom_tab as _build_newsroom_tab
-        return _build_newsroom_tab()
-
-
-def build_newsroom_tab(*args, **kwargs):
-    try:
-        from ui.newsroom_ui import build_newsroom_tab as _build_newsroom_tab
-        return _build_newsroom_tab(*args, **kwargs)
-    except TypeError:
-        from ui.newsroom_ui import build_newsroom_tab as _build_newsroom_tab
-        return _build_newsroom_tab()
 
 # =============================================================================
 # Strategy Lab Help Panel Restore

@@ -218,7 +218,3 @@ def build_settings_tab() -> html.Div:
         className="settings-tab",
         id="settings-tab",
     )
-
-
-def build_charts_tab() -> html.Div:
-    return build_settings_tab()

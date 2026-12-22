@@ -116,7 +116,7 @@ def coerce_payload(payload: Any) -> dict:
         "counts": {},
         "sections": {},
         "errors": [f"Unsupported payload type: {type(payload).__name__}"],
-        "message": "Quant Dashboard payload could not be rendered.",
+        "message": "Experiments payload could not be rendered.",
     }
 
 
@@ -151,7 +151,7 @@ def render_counts(counts: Mapping[str, Any] | None) -> Any:
     """Tile grid of quant_schema row counts."""
     counts = counts or {}
     if not counts:
-        return html.Div("No quant table counts available yet.", className="quant-native-muted")
+        return html.Div("No experiment table counts available yet.", className="quant-native-muted")
     tiles = []
     for table, value in counts.items():
         # bd ReEquity-e9s.1: -1 means the table does not exist, which is a
@@ -237,7 +237,7 @@ def build_quant_dashboard_layout(extra_panels: Iterable[Any] = ()) -> Any:
                 className="quant-native-header",
                 children=[
                     html.Div([
-                        html.H2("Quant Research Dashboard"),
+                        html.H2("Experiments"),
                         html.Div(
                             "Native read-only dashboard. One main app, no second terminal. Research/simulation only.",
                             className="quant-native-muted",

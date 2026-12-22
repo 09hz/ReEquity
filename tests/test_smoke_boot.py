@@ -30,18 +30,18 @@ import pytest
 
 pytestmark = pytest.mark.smoke
 
-# Tab values currently expected in Live/app.py's dcc.Tabs, in declaration order.
-# NOTE the stale values: "Newsroom" has value "quotes" and "Settings" has value
-# "charts", because the labels were renamed and the values never were
-# (bd ReEquity-3d0.4). When that bead lands, update this list deliberately.
+# Tab values expected in Live/app.py's dcc.Tabs. Each value is the slug of its
+# label. Updated deliberately by bd ReEquity-3d0.4 (Newsroom was "quotes",
+# Settings was "charts") and bd ReEquity-zna.3 (the "Quant Dashboard" tab is
+# now "Experiments", the name decided in bd ReEquity-zna.1).
 EXPECTED_TABS = {
     "dashboard": "Dashboard",
     "watch": "Watch",
-    "quotes": "Newsroom",
+    "newsroom": "Newsroom",
     "auto-lab": "AI Auto Lab",
-    "charts": "Settings",
+    "settings": "Settings",
     "data-library": "Data Library",
-    "quant-dashboard": "Quant Dashboard",
+    "experiments": "Experiments",
 }
 
 # Callbacks registered against components that are NOT in the layout can never
