@@ -76,7 +76,7 @@ def _ids(layout):
 
 def _quant_tab(layout):
     for component in _walk(layout):
-        if type(component).__name__ == "Tab" and getattr(component, "value", None) == "quant-dashboard":
+        if type(component).__name__ == "Tab" and getattr(component, "value", None) == "experiments":
             return component
     return None
 
@@ -86,8 +86,9 @@ class TestQuantDashboardNativeTab:
 
     def test_native_tab_exists(self, app_module):
         tab = _quant_tab(app_module.app.layout)
-        assert tab is not None, "no Tab with value 'quant-dashboard' in the layout"
-        assert getattr(tab, "label", None) == "Quant Dashboard"
+        assert tab is not None, "no Tab with value 'experiments' in the layout"
+        # Was "Quant Dashboard"; renamed deliberately by bd ReEquity-zna.3.
+        assert getattr(tab, "label", None) == "Experiments"
 
     def test_native_tab_does_not_use_an_iframe(self, app_module):
         """The v24.8.1 integration embedded a standalone app on port 8061 in an
@@ -132,9 +133,8 @@ class TestQuantDashboardNativeTab:
         ]
         values = [v for v in values if isinstance(v, str)]
         assert values, "no tabs found in the main-tabs container"
-        # "charts" is the stale value still carried by the Settings tab
-        # (bd ReEquity-3d0.4); assert on the value the layout actually uses.
-        assert values[-1] == "charts", (
+        # Was the stale value "charts" until bd ReEquity-3d0.4 renamed it.
+        assert values[-1] == "settings", (
             f"Settings is no longer the last tab; order is {values}"
         )
 
@@ -249,7 +249,7 @@ class TestTabsAreDeclaredNotInjected:
         if not isinstance(children, (list, tuple)):
             children = [children]
         values = [getattr(c, "value", None) for c in children]
-        assert "quant-dashboard" in values, (
+        assert "experiments" in values, (
             "the Quant Dashboard tab is not a declared child of main-tabs; it is "
             f"being attached some other way. Direct children: {values}"
         )
@@ -263,7 +263,7 @@ class TestTabsAreDeclaredNotInjected:
         rendered outside the tab entirely.
         """
         tab = _quant_tab(app_module.app.layout)
-        assert tab is not None, "no Tab with value 'quant-dashboard' in the layout"
+        assert tab is not None, "no Tab with value 'experiments' in the layout"
         assert "research-loop-controls-panel" in _ids(tab), (
             "research-loop-controls-panel is not inside the Quant Dashboard tab"
         )

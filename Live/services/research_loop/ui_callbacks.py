@@ -160,7 +160,7 @@ def register_research_loop_callbacks(app) -> None:
         status = (
             f"Research loop complete. Status={result.status}; "
             f"candidates={len(result.candidates)}; survivors={len(result.survivors)}. "
-            "Quant Dashboard refresh triggered."
+            "Experiments refresh triggered."
         )
         return status, report_children, int(current_refresh_clicks or 0) + 1
 

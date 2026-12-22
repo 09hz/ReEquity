@@ -196,7 +196,7 @@ def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | 
             counts,
             sections,
             [f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=8)],
-            "Quant dashboard could not connect.",
+            "Experiments could not connect.",
         )
 
     try:
@@ -213,7 +213,7 @@ def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | 
                 if error:
                     errors.append(error)
         status = "PASS" if not errors else "WARN"
-        return QuantDashboardPayload(status, selected_backend, str(root), counts, sections, errors[:25], "Quant dashboard loaded." if status == "PASS" else "Loaded with warnings.")
+        return QuantDashboardPayload(status, selected_backend, str(root), counts, sections, errors[:25], "Experiments loaded." if status == "PASS" else "Loaded with warnings.")
     except Exception as exc:
-        return QuantDashboardPayload("FAIL", selected_backend, str(root), counts, sections, [f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=8)], "Quant dashboard could not connect.")
+        return QuantDashboardPayload("FAIL", selected_backend, str(root), counts, sections, [f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=8)], "Experiments could not connect.")
 
