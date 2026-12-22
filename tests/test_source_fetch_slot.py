@@ -18,8 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from services.ai.tool_router.evidence_schema import EvidencePacket, EvidenceRow
-from services.research import evidence_packet as research_evidence_packet
+from services.research.evidence_row import EvidenceRow
 from services.research.query_planner import plan_query
 from services.research.search_links import build_source_search_links
 from services.research.sources import catalog
@@ -38,18 +37,15 @@ EXISTING_KEYS = frozenset({
 
 
 def _fake_fetch(planned):
-    return EvidencePacket(
-        question=planned.original,
-        rows=[
-            EvidenceRow(
-                source_family="Fetch Probe",
-                source_quality="third_party_context_only",
-                evidence_type="synthetic",
-                title=f"Synthetic evidence for {planned.normalized}",
-                url="https://example.invalid/evidence/1",
-            )
-        ],
-    )
+    return [
+        EvidenceRow(
+            source_family="Fetch Probe",
+            source_quality="third_party_context_only",
+            evidence_type="synthetic",
+            title=f"Synthetic evidence for {planned.normalized}",
+            url="https://example.invalid/evidence/1",
+        )
+    ]
 
 
 def _fake_links(planned, relevance, reason):
@@ -106,15 +102,12 @@ def test_a_descriptor_with_a_fetch_can_supply_evidence():
     assert source.can_supply_evidence is True
 
 
-def test_fetch_returns_the_router_evidence_packet():
+def test_fetch_returns_canonical_evidence_rows():
     source = _descriptor(FETCHER_KEY, fetch=_fake_fetch)
-    packet = source.fetch(plan_query("inflation outlook"))
+    rows = source.fetch(plan_query("inflation outlook"))
 
-    assert isinstance(packet, EvidencePacket)
-    assert packet.question == "inflation outlook"
-    assert [type(row) for row in packet.rows] == [EvidenceRow]
-    # The router's model, not the research-side class of the same name (hvq).
-    assert not isinstance(packet, research_evidence_packet.EvidencePacket)
+    assert [type(row) for row in rows] == [EvidenceRow]
+    assert rows[0].title == "Synthetic evidence for inflation outlook"
 
 
 def test_a_fetch_only_source_needs_no_link_builder():

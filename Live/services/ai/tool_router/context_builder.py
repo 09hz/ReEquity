@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from .evidence_schema import EvidencePacket, EvidenceRow
+from services.research.evidence_row import EvidenceRow
+
+from .router_diagnostics_packet import RouterDiagnosticsPacket
 from .research_plan import ResearchPlan
 
 
@@ -29,7 +31,7 @@ def build_chart_ready_data(rows: list[EvidenceRow]) -> list[dict[str, Any]]:
     return chart_rows
 
 
-def build_markdown_summary(packet: EvidencePacket) -> str:
+def build_markdown_summary(packet: RouterDiagnosticsPacket) -> str:
     grouped = packet.rows_by_source()
     lines = ["# Evidence Summary", ""]
     if not packet.rows:
@@ -55,8 +57,8 @@ def build_markdown_summary(packet: EvidencePacket) -> str:
     return "\n".join(lines)
 
 
-def build_evidence_packet(question: str, plan: ResearchPlan | None = None, rows: list[EvidenceRow] | None = None) -> EvidencePacket:
-    packet = EvidencePacket(
+def build_evidence_packet(question: str, plan: ResearchPlan | None = None, rows: list[EvidenceRow] | None = None) -> RouterDiagnosticsPacket:
+    packet = RouterDiagnosticsPacket(
         question=question,
         rows=list(rows or []),
         plan=plan.to_dict() if plan is not None else {},

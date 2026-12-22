@@ -17,7 +17,8 @@ from services.ai.tool_router.context_builder import (
     build_markdown_summary,
     rows_from_legacy_newsroom_items,
 )
-from services.ai.tool_router.evidence_schema import EvidencePacket, EvidenceRow
+from services.ai.tool_router.router_diagnostics_packet import RouterDiagnosticsPacket
+from services.research.evidence_row import EvidenceRow
 from services.ai.tool_router.legacy_bridge import (
     build_router_packet_from_legacy_brief,
     legacy_brief_to_evidence_rows,
@@ -34,7 +35,7 @@ FIXED_PACKET_ID = "packet-fixed"
 FIXED_CREATED_AT = "2026-01-02T14:31:00+00:00"
 
 
-def _neutralize_packet(packet: EvidencePacket) -> dict[str, Any]:
+def _neutralize_packet(packet: RouterDiagnosticsPacket) -> dict[str, Any]:
     packet.packet_id = FIXED_PACKET_ID
     packet.created_at = FIXED_CREATED_AT
     for index, row in enumerate(packet.rows, start=1):
