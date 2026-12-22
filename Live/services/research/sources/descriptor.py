@@ -4,13 +4,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, Protocol
 
 if TYPE_CHECKING:
-    # Type-only. A runtime import here is a cycle, not a style choice:
-    # services.ai.tool_router.source_policy imports services.research.sources at
-    # module top, and importing anything under services.ai also runs
-    # services/ai/__init__.py (advisor, LLM provider factory). The router owns
-    # the evidence schema; this module only names it.
-    from services.ai.tool_router.evidence_schema import EvidencePacket
     from services.research.query_planner import PlannedQuery
+
+from services.research.evidence_row import EvidenceRow
 
 
 LinkBuilder = Callable[..., list[Any]]
@@ -19,14 +15,9 @@ HintMatcher = Callable[[str, bool], bool]
 
 
 class EvidenceFetcher(Protocol):
-    """Given a planned query, return evidence rather than links to evidence.
+    """Given a planned query, return canonical evidence rows."""
 
-    Returns the router's EvidencePacket (services.ai.tool_router.evidence_schema),
-    whose rows are EvidenceRow. Not the research-side EvidencePacket in
-    services/research/evidence_packet.py -- unifying those is bd ReEquity-hvq.
-    """
-
-    def __call__(self, planned: PlannedQuery) -> EvidencePacket: ...
+    def __call__(self, planned: PlannedQuery) -> list[EvidenceRow]: ...
 
 
 def _default_route(topics: set[str], name: str) -> tuple[str, str, bool]:

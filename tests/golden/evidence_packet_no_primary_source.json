@@ -1,0 +1,89 @@
+{
+  "as_dict": {
+    "created_at": "2026-01-02T14:30:00+00:00",
+    "instructions": [
+      "Use only the evidence items in this packet for current facts.",
+      "Do not invent dates, prices, events, or source claims.",
+      "Separate confirmed facts from interpretation and trading implications.",
+      "Call out low-confidence or single-source claims.",
+      "Include the most relevant source links in the final answer."
+    ],
+    "items": [
+      {
+        "confidence": 0.59,
+        "highlights": [],
+        "raw": {
+          "publisher": "Reuters",
+          "title": "Wire A",
+          "url": "https://reuters.com/a",
+          "values": {}
+        },
+        "relevance": 0.06,
+        "source": {
+          "domain": "reuters.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Reuters",
+          "source_type": "major_news",
+          "title": "Reuters",
+          "url": "https://reuters.com/a"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Wire A",
+        "topics": [],
+        "validity": "medium-high",
+        "values": {}
+      },
+      {
+        "confidence": 0.59,
+        "highlights": [],
+        "raw": {
+          "publisher": "Bloomberg",
+          "title": "Wire B",
+          "url": "https://bloomberg.com/b",
+          "values": {}
+        },
+        "relevance": 0.06,
+        "source": {
+          "domain": "bloomberg.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Bloomberg",
+          "source_type": "major_news",
+          "title": "Bloomberg",
+          "url": "https://bloomberg.com/b"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Wire B",
+        "topics": [],
+        "validity": "medium-high",
+        "values": {}
+      }
+    ],
+    "question": "What evidence supports the outlook?",
+    "symbol": "AAPL",
+    "topic": "earnings",
+    "warnings": [
+      "No primary or official source was included."
+    ]
+  },
+  "markdown": "# Research Analyst Evidence Packet\n\nQuestion: What evidence supports the outlook?\nSymbol: AAPL\nTopic: earnings\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Validity Warnings\n- No primary or official source was included.\n\n## Evidence Items\n1. Wire A - Reuters; type=major_news; secondary; relevance=0.06; confidence=0.59. [https://reuters.com/a]\n2. Wire B - Bloomberg; type=major_news; secondary; relevance=0.06; confidence=0.59. [https://bloomberg.com/b]\n\n## Source Links\n1. Reuters - Wire A; type=major_news; url=https://reuters.com/a\n2. Bloomberg - Wire B; type=major_news; url=https://bloomberg.com/b\n",
+  "source_links": [
+    {
+      "published_at": "",
+      "publisher": "Reuters",
+      "source_type": "major_news",
+      "title": "Wire A",
+      "url": "https://reuters.com/a"
+    },
+    {
+      "published_at": "",
+      "publisher": "Bloomberg",
+      "source_type": "major_news",
+      "title": "Wire B",
+      "url": "https://bloomberg.com/b"
+    }
+  ]
+}

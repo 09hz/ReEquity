@@ -1,0 +1,49 @@
+{
+  "as_dict": {
+    "created_at": "2026-01-02T14:30:00+00:00",
+    "instructions": [
+      "Use only the evidence items in this packet for current facts.",
+      "Do not invent dates, prices, events, or source claims.",
+      "Separate confirmed facts from interpretation and trading implications.",
+      "Call out low-confidence or single-source claims.",
+      "Include the most relevant source links in the final answer."
+    ],
+    "items": [
+      {
+        "confidence": 0.88,
+        "highlights": [],
+        "raw": {
+          "publisher": "SEC",
+          "source_type": "filing",
+          "title": "Filing without URL",
+          "values": {}
+        },
+        "relevance": 0.1,
+        "source": {
+          "domain": "",
+          "primary": true,
+          "published_at": "",
+          "publisher": "SEC",
+          "source_type": "filing",
+          "title": "SEC",
+          "url": ""
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Filing without URL",
+        "topics": [],
+        "validity": "low",
+        "values": {}
+      }
+    ],
+    "question": "What evidence supports the outlook?",
+    "symbol": "AAPL",
+    "topic": "earnings",
+    "warnings": [
+      "No evidence item includes a direct source link.",
+      "All evidence came from a single publisher/source; cross-checking is limited."
+    ]
+  },
+  "markdown": "# Research Analyst Evidence Packet\n\nQuestion: What evidence supports the outlook?\nSymbol: AAPL\nTopic: earnings\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Validity Warnings\n- No evidence item includes a direct source link.\n- All evidence came from a single publisher/source; cross-checking is limited.\n\n## Evidence Items\n1. Filing without URL - SEC; type=filing; primary; relevance=0.10; confidence=0.88.\n\n## Source Links\n- No direct source links were included.\n",
+  "source_links": []
+}

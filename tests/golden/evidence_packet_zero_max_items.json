@@ -1,0 +1,56 @@
+{
+  "as_dict": {
+    "created_at": "2026-01-02T14:30:00+00:00",
+    "instructions": [
+      "Use only the evidence items in this packet for current facts.",
+      "Do not invent dates, prices, events, or source claims.",
+      "Separate confirmed facts from interpretation and trading implications.",
+      "Call out low-confidence or single-source claims.",
+      "Include the most relevant source links in the final answer."
+    ],
+    "items": [
+      {
+        "confidence": 1.0,
+        "highlights": [],
+        "raw": {
+          "publisher": "FRED",
+          "title": "Only item",
+          "url": "https://fred.stlouisfed.org/only",
+          "values": {}
+        },
+        "relevance": 0.1,
+        "source": {
+          "domain": "fred.stlouisfed.org",
+          "primary": true,
+          "published_at": "",
+          "publisher": "FRED",
+          "source_type": "official",
+          "title": "FRED",
+          "url": "https://fred.stlouisfed.org/only"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Only item",
+        "topics": [],
+        "validity": "high",
+        "values": {}
+      }
+    ],
+    "question": "What evidence supports the outlook?",
+    "symbol": "AAPL",
+    "topic": "earnings",
+    "warnings": [
+      "All evidence came from a single publisher/source; cross-checking is limited."
+    ]
+  },
+  "markdown": "# Research Analyst Evidence Packet\n\nQuestion: What evidence supports the outlook?\nSymbol: AAPL\nTopic: earnings\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Validity Warnings\n- All evidence came from a single publisher/source; cross-checking is limited.\n\n## Evidence Items\n1. Only item - FRED; type=official; primary; relevance=0.10; confidence=1.00. [https://fred.stlouisfed.org/only]\n\n## Source Links\n1. FRED - Only item; type=official; url=https://fred.stlouisfed.org/only\n",
+  "source_links": [
+    {
+      "published_at": "",
+      "publisher": "FRED",
+      "source_type": "official",
+      "title": "Only item",
+      "url": "https://fred.stlouisfed.org/only"
+    }
+  ]
+}

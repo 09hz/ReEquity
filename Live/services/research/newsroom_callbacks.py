@@ -655,7 +655,7 @@ def _brief_markdown(brief: list[dict[str, Any]]) -> str:
     ]
     markdown = "\n".join(lines)
 
-    # v19.1 experimental router bridge: write structured EvidencePacket diagnostics
+    # v19.1 experimental router bridge: write RouterDiagnosticsPacket diagnostics
     # from selected Research Brief rows without changing current Analyst behavior.
     try:
         from pathlib import Path

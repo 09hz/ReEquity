@@ -26,14 +26,14 @@ def _load_router_symbols_for_direct_file_run() -> dict[str, Any]:
         sys.modules[package_name] = package
 
     context_builder = importlib.import_module(f"{package_name}.context_builder")
-    evidence_schema = importlib.import_module(f"{package_name}.evidence_schema")
+    from services.research.evidence_row import EvidenceRow
     research_plan = importlib.import_module(f"{package_name}.research_plan")
     source_policy = importlib.import_module(f"{package_name}.source_policy")
     tool_registry = importlib.import_module(f"{package_name}.tool_registry")
 
     return {
         "build_evidence_packet": context_builder.build_evidence_packet,
-        "EvidenceRow": evidence_schema.EvidenceRow,
+        "EvidenceRow": EvidenceRow,
         "build_research_plan": research_plan.build_research_plan,
         "classify_source": source_policy.classify_source,
         "guardrail_summary": source_policy.guardrail_summary,
@@ -51,7 +51,7 @@ if __package__ in (None, ""):
     get_tool_registry_diagnostics = _symbols["get_tool_registry_diagnostics"]
 else:
     from .context_builder import build_evidence_packet
-    from .evidence_schema import EvidenceRow
+    from services.research.evidence_row import EvidenceRow
     from .research_plan import build_research_plan
     from .source_policy import classify_source, guardrail_summary
     from .tool_registry import get_tool_registry_diagnostics

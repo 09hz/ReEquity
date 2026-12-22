@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 from .context_builder import build_chart_ready_data, build_evidence_packet, build_markdown_summary, rows_from_legacy_newsroom_items
-from .evidence_schema import EvidencePacket, EvidenceRow
+from services.research.evidence_row import EvidenceRow
+
+from .router_diagnostics_packet import RouterDiagnosticsPacket
 from .research_plan import ResearchPlan, ResearchPlanStep, build_research_plan
 from .source_policy import classify_source, guardrail_summary, source_policy_snapshot
 from .tool_registry import available_auto_fetch_sources, get_tool_registry_diagnostics
 
 __all__ = [
-    "EvidencePacket",
+    "RouterDiagnosticsPacket",
     "EvidenceRow",
     "ResearchPlan",
     "ResearchPlanStep",
