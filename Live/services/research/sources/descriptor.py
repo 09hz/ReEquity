@@ -37,9 +37,14 @@ class SourceDescriptor:
 
     Either may be absent; absence is None, never a stub. A source with neither
     may be registered for identity, policy and diagnostics while its adapter is
-    pending (OpenAlex until bd ReEquity-6bk.2), but it may not be offered in
-    the selector or selected by default: a user-facing source that can do
-    nothing is rejected at construction.
+    pending, but it may not be enabled or selected by default: a user-facing
+    source that can do nothing is rejected at construction.
+
+    enabled_by_default  -- routed when the user has not chosen sources.
+    selected_by_default -- preselected in the Newsroom selector.
+    The selector offers every source that has an adapter (``has_adapter``),
+    so a source can be offered for explicit request while never being routed
+    or fetched unasked.
     """
 
     key: str
@@ -64,13 +69,17 @@ class SourceDescriptor:
 
     def __post_init__(self) -> None:
         offered = self.enabled_by_default or self.selected_by_default
-        if offered and self.link_builder is None and self.fetch is None:
+        if offered and not self.has_adapter:
             raise ValueError(
                 f"source {self.key!r} is offered to users but has neither a "
                 "link_builder nor a fetch, so selecting it does nothing; give it "
                 "one, or set enabled_by_default=False and selected_by_default="
                 "False until its adapter lands"
             )
+
+    @property
+    def has_adapter(self) -> bool:
+        return self.link_builder is not None or self.fetch is not None
 
     @property
     def can_supply_evidence(self) -> bool:
