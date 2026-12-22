@@ -6,6 +6,8 @@ from typing import Any, Mapping, Sequence
 from urllib.parse import urlparse
 import re
 
+from services.research.evidence_row import EvidenceRow
+
 
 OFFICIAL_DOMAINS = {
     "fred.stlouisfed.org", "api.stlouisfed.org", "bea.gov", "apps.bea.gov",
@@ -266,6 +268,16 @@ def _score_confidence(item: EvidenceItem) -> float:
 
 
 def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> EvidenceItem:
+    row: EvidenceRow | None = None
+    if isinstance(raw, EvidenceRow):
+        # A canonical row keeps summary/dates in metadata; look fields up on one
+        # merged mapping so the same key tuples apply as for dict inputs. The
+        # row's string confidence label is a different field from the item's
+        # float confidence score, so it is kept in raw but not looked up.
+        row = raw
+        row_dict = row.to_dict()
+        raw = {**row.metadata, **{k: v for k, v in row_dict.items() if k not in ("metadata", "confidence")}}
+
     source_obj = _get(raw, ("source", "source_info", "provider"), None)
     title = _text(_get(raw, ("title", "headline", "name", "series_title", "label"), "Untitled evidence item"))
     summary = _text(_get(raw, ("summary", "snippet", "description", "text", "body", "abstract", "note"), ""))
@@ -276,6 +288,8 @@ def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> E
     publisher = _text(_get(raw, ("publisher", "source_name", "provider_name", "agency"), ""))
     if not publisher:
         publisher = _text(_get(source_obj, ("name", "source_name", "publisher", "label", "title"), ""))
+    if not publisher and row is not None:
+        publisher = _text(row.source_family)
 
     published_at = _text(_get(raw, ("published_at", "published", "publication_date", "date", "updated_at", "observation_date", "filing_date"), ""))
     source_type = classify_source_type(publisher, url, _text(_get(raw, ("source_type", "type", "category"), "")))
@@ -338,7 +352,7 @@ def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> E
         highlights=highlights,
         tickers=tickers,
         topics=topics,
-        raw=dict(raw) if isinstance(raw, Mapping) else {},
+        raw=row.to_dict() if row is not None else dict(raw) if isinstance(raw, Mapping) else {},
     )
     item.relevance = max(item.relevance, _score_relevance(item, question, symbol))
     item.confidence = max(item.confidence, _score_confidence(item))
