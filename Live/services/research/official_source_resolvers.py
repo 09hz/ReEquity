@@ -1,3 +1,12 @@
+"""Specific official-source URLs for a query, as candidate LINKS.
+
+This module builds URLs and hands them back; it opens exactly one of them, the
+SEC ticker map. It is therefore not a second fetcher for BLS, BEA or Treasury
+and never was -- but it did hold its own copies of their endpoint strings, so
+the endpoints now come from ``services.research.series``, which is the one
+place that knows them (bd ReEquity-liz.11 slice B, AGENTS.md rule 6). The
+emitted URLs are byte-for-byte what they were.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +20,10 @@ from pathlib import Path
 from typing import Any
 
 from services.research.http_identity import research_headers
+from services.research.series.bea_series import API_URL as BEA_API_URL
+from services.research.series.bls_series import BLS_API_URL
+from services.research.series.treasury_series import API_ROOT as TREASURY_API_ROOT
+from services.research.series.treasury_series import KNOWN_ENDPOINTS as TREASURY_ENDPOINTS
 
 
 @dataclass(frozen=True)
@@ -99,7 +112,7 @@ def resolve_bls_sources(query: str, *, start_year: int = 2020, end_year: int | N
 
     candidates: list[OfficialSourceCandidate] = []
     for sid in series_ids:
-        url = "https://api.bls.gov/publicAPI/v2/timeseries/data/" + urllib.parse.quote(sid) + "?" + urllib.parse.urlencode({"startyear": str(start_year), "endyear": str(end_year)})
+        url = BLS_API_URL + urllib.parse.quote(sid) + "?" + urllib.parse.urlencode({"startyear": str(start_year), "endyear": str(end_year)})
         candidates.append(OfficialSourceCandidate("BLS", f"BLS time-series API: {sid}", url, "bls-series-api", 100, "Specific BLS series API URL."))
     return candidates
 
@@ -127,7 +140,7 @@ def resolve_bea_sources(query: str, *, user_id: str = "YOUR_BEA_API_KEY", year: 
                 "Year": year,
                 "ResultFormat": "JSON",
             }
-            url = "https://apps.bea.gov/api/data?" + urllib.parse.urlencode(params)
+            url = BEA_API_URL + "?" + urllib.parse.urlencode(params)
             candidates.append(OfficialSourceCandidate("BEA", f"BEA API {spec['dataset']} {spec['table']} line {spec['line']}", url, "bea-api", 90 if user_id != "YOUR_BEA_API_KEY" else 75, "Specific BEA API URL. Configure BEA_API_KEY for live retrieval."))
     return candidates
 
@@ -136,10 +149,10 @@ def resolve_treasury_sources(query: str) -> list[OfficialSourceCandidate]:
     q = str(query or "").lower()
     candidates: list[OfficialSourceCandidate] = []
     if "debt" in q:
-        url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?" + urllib.parse.urlencode({"sort": "-record_date", "page[size]": "25"})
+        url = TREASURY_API_ROOT + TREASURY_ENDPOINTS["debt_to_penny"]["endpoint"] + "?" + urllib.parse.urlencode({"sort": "-record_date", "page[size]": "25"})
         candidates.append(OfficialSourceCandidate("Treasury", "Treasury FiscalData debt to the penny API", url, "treasury-fiscaldata-api", 100, "Specific Treasury FiscalData endpoint."))
     if "rate" in q or "yield" in q:
-        url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?" + urllib.parse.urlencode({"sort": "-record_date", "page[size]": "25"})
+        url = TREASURY_API_ROOT + TREASURY_ENDPOINTS["avg_interest_rates"]["endpoint"] + "?" + urllib.parse.urlencode({"sort": "-record_date", "page[size]": "25"})
         candidates.append(OfficialSourceCandidate("Treasury", "Treasury FiscalData average interest rates API", url, "treasury-fiscaldata-api", 95, "Specific Treasury FiscalData endpoint. Use FRED DGS series for market yield curve history."))
     return candidates
 

@@ -3,7 +3,8 @@
 bd ReEquity-liz.11. ``SourceDescriptor`` gained ``fetch_series`` so a consumer
 asks the catalog "who can give me an economic series?" instead of importing
 ``fred_series`` by name -- importing modules by name is how three independent
-FRED fetchers grew in the first place.
+FRED fetchers grew in the first place. Slice B added BLS, BEA, Treasury and
+the World Bank behind the same slot.
 
 The risk the second half of this file covers: ``has_adapter`` drives what the
 Newsroom selector OFFERS, and ``enabled_by_default`` drives what gets ROUTED
@@ -16,7 +17,14 @@ from __future__ import annotations
 
 import pytest
 
-from services.research.series import EconomicSeries, fetch_fred_series
+from services.research.series import (
+    EconomicSeries,
+    fetch_bea_series,
+    fetch_bls_series,
+    fetch_fred_series,
+    fetch_treasury_series,
+    fetch_worldbank_series,
+)
 from services.research.sources import catalog
 from services.research.sources.descriptor import SourceDescriptor
 
@@ -33,6 +41,23 @@ ENABLED_BY_DEFAULT = frozenset(
 SELECTED_BY_DEFAULT = frozenset({"fred", "sec", "bls", "bea", "fed", "news"})
 CAN_SUPPLY_EVIDENCE = frozenset({"openalex"})
 
+#: Sources with a series fetcher. FRED landed in slice A; BLS, BEA, Treasury
+#: and the World Bank in slice B. IMF is absent ON PURPOSE -- its legacy SDMX
+#: endpoint did not answer at all when slice B measured it, so there is no real
+#: response to write a parser against and a guessed one would be worse than
+#: none. An exact set, not a subset: a new arrival must make a person read this.
+HAS_SERIES = frozenset({"fred", "bls", "bea", "treasury", "worldbank"})
+
+#: Which function each one declares. Pinned by identity so a descriptor cannot
+#: be pointed at a lookalike wrapper without this test noticing.
+SERIES_FETCHERS = {
+    "fred": fetch_fred_series,
+    "bls": fetch_bls_series,
+    "bea": fetch_bea_series,
+    "treasury": fetch_treasury_series,
+    "worldbank": fetch_worldbank_series,
+}
+
 
 def _keys(predicate) -> frozenset[str]:
     return frozenset(source.key for source in catalog.all_sources() if predicate(source))
@@ -44,16 +69,44 @@ def test_fred_declares_the_series_capability() -> None:
     assert fred.fetch_series is fetch_fred_series
 
 
-def test_fred_is_the_only_source_with_a_series_fetcher_today() -> None:
-    """BLS, BEA and Treasury can all serve one; none has an implementation yet."""
-    assert _keys(lambda source: source.has_series) == frozenset({"fred"})
+def test_exactly_the_implemented_sources_declare_a_series_fetcher() -> None:
+    """DELIBERATE CHANGE, bd ReEquity-liz.11 slice B.
+
+    This assertion used to read ``== frozenset({"fred"})`` with the docstring
+    "BLS, BEA and Treasury can all serve one; none has an implementation yet."
+    Slice B gave four of them one, so the old assertion states something that is
+    no longer true about the world. It is replaced rather than deleted, and the
+    replacement is still an EXACT set for the same reason the original was: this
+    file says "a new arrival should make a person look at this list".
+
+    AGENTS.md rule 5 forbids fixing a failing test by editing it to match the
+    code. The rule's own escape hatch is a test that is genuinely wrong, changed
+    deliberately with the reason stated -- which is this, and only this. The
+    behavioural pins in this file, ``OFFERED_IN_SELECTOR`` /
+    ``ENABLED_BY_DEFAULT`` / ``SELECTED_BY_DEFAULT`` / ``CAN_SUPPLY_EVIDENCE``,
+    were NOT touched and still pass unchanged, which is the evidence that
+    wiring four fetchers moved nothing a user sees.
+    """
+    assert _keys(lambda source: source.has_series) == HAS_SERIES
+
+
+def test_each_fetcher_slot_holds_the_function_it_claims() -> None:
+    for key, fetcher in SERIES_FETCHERS.items():
+        assert catalog.get(key).fetch_series is fetcher, key
 
 
 def test_every_other_source_leaves_the_slot_none_rather_than_stubbed() -> None:
-    """Absence is None, never a stub that raises or returns an empty series."""
+    """Absence is None, never a stub that raises or returns an empty series.
+
+    IMF is the one that matters here: it is a source that COULD serve a series
+    and deliberately does not, so it must read as None rather than as a stub
+    that raises when called.
+    """
     for source in catalog.all_sources():
-        if source.key != "fred":
+        if source.key not in HAS_SERIES:
             assert source.fetch_series is None, source.key
+    assert catalog.get("imf").fetch_series is None
+    assert catalog.get("imf").has_series is False
 
 
 def test_the_series_capability_is_reachable_through_the_catalog(monkeypatch) -> None:
