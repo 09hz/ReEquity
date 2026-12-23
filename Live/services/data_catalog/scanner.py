@@ -12,7 +12,7 @@ from .artifact_registry import classify_artifact, infer_symbol, infer_theme, sou
 from .csv_dialect import delimiter_of, sniff_dialect
 from .markdown_index import parse_markdown
 from .models import dumps, utc_now_iso
-from .storage import DataCatalogStore, default_data_catalog_paths
+from .storage import PREVIEW_TABLES, DataCatalogStore, default_data_catalog_paths
 
 
 SKIP_SUFFIXES = {".pyc", ".tmp", ".lock", ".sqlite-wal", ".sqlite-shm", ".db-wal", ".db-shm"}
@@ -255,6 +255,54 @@ def _csv_preview(path: Path):
         return [], 0, 0, [], str(exc), ","
 
 
+def _unchanged_since_last_scan(
+    fingerprint: dict | None,
+    derived: dict,
+    size_bytes: int,
+    modified_at: str,
+    preview_ids: dict[str, set[str]],
+) -> bool:
+    """True when the catalog already holds this exact file and nothing derived
+    from its PATH has changed either, so re-reading it would be wasted I/O.
+
+    (size, mtime) is the identity test. Size is part of the key because mtime
+    alone misses an edit that preserves the timestamp -- an archive extracted
+    with `-m`, a restore from backup, or any write within the filesystem's
+    timestamp granularity.
+
+    mtime is compared as the SAME ISO string the catalog stores, formatted by
+    _iso_from_timestamp, not as a float against text. A raw `st_mtime` can
+    never equal an ISO string, so that comparison would be false for every
+    file forever: the short-circuit would be a silent no-op that still passed
+    any test which only checked the scan's output rows.
+
+    Everything else in the key is derived from the path, not the bytes, so it
+    is free to recompute. It is compared because those derivations live in
+    artifact_registry and DO change between releases: a file that stopped
+    being classified as a generic data_file must be re-indexed even though its
+    bytes never moved. Without this, a classifier fix would only reach files
+    that happened to be edited afterwards.
+    """
+    if fingerprint is None:
+        return False
+    # An empty sha256 means an earlier scan recorded the row without ever
+    # hashing it. Treat it as unknown content and hash it now.
+    if not fingerprint.get("sha256"):
+        return False
+    if fingerprint.get("size_bytes") != int(size_bytes):
+        return False
+    if fingerprint.get("modified_at") != modified_at:
+        return False
+    for field in ("artifact_id", "artifact_type", "source_module", "symbol", "theme", "tags_json"):
+        if fingerprint.get(field) != derived[field]:
+            return False
+    extension = derived["extension"]
+    if extension in PREVIEW_TABLES:
+        if derived["artifact_id"] not in preview_ids.get(extension, set()):
+            return False
+    return True
+
+
 def scan_data_folder(live_root: Path, data_root: Path | None = None, store: DataCatalogStore | None = None) -> dict:
     live_root = Path(live_root).resolve()
     data_root = Path(data_root or live_root / "data").resolve()
@@ -268,6 +316,14 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
         "files_seen": 0,
         "files_indexed": 0,
         "files_skipped": 0,
+        # Files already in the catalog with an identical (size, mtime) and
+        # identical path-derived fields. Reported separately from
+        # files_skipped, which means "not a catalog file at all", so a rescan
+        # that legitimately indexes nothing does not read as a scan that saw
+        # nothing. Not persisted by record_scan: data_catalog_scan_runs has no
+        # column for it and adding one would need a migration for every
+        # existing catalog.
+        "files_unchanged": 0,
         "errors": [],
         "artifact_type_counts": {},
     }
@@ -282,6 +338,11 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
         store.record_scan(result)
         return result
 
+    # One query each, before the walk, instead of a SELECT per file. Both are
+    # the inputs to the re-hash decision below.
+    fingerprints = store.artifact_fingerprints()
+    preview_ids = store.preview_artifact_ids()
+
     for path in data_root.rglob("*"):
         if not path.is_file():
             continue
@@ -295,9 +356,9 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
                 result["files_skipped"] += 1
                 continue
             stat = path.stat()
-            sha = _sha256(path)
             managed_id = managed_artifact_id(path)
-            row = {
+            file_path = _rel(path, live_root)
+            derived = {
                 # One physical file must have ONE id. For files the Artifact
                 # Writer produced, adopt ITS id instead of minting a second,
                 # path-derived one — otherwise the typed quant_schema tables
@@ -306,22 +367,42 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
                 # empty result rather than an error. See bd ReEquity-5ut.11.
                 "artifact_id": managed_id or path_artifact_id(path, live_root),
                 "artifact_type": artifact_type,
-                "file_path": _rel(path, live_root),
-                "file_name": path.name,
                 "extension": path.suffix.lower().lstrip("."),
-                "size_bytes": int(stat.st_size),
-                "sha256": sha,
-                "created_at": _iso_from_timestamp(
-                    getattr(stat, "st_birthtime", None) or stat.st_ctime
-                ),
-                "modified_at": _iso_from_timestamp(stat.st_mtime),
-                "indexed_at": utc_now_iso(),
                 "source_module": source_module(path),
                 "symbol": infer_symbol(path),
                 "theme": infer_theme(path),
+                "tags_json": dumps(tags_for(path, artifact_type)),
+            }
+            modified_at = _iso_from_timestamp(stat.st_mtime)
+
+            # The point of bd ReEquity-5ut.7: every scan used to SHA256 every
+            # byte of every file unconditionally, and then re-read the whole
+            # file again to rebuild its preview. Live/data accumulates replay
+            # caches, Auto Lab run bundles and market bars, so that grew
+            # without bound. mtime was already being recorded here and never
+            # consulted.
+            if _unchanged_since_last_scan(
+                fingerprints.get(file_path), derived, stat.st_size, modified_at, preview_ids
+            ):
+                result["files_unchanged"] += 1
+                # Deliberately NOT added to indexed_types: this scan indexed
+                # nothing for this file, and files_indexed is a per-run number
+                # that record_scan persists.
+                continue
+
+            row = {
+                **derived,
+                "file_path": file_path,
+                "file_name": path.name,
+                "size_bytes": int(stat.st_size),
+                "sha256": _sha256(path),
+                "created_at": _iso_from_timestamp(
+                    getattr(stat, "st_birthtime", None) or stat.st_ctime
+                ),
+                "modified_at": modified_at,
+                "indexed_at": utc_now_iso(),
                 "strategy_family": "",
                 "run_id": "",
-                "tags_json": dumps(tags_for(path, artifact_type)),
                 "metadata_json": dumps({"absolute_path": str(path), "policy": "metadata_preview_only_no_move_no_delete"}),
             }
             store.upsert_artifact(row)
