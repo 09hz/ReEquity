@@ -26,9 +26,10 @@ class SeriesFetcher(Protocol):
 
     A different capability from ``EvidenceFetcher``, not a variant of it:
     evidence answers "what is relevant to this question", a series answers
-    "give me this exact series, charted". FRED, BLS, BEA and Treasury can all
-    serve one; only FRED has an implementation so far, so every other
-    descriptor leaves this ``None``.
+    "give me this exact series, charted". FRED, BLS, BEA, Treasury and the
+    World Bank each have an implementation in
+    ``services.research.series``; every other descriptor leaves this ``None``,
+    and absence is ``None`` rather than a stub that raises.
     """
 
     def __call__(self, series_id: str, **options: object) -> EconomicSeries: ...

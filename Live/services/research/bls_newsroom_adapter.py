@@ -1,56 +1,37 @@
+"""Newsroom evidence cards built from BLS series (bd ReEquity-liz.11 slice B).
+
+This module used to post to ``api.bls.gov`` itself, sort the rows itself, spell
+its own year+period-to-date conversion itself and decide for itself which
+observation was "latest" by indexing ``[0]`` of a reverse sort. All of that is
+now ``services.research.series.bls_series``, which exists because slice B
+needed the same transport and the same parser for the charted-series path --
+and two implementations of one concept is a bug, not a migration (AGENTS.md
+rule 6). What stays here is the only thing that was ever specific to the
+Newsroom: turning a series into a card.
+
+The batch call is deliberate: keyless BLS allows roughly 25 requests a DAY and
+25 series per request, so the six series a card set needs must travel in one
+request. ``fetch_bls_series_batch`` is that request.
+"""
+
 from __future__ import annotations
 
-import os
-import re
 from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 
-import requests
+from services.research.series import (
+    EconomicSeries,
+    fetch_bls_series_batch,
+)
+from services.research.series.bls_series import KNOWN_SERIES
 
-from services.research.http_identity import research_headers
+#: The series this adapter charts and what they are called. One definition,
+#: in the series layer, shared with the charted-series path.
+BLS_SERIES = KNOWN_SERIES
 
-
-BLS_API_URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
-BLS_API_KEY = os.getenv("BLS_API_KEY", "").strip()
-
-BLS_SERIES: dict[str, dict[str, str]] = {
-    "CUSR0000SA0": {
-        "title": "Consumer Price Index for All Urban Consumers: All Items in U.S. City Average",
-        "category": "inflation",
-        "unit": "Index 1982-1984=100",
-        "frequency": "Monthly",
-    },
-    "CUSR0000SA0L1E": {
-        "title": "Consumer Price Index for All Urban Consumers: All Items Less Food and Energy",
-        "category": "inflation",
-        "unit": "Index 1982-1984=100",
-        "frequency": "Monthly",
-    },
-    "WPUFD4": {
-        "title": "Producer Price Index by Commodity: Final Demand",
-        "category": "producer_prices",
-        "unit": "Index",
-        "frequency": "Monthly",
-    },
-    "LNS14000000": {
-        "title": "Unemployment Rate",
-        "category": "labor",
-        "unit": "Percent",
-        "frequency": "Monthly",
-    },
-    "CES0000000001": {
-        "title": "All Employees, Total Nonfarm",
-        "category": "labor",
-        "unit": "Thousands of persons",
-        "frequency": "Monthly",
-    },
-    "CES0500000003": {
-        "title": "Average Hourly Earnings of All Employees, Total Private",
-        "category": "wages",
-        "unit": "Dollars per hour",
-        "frequency": "Monthly",
-    },
-}
+#: How many years of history a card needs: enough for a latest and a prior
+#: observation with room for a revision, not a decade.
+CARD_HISTORY_YEARS = 2
 
 
 def _source_selected(sources: Optional[Iterable[str]], source_id: str) -> bool:
@@ -112,33 +93,6 @@ def _series_for_topic(topic: str) -> list[str]:
     return output
 
 
-def _period_rank(period: str) -> int:
-    period = str(period or "").upper()
-    if re.match(r"^M\d{2}$", period):
-        return int(period[1:])
-    if re.match(r"^Q\d$", period):
-        return int(period[1:]) * 3
-    if re.match(r"^S\d$", period):
-        return int(period[1:]) * 6
-    if period == "A01":
-        return 13
-    return 0
-
-
-def _period_label(year: str, period: str, period_name: str = "") -> str:
-    period = str(period or "")
-    year = str(year or "")
-    if re.match(r"^M\d{2}$", period):
-        month = int(period[1:])
-        if 1 <= month <= 12:
-            return f"{year}-{month:02d}-01"
-    if re.match(r"^Q\d$", period):
-        return f"{year} {period}"
-    if period == "A01":
-        return f"{year} annual"
-    return " ".join(x for x in [year, period_name or period] if x)
-
-
 def _as_float(value: Any) -> float | None:
     try:
         return float(str(value).replace(",", ""))
@@ -163,85 +117,42 @@ def _format_change(value: Any) -> str:
     return f"{sign}{num:.3f}".rstrip("0").rstrip(".")
 
 
-def _fetch_bls_series(series_ids: list[str]) -> dict[str, Any]:
-    current_year = datetime.now(timezone.utc).year
-    payload: dict[str, Any] = {
-        "seriesid": series_ids,
-        "startyear": str(current_year - 2),
-        "endyear": str(current_year),
-    }
-    if BLS_API_KEY:
-        payload["registrationkey"] = BLS_API_KEY
+def _card(series: EconomicSeries, *, topic: str, index: int) -> dict[str, Any]:
+    """One Newsroom card from one series.
 
-    response = requests.post(
-        BLS_API_URL,
-        json=payload,
-        headers=research_headers(**{"Content-Type": "application/json"}),
-        timeout=30,
-    )
-    response.raise_for_status()
-    return response.json()
-
-
-def _series_item(series: dict[str, Any], *, topic: str, index: int) -> dict[str, Any]:
-    series_id = str(series.get("seriesID") or f"series-{index}").upper().strip()
+    "Latest" is ``series.last_observation`` rather than a local sort: the
+    series layer guarantees ascending order in ``EconomicSeries.__post_init__``,
+    which is precisely the guarantee that did not exist when two modules
+    disagreed about whether ``[0]`` or ``[-1]`` was the newest row.
+    """
+    series_id = series.series_id
     info = BLS_SERIES.get(series_id, {})
-    data = series.get("data") or []
-    if not isinstance(data, list):
-        data = []
 
-    usable = [
-        row
-        for row in data
-        if isinstance(row, dict)
-        and str(row.get("period") or "").upper() != "M13"
-        and row.get("value") not in (None, "")
-    ]
-    usable.sort(
-        key=lambda r: (
-            int(str(r.get("year") or "0")),
-            _period_rank(str(r.get("period") or "")),
-        ),
-        reverse=True,
+    latest = series.last_observation
+    previous = series.observations[-2] if len(series.observations) > 1 else None
+
+    latest_value = latest.value if latest is not None else None
+    previous_value = previous.value if previous is not None else None
+    latest_date = latest.date if latest is not None else ""
+    previous_date = previous.date if previous is not None else ""
+    change = (
+        latest_value - previous_value
+        if latest_value is not None and previous_value is not None
+        else None
     )
 
-    latest = usable[0] if usable else {}
-    previous = usable[1] if len(usable) > 1 else {}
-
-    latest_value = latest.get("value")
-    previous_value = previous.get("value")
-    latest_date = _period_label(str(latest.get("year") or ""), str(latest.get("period") or ""), str(latest.get("periodName") or ""))
-    previous_date = _period_label(str(previous.get("year") or ""), str(previous.get("period") or ""), str(previous.get("periodName") or ""))
-
-    latest_num = _as_float(latest_value)
-    previous_num = _as_float(previous_value)
-    change = None
-    if latest_num is not None and previous_num is not None:
-        change = latest_num - previous_num
-
-    unit = info.get("unit") or "value"
-    frequency = info.get("frequency") or "unknown"
-    title = info.get("title") or series_id
+    unit = series.units or info.get("unit") or "value"
+    frequency = info.get("frequency") or series.frequency or "unknown"
+    title = series.title or info.get("title") or series_id
     category = info.get("category") or "macro_data"
-    source_url = f"https://data.bls.gov/timeseries/{series_id}"
+    source_url = series.source_url
 
-    if latest_value in (None, ""):
-        summary = (
-            f"BLS structured fetch attempted for {series_id}, but no readable observations were returned. "
-            "Treat this as blank or incomplete evidence."
-        )
-        kind = "bls-data-warning"
-        confidence = "low"
-        evidence_status = "blank or incomplete BLS row"
-    else:
-        summary = (
-            f"Latest BLS value for {series_id}: {_format_number(latest_value)} on {latest_date or 'n/a'} "
-            f"({unit}, {frequency}). Prior value: {_format_number(previous_value)} on {previous_date or 'n/a'}; "
-            f"change vs prior: {_format_change(change)}."
-        )
-        kind = "bls-data"
-        confidence = "high"
-        evidence_status = "readable BLS data row"
+    summary = (
+        f"Latest BLS value for {series_id}: {_format_number(latest_value)} on {latest_date or 'n/a'} "
+        f"({unit}, {frequency}). Prior value: {_format_number(previous_value)} on {previous_date or 'n/a'}; "
+        f"change vs prior: {_format_change(change)}."
+    )
+    evidence_status = "readable BLS data row"
 
     metadata = {
         "series_id": series_id,
@@ -268,8 +179,54 @@ def _series_item(series: dict[str, Any], *, topic: str, index: int) -> dict[str,
         "summary": summary,
         "url": source_url,
         "source": "BLS",
-        "kind": kind,
-        "confidence": confidence,
+        "kind": "bls-data",
+        "confidence": "high",
+        "source_type": "macro_data",
+        "selectable": True,
+        "needs_manual_search": False,
+        "evidence_status": evidence_status,
+        "metadata": metadata,
+        **metadata,
+    }
+
+
+def _blank_card(series_id: str, *, topic: str, index: int) -> dict[str, Any]:
+    """A card for a series BLS answered about with no readable observations.
+
+    Kept rather than dropped: a series that silently vanishes from the card set
+    is indistinguishable from one that was never asked for.
+    """
+    info = BLS_SERIES.get(series_id, {})
+    evidence_status = "blank or incomplete BLS row"
+    metadata = {
+        "series_id": series_id,
+        "title": info.get("title") or series_id,
+        "latest_value": None,
+        "latest_date": "",
+        "previous_value": None,
+        "previous_date": "",
+        "change": None,
+        "unit": info.get("unit") or "value",
+        "units": info.get("unit") or "value",
+        "frequency": info.get("frequency") or "unknown",
+        "category": info.get("category") or "macro_data",
+        "source_url": f"https://data.bls.gov/timeseries/{series_id}",
+        "evidence_status": evidence_status,
+        "topic": topic,
+    }
+    return {
+        "id": f"bls-data-{index}-{series_id.lower()}",
+        "brief_selection_id": f"bls-data-{index}-{series_id.lower()}",
+        "brief_dedupe_key": f"bls:{series_id}:",
+        "title": f"{series_id}: {metadata['title']}",
+        "summary": (
+            f"BLS structured fetch attempted for {series_id}, but no readable observations were returned. "
+            "Treat this as blank or incomplete evidence."
+        ),
+        "url": metadata["source_url"],
+        "source": "BLS",
+        "kind": "bls-data-warning",
+        "confidence": "low",
         "source_type": "macro_data",
         "selectable": True,
         "needs_manual_search": False,
@@ -287,17 +244,20 @@ def build_bls_newsroom_items(topic: str, sources: Optional[Iterable[str]] = None
     if not series_ids:
         return []
 
-    data = _fetch_bls_series(series_ids)
-    status = str(data.get("status") or "")
-    if status and status.upper() != "REQUEST_SUCCEEDED":
-        message = "; ".join(str(x) for x in data.get("message") or []) or status
-        raise RuntimeError(f"BLS API request failed: {message}")
+    current_year = datetime.now(timezone.utc).year
+    fetched = fetch_bls_series_batch(
+        series_ids,
+        start_year=current_year - CARD_HISTORY_YEARS,
+        end_year=current_year,
+    )
 
-    series_rows = (data.get("Results") or {}).get("series") or []
-    if not isinstance(series_rows, list):
-        series_rows = []
-
-    items = [_series_item(row, topic=topic, index=i) for i, row in enumerate(series_rows, start=1) if isinstance(row, dict)]
+    items: list[dict[str, Any]] = []
+    for index, series_id in enumerate(series_ids, start=1):
+        series = fetched.get(series_id)
+        if series is None:
+            items.append(_blank_card(series_id, topic=topic, index=index))
+            continue
+        items.append(_card(series, topic=topic, index=index))
     return items[:limit]
 
 

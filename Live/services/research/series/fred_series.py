@@ -32,11 +32,14 @@ example of it would itself be an offender.)
 
 Caching
 -------
-Keyed, 24h, in-process, keyed on ``(series_id, limit)`` -- the same mechanism
-``openalex_adapter`` already uses, deliberately rather than a second cache
-design. Pass ``cache_ttl_seconds=0`` to bypass it; ``clear_series_cache()``
-resets it. Tests use both and never reach the network: the single HTTP seam is
-``_read_url``.
+Keyed, 24h, in-process, keyed on ``(series_id, limit)``. The implementation now
+lives in ``transport.SeriesCache``, shared with the slice B fetchers, rather
+than being a private dict here -- five copies of one cache is the mechanism
+AGENTS.md rule 6 names. Pass ``cache_ttl_seconds=0`` to bypass it;
+``clear_series_cache()`` resets it. Tests use both and never reach the network:
+the single HTTP seam is ``_read_url``, which stays here rather than moving to
+``transport`` because a dozen tests bind that name and one asserts on its exact
+source line -- see ``transport``'s docstring.
 """
 
 from __future__ import annotations
@@ -44,7 +47,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import time
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -53,6 +55,8 @@ from urllib.request import Request, urlopen
 from services.research.http_identity import research_headers
 
 from .models import REVISED_LATEST, EconomicSeries, Observation
+from .ordering import ascending
+from .transport import CACHE_MAX_ENTRIES, SeriesCache, SeriesFetchError
 
 GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 SERIES_METADATA_URL = "https://api.stlouisfed.org/fred/series"
@@ -60,18 +64,21 @@ SERIES_PAGE_URL = "https://fred.stlouisfed.org/series/{series_id}"
 
 DEFAULT_TIMEOUT_SECONDS = 12.0
 DEFAULT_CACHE_TTL_SECONDS = 24 * 60 * 60
-CACHE_MAX_ENTRIES = 128
 
 #: FRED's ``frequency_short`` spellings mapped onto this layer's five. Anything
 #: else (bi-weekly, semiannual) becomes "" rather than being rounded to a
 #: neighbour, because ``transforms.yoy`` picks its lag from this value.
 _FREQUENCY_MAP = {"D": "D", "W": "W", "BW": "", "M": "M", "Q": "Q", "SA": "", "A": "A"}
 
-_CACHE: dict[tuple[str, int | None], tuple[float, tuple[Observation, ...]]] = {}
+_CACHE: SeriesCache[tuple[str, int | None], tuple[Observation, ...]] = SeriesCache(CACHE_MAX_ENTRIES)
 
 
-class FredSeriesError(RuntimeError):
-    """FRED returned nothing usable for a series."""
+class FredSeriesError(SeriesFetchError):
+    """FRED returned nothing usable for a series.
+
+    Still a ``RuntimeError``, which two of the three replaced fetchers raised;
+    ``SeriesFetchError`` subclasses it so that stays true.
+    """
 
 
 def clear_series_cache() -> None:
@@ -170,11 +177,9 @@ def _observations(
 ) -> tuple[Observation, ...]:
     key = (series_id, limit)
     ttl = float(cache_ttl_seconds or 0)
-    now = time.monotonic()
-    if ttl > 0:
-        cached = _CACHE.get(key)
-        if cached is not None and now - cached[0] < ttl:
-            return cached[1]
+    cached = _CACHE.get(key, ttl_seconds=ttl)
+    if cached is not None:
+        return cached
 
     url = f"{GRAPH_CSV_URL}?id={quote(series_id, safe='')}"
     payload = _read_url(url, accept="text/csv,*/*", timeout_seconds=timeout_seconds)
@@ -187,16 +192,15 @@ def _observations(
         rows = rows[-limit:]
     observations = tuple(rows)
 
-    if ttl > 0:
-        _CACHE.pop(key, None)
-        _CACHE[key] = (now, observations)
-        while len(_CACHE) > CACHE_MAX_ENTRIES:
-            _CACHE.pop(next(iter(_CACHE)))
+    _CACHE.put(key, observations, ttl_seconds=ttl)
     return observations
 
 
 def _parse_graph_csv(payload: str, series_id: str) -> list[Observation]:
     """fredgraph.csv to ascending observations.
+
+    Ordering and duplicate collapsing are ``ordering.ascending``, shared with
+    the slice B fetchers rather than inlined here.
 
     The three replaced fetchers each had their own column-name fallback; this
     is the union of them. The value column is normally named for the series,
@@ -224,14 +228,7 @@ def _parse_graph_csv(payload: str, series_id: str) -> list[Observation]:
             continue
         rows.append(Observation(date=date_text, value=value))
 
-    rows.sort(key=lambda item: item.date)
-    deduplicated: list[Observation] = []
-    for item in rows:
-        if deduplicated and deduplicated[-1].date == item.date:
-            deduplicated[-1] = item
-            continue
-        deduplicated.append(item)
-    return deduplicated
+    return list(ascending(rows))
 
 
 def _metadata(series_id: str, *, api_key: str, timeout_seconds: float) -> dict[str, str]:

@@ -202,10 +202,31 @@ class TestEveryOutboundResearchCallIsIdentified:
         )
 
     def test_the_bls_request_is_identified(self):
-        """BLS got python-requests/x.y with no contact at all."""
-        text = (
+        """BLS got python-requests/x.y with no contact at all.
+
+        DELIBERATE CHANGE, bd ReEquity-liz.11 slice B. This used to assert that
+        ``bls_newsroom_adapter.py`` contained ``research_headers(``. That module
+        no longer sends anything: its ``requests.post`` to api.bls.gov was
+        folded into ``series/bls_series.py``, which fetches through
+        ``series/transport.py``. So the assertion follows the request to where
+        it now lives instead of passing on a file that makes none -- the
+        original would have gone green on an adapter that imported
+        ``research_headers`` and never called it.
+
+        Both halves are asserted: the adapter must NOT build a request, and the
+        module that does must identify itself.
+        """
+        adapter = (
             LIVE_ROOT / "services" / "research" / "bls_newsroom_adapter.py"
         ).read_text(encoding="utf-8")
-        assert "research_headers(" in text, (
+        assert "requests.post(" not in adapter and "urlopen(" not in adapter, (
+            "the BLS adapter fetches again; BLS has one fetch path, "
+            "services.research.series.bls_series"
+        )
+
+        transport = (
+            LIVE_ROOT / "services" / "research" / "series" / "transport.py"
+        ).read_text(encoding="utf-8")
+        assert "research_headers(accept=accept, **extra)" in transport, (
             "the BLS API call must declare an identity like every other source"
         )

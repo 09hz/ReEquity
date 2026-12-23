@@ -1,7 +1,13 @@
 from __future__ import annotations
 
 from services.research.openalex_adapter import fetch_openalex_works
-from services.research.series import fetch_fred_series
+from services.research.series import (
+    fetch_bea_series,
+    fetch_bls_series,
+    fetch_fred_series,
+    fetch_treasury_series,
+    fetch_worldbank_series,
+)
 
 from .descriptor import SourceDescriptor
 
@@ -222,6 +228,10 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="CPI, PPI, employment, unemployment, wages and labor statistics.",
         ai_use="Use for labor/inflation context and event risk around major releases.",
         priority=20, link_builder=_bls_links, route_builder=_route_bls,
+        # The one BLS timeseries fetch path (bd ReEquity-liz.11 slice B). The
+        # keyless v2 endpoint serves observations, so this needs no key even
+        # though a registration key raises the daily quota.
+        fetch_series=fetch_bls_series,
         selected_by_default=True, route_priority=20,
         hint_matcher=lambda query, ticker: any(word in query for word in ("inflation", "cpi", "pce", "rates", "fed", "jobs", "unemployment", "wages", "payroll")),
         hint_priority=20,
@@ -232,6 +242,10 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="GDP, income, spending, corporate profits and national accounts.",
         ai_use="Use for GDP/growth/income/spending context and longer-term economic framing.",
         requires_key=True, priority=15, link_builder=_bea_links, route_builder=_route_bea,
+        # BEA has no keyless path at all: with no key the series fetch raises
+        # BeaSeriesError before sending anything, rather than returning an
+        # empty series that charts as "BEA has no data" (slice B).
+        fetch_series=fetch_bea_series,
         selected_by_default=True, route_priority=30,
         hint_matcher=lambda query, ticker: any(word in query for word in ("inflation", "cpi", "pce", "rates", "fed", "gdp", "growth", "nipa")),
         hint_priority=30,
@@ -255,6 +269,9 @@ _SOURCES: dict[str, SourceDescriptor] = {
         ai_use="Use for rates/fiscal/debt context when discussing macro conditions.",
         aliases=("treasury_fiscal_data", "fiscal_data", "fiscaldata"), priority=30,
         link_builder=_treasury_links, route_builder=_route_treasury, route_priority=50,
+        # Fiscal Data only, never the yield-curve XML -- see treasury_series
+        # for why one of the two was picked rather than both half-wired.
+        fetch_series=fetch_treasury_series,
     ),
     "imf": SourceDescriptor(
         key="imf", display_name="International Monetary Fund", selector_label="IMF",
@@ -262,6 +279,11 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="Global macro outlooks, financial stability, country data and reports.",
         ai_use="Use for global macro and cross-country economic context.",
         priority=40, link_builder=_imf_links, route_builder=_route_global,
+        # fetch_series stays None deliberately (bd ReEquity-liz.11 slice B):
+        # dataservices.imf.org did not answer at all when this was measured and
+        # api.imf.org returned 404 for the documented SDMX path, so there is no
+        # real response to write a parser against. A guessed parser would be
+        # worse than no fetcher. Absence is None, never a stub.
         route_priority=80,
     ),
     "worldbank": SourceDescriptor(
@@ -270,6 +292,8 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="Global development, rates, country and economic datasets.",
         ai_use="Use for country/macro backdrop and long-term economic context.",
         aliases=("world_bank",), priority=45, link_builder=_worldbank_links,
+        # Keyless, paginated, newest-first; sorted ascending at the boundary.
+        fetch_series=fetch_worldbank_series,
         route_builder=_route_global, route_priority=90,
     ),
     "wef": SourceDescriptor(
