@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from services.research import evidence_hydration, research_analyst_gap_fill
+from services.research.series import clear_series_cache, fred_series
 
 
 FIXED_ADDED_AT = "2026-01-02T03:04:05+00:00"
@@ -75,31 +76,52 @@ def test_hydrated_fred_evidence_item_shape(golden) -> None:
     golden("fred_hydrated_evidence_item", _scrub(item))
 
 
-def test_hydrate_approved_recommendation_uses_the_series_layer(monkeypatch, golden) -> None:
-    """The whole hydration path, with the network replaced by a fixture.
+def _graph_csv(series_id: str, observations: list[dict[str, Any]]) -> str:
+    lines = [f"observation_date,{series_id}"]
+    lines += [f"{row['date']},{row['value']}" for row in observations]
+    return "\n".join(lines) + "\n"
 
-    Patched by NAME on the module rather than by the private helper's identity,
-    so this test keeps working when the fetch becomes a delegation.
+
+@pytest.fixture
+def fred_csv(monkeypatch):
+    """Stub the ONE HTTP seam in the series layer and bypass its cache.
+
+    Patching ``_read_url`` rather than a per-module private fetcher means these
+    tests exercise the real delegation, the real CSV parsing and the real
+    ascending sort -- everything but the socket.
     """
-    calls: list[tuple[str, float]] = []
+    requested: list[str] = []
 
-    def _fake_fetch(series_id: str, *, timeout_seconds: float = 10.0):
-        calls.append((series_id, timeout_seconds))
-        return list(ASCENDING_OBSERVATIONS)
+    def _install(series_id: str, observations: list[dict[str, Any]]) -> list[str]:
+        payload = _graph_csv(series_id, observations)
 
-    monkeypatch.setattr(evidence_hydration, "_fred_observation_rows", _fake_fetch, raising=False)
-    monkeypatch.setattr(evidence_hydration, "_fetch_fred_csv_observations", _fake_fetch, raising=False)
+        def _fake_read(url: str, *, accept: str, timeout_seconds: float) -> str:
+            requested.append(url)
+            assert "fredgraph.csv" in url, f"series layer left the CSV transport: {url}"
+            return payload
+
+        monkeypatch.setattr(fred_series, "_read_url", _fake_read)
+        monkeypatch.setattr(fred_series, "DEFAULT_CACHE_TTL_SECONDS", 0)
+        clear_series_cache()
+        return requested
+
+    return _install
+
+
+def test_hydrate_approved_recommendation_uses_the_series_layer(fred_csv, golden) -> None:
+    """The whole hydration path, with the socket replaced by a fixture."""
+    requested = fred_csv("CPIAUCSL", ASCENDING_OBSERVATIONS)
 
     item, status = evidence_hydration.hydrate_approved_recommendation(
         RECOMMENDATION, added_at=FIXED_ADDED_AT, sequence=3
     )
+    assert requested, "hydration did not reach the series layer at all"
     assert status == {"hydrated": True, "discovery_only": False, "series_id": "CPIAUCSL", "error": ""}
-    assert calls and calls[0][0] == "CPIAUCSL"
     golden("fred_hydrated_evidence_item_end_to_end", _scrub(item))
 
 
 @pytest.mark.parametrize("has_observations", [True, False])
-def test_structured_gap_fill_item_shape(monkeypatch, golden, has_observations: bool) -> None:
+def test_structured_gap_fill_item_shape(monkeypatch, fred_csv, golden, has_observations: bool) -> None:
     """gap_fill's evidence dict, for both the loaded and the empty case.
 
     This is the call site whose observation ORDER changed: it used to ask FRED
@@ -111,16 +133,7 @@ def test_structured_gap_fill_item_shape(monkeypatch, golden, has_observations: b
     monkeypatch.setenv("FRED_API_KEY", "test-key-not-a-real-key")
     monkeypatch.delenv("FRED_API_KEY_ID", raising=False)
 
-    descending = list(reversed(ASCENDING_OBSERVATIONS))
-
-    def _fake_desc(series_id: str, *, limit: int = 6, api_key: str = ""):
-        return descending[:6] if has_observations else []
-
-    def _fake_asc(series_id: str, *, limit: int = 6, api_key: str = ""):
-        return ASCENDING_OBSERVATIONS[-6:] if has_observations else []
-
-    monkeypatch.setattr(research_analyst_gap_fill, "_fetch_fred_observations", _fake_desc, raising=False)
-    monkeypatch.setattr(research_analyst_gap_fill, "_fred_observation_rows", _fake_asc, raising=False)
+    fred_csv("CPIAUCSL", ASCENDING_OBSERVATIONS if has_observations else [])
 
     items, plan, error = research_analyst_gap_fill.build_structured_gap_fill_items(
         question="What is headline inflation doing?",

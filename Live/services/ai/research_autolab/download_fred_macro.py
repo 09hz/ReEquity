@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import argparse
 import csv
-from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
-from services.research.http_identity import research_headers
+from services.research.series import fetch_fred_observation_rows
 
 
 DEFAULT_SERIES_IDS = (
@@ -18,36 +16,17 @@ DEFAULT_SERIES_IDS = (
 
 
 def download_fred_graph_csv(series_id: str) -> list[dict[str, object]]:
-    series_id = str(series_id or "").upper().strip()
-    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
-    req = Request(
-        url,
-        # Was "Mozilla/5.0 research-autolab/1.0": claiming to be a browser
-        # misrepresents automated traffic to the Fed. Declare what this is.
-        headers=research_headers(accept="text/csv,*/*"),
-    )
-    with urlopen(req, timeout=30) as resp:
-        text = resp.read().decode("utf-8", errors="replace")
+    """Ascending ``{"date", "value"}`` rows for one FRED series.
 
-    reader = csv.DictReader(text.splitlines())
-    rows: list[dict[str, object]] = []
+    A delegation. The fetch, the CSV parsing and the column-name fallbacks now
+    live in ``services.research.series.fred_series``, which is the single FRED
+    fetch path (bd ReEquity-liz.11). This module keeps its CLI and its
+    ``date,value`` on-disk output, which ``research_autolab`` reads back.
 
-    for row in reader:
-        date_text = (row.get("observation_date") or row.get("DATE") or "").strip()
-        value_text = (row.get(series_id) or row.get("VALUE") or "").strip()
-        if not date_text or value_text in {"", "."}:
-            continue
-        try:
-            value = float(value_text)
-            datetime.strptime(date_text, "%Y-%m-%d")
-        except ValueError:
-            continue
-        rows.append({"date": date_text, "value": value})
-
-    if not rows:
-        raise RuntimeError(f"No usable FRED observations for {series_id}")
-
-    return rows
+    Kept as a named function rather than inlined at both call sites because
+    ``ui_callbacks`` imports it; the name is the module's published surface.
+    """
+    return fetch_fred_observation_rows(series_id, timeout_seconds=30.0)
 
 
 def write_csv(path: Path, rows: list[dict[str, object]]) -> None:

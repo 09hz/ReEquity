@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from services.research.openalex_adapter import fetch_openalex_works
+from services.research.series import fetch_fred_series
 
 from .descriptor import SourceDescriptor
 
@@ -195,6 +196,12 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="Economic time series, rates, inflation, labor, credit and macro indicators.",
         ai_use="Use for macro backdrop, trend context, rate/inflation/labor series references.",
         requires_key=True, priority=10, link_builder=_fred_links,
+        # The one economic-series fetch path (bd ReEquity-liz.11). Declared
+        # here so a consumer asks the catalog "who can give me a series?"
+        # rather than importing a module by name, which is how three
+        # independent FRED fetchers grew in the first place. requires_key
+        # above describes the richer API; the series path itself needs no key.
+        fetch_series=fetch_fred_series,
         selected_by_default=True, route_priority=10,
         route_builder=_route_fred, hint_matcher=lambda query, ticker: any(word in query for word in ("inflation", "cpi", "pce", "rates", "fed", "jobs", "unemployment", "wages", "payroll", "gdp", "growth", "nipa")),
         hint_priority=10,

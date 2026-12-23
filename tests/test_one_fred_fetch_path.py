@@ -1,0 +1,168 @@
+"""No call site has re-grown its own FRED fetch (bd ReEquity-liz.11).
+
+ReEquity had three independent FRED observation fetchers -- four, counting
+``research_analyst_macro_anchors``, which the brief for this lane had not
+measured. They disagreed on observation ORDER, so the same evidence pipeline
+read ``[0]`` as "latest" in one module and ``[-1]`` in another. AGENTS.md
+rule 6: two implementations of one concept is a bug, not a migration.
+
+The repo's own history is why this is a mechanical test and not a note in a
+doc: 72 of 204 patch notes here are remedial, and the mechanism was always the
+same -- the correct implementation got pasted next to the old one instead of
+replacing it.
+
+FINGERPRINTS ARE WHOLE STRIPPED LINES, NOT SUBSTRINGS. ``"import re" in
+source`` is satisfied by ``import register_existing_file``, so a loose
+substring guard passes on a file that contains nothing of what you think. Every
+check below is either an exact stripped line or a token-boundary regex.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+#: Modules that fetched FRED observations themselves and now delegate.
+DELEGATING_MODULES = (
+    "Live/services/research/evidence_hydration.py",
+    "Live/services/research/research_analyst_gap_fill.py",
+    "Live/services/research/research_analyst_macro_anchors.py",
+    "Live/services/ai/research_autolab/download_fred_macro.py",
+)
+
+#: The one module allowed to construct a FRED request.
+SERIES_FETCH_MODULE = "Live/services/research/series/fred_series.py"
+
+#: Endpoint spellings that mean "this file is fetching FRED itself".
+FRED_ENDPOINTS = ("fredgraph.csv", "api.stlouisfed.org/fred/series/observations")
+
+#: urllib call forms. Token-bounded so ``urlopen`` inside a WORD does not match
+#: and a comment mentioning the name does not either (comments are stripped).
+_REQUEST_FORMS = (
+    re.compile(r"\burlopen\s*\("),
+    re.compile(r"\bRequest\s*\("),
+    re.compile(r"\brequests\.(get|post)\s*\("),
+)
+
+
+def _source(repo_root: Path, relative: str) -> str:
+    path = repo_root / relative
+    assert path.exists(), f"{relative} does not exist; update this guard's module list"
+    return path.read_text(encoding="utf-8")
+
+
+def _code_lines(source: str) -> list[str]:
+    """Stripped, non-blank lines with whole-line comments removed.
+
+    Docstrings are NOT stripped: they are prose and a module is allowed to name
+    the endpoint it used to call. Every assertion below that would trip on
+    prose is therefore scoped to a code construct, not to the bare name.
+    """
+    lines = []
+    for raw in source.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        lines.append(stripped)
+    return lines
+
+
+@pytest.mark.parametrize("relative", DELEGATING_MODULES)
+def test_a_delegating_module_builds_no_http_request(repo_root: Path, relative: str) -> None:
+    source = _source(repo_root, relative)
+    offenders = [line for line in _code_lines(source) if any(form.search(line) for form in _REQUEST_FORMS)]
+    assert not offenders, (
+        f"{relative} constructs an HTTP request again:\n  " + "\n  ".join(offenders) + "\n"
+        "FRED observations have one fetch path, services.research.series.fred_series. "
+        "Extract a helper both sites call; do not paste the implementation back in."
+    )
+
+
+@pytest.mark.parametrize("relative", DELEGATING_MODULES)
+def test_a_delegating_module_imports_no_urllib_transport(repo_root: Path, relative: str) -> None:
+    """Exact stripped lines, so this cannot be satisfied by a longer identifier."""
+    forbidden = {
+        "from urllib.request import Request, urlopen",
+        "from urllib.request import urlopen",
+        "from urllib.request import Request",
+        "from urllib.parse import urlencode",
+        "import requests",
+    }
+    present = sorted(forbidden & set(_code_lines(_source(repo_root, relative))))
+    assert not present, f"{relative} re-imported a transport: {present}"
+
+
+@pytest.mark.parametrize("relative", DELEGATING_MODULES)
+def test_a_delegating_module_names_no_fred_endpoint_in_code(repo_root: Path, relative: str) -> None:
+    """A URL literal in CODE means a fetch. In a docstring it is history."""
+    offenders = [
+        line
+        for line in _code_lines(_source(repo_root, relative))
+        for endpoint in FRED_ENDPOINTS
+        if endpoint in line and not line.startswith(("*", '"""', "``"))
+    ]
+    assert not offenders, (
+        f"{relative} names a FRED data endpoint in code:\n  " + "\n  ".join(offenders)
+    )
+
+
+@pytest.mark.parametrize("relative", DELEGATING_MODULES)
+def test_a_delegating_module_actually_calls_the_series_layer(repo_root: Path, relative: str) -> None:
+    """The other half of the guard: deleting the fetch is not enough.
+
+    A module that stopped fetching AND stopped delegating would pass every
+    absence check above while quietly doing nothing. ``bars_adapter.py`` in
+    this repo is correct, shipped and imported by nothing -- the cautionary
+    case AGENTS.md rule 4 cites.
+    """
+    lines = set(_code_lines(_source(repo_root, relative)))
+    assert "from services.research.series import fetch_fred_observation_rows" in lines, (
+        f"{relative} no longer imports the series layer"
+    )
+    source = _source(repo_root, relative)
+    assert re.search(r"\bfetch_fred_observation_rows\s*\(", source), (
+        f"{relative} imports the series layer but never calls it"
+    )
+
+
+def test_the_series_layer_is_the_only_module_that_fetches_fred_observations(repo_root: Path) -> None:
+    """A whole-tree sweep, so a NEW module cannot quietly become the fifth.
+
+    ``fred_connector.py`` is a KNOWN exception and is listed explicitly rather
+    than excluded by a pattern: it is a fifth FRED observation path that this
+    slice did not fold in, because it takes an ``observation_start`` window
+    that ``fetch_fred_series`` does not yet accept. Listing it here means the
+    next person reads about it instead of discovering it.
+    """
+    known = {
+        SERIES_FETCH_MODULE,
+        "Live/services/research/fred_connector.py",
+    }
+    live = repo_root / "Live"
+    offenders: list[str] = []
+    for path in sorted(live.rglob("*.py")):
+        relative = path.relative_to(repo_root).as_posix()
+        if relative in known:
+            continue
+        lines = _code_lines(path.read_text(encoding="utf-8", errors="replace"))
+        for line in lines:
+            if any(endpoint in line for endpoint in FRED_ENDPOINTS) and any(
+                form.search(line) for form in _REQUEST_FORMS
+            ):
+                offenders.append(f"{relative}: {line}")
+            elif any(endpoint in line for endpoint in FRED_ENDPOINTS) and "=" in line:
+                offenders.append(f"{relative}: {line}")
+    assert not offenders, (
+        "a new module is fetching FRED observations on its own:\n  " + "\n  ".join(offenders)
+    )
+
+
+def test_the_series_layer_itself_still_sends_identity_headers(repo_root: Path) -> None:
+    """The guard must not be satisfiable by a fetch path with no User-Agent."""
+    lines = set(_code_lines(_source(repo_root, SERIES_FETCH_MODULE)))
+    assert "from services.research.http_identity import research_headers" in lines
+    assert "request = Request(url, headers=research_headers(accept=accept))" in lines, (
+        "the one fetch path must build its headers inside the call, on a Request object"
+    )
