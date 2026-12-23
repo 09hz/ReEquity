@@ -62,10 +62,11 @@ def main() -> int:
     from ui.data_library_ui import build_data_library_layout
     from services.data_catalog.storage import default_data_catalog_paths
     from services.data_catalog.data_library_queries import (
+        ensure_catalog,
         get_artifact_preview,
-        query_artifacts,
-        refresh_or_scan_catalog,
+        load_catalog_view,
     )
+    from services.data_catalog.scanner import scan_data_folder
 
     layout = build_data_library_layout()
     ids = _collect_ids(layout)
@@ -73,6 +74,10 @@ def main() -> int:
         "data-library-root",
         "data-library-refresh-btn",
         "data-library-scan-btn",
+        "data-library-scan-cancel-btn",
+        "data-library-scan-progress",
+        "data-library-scan-job-store",
+        "data-library-scan-poll",
         "data-library-artifact-type-filter",
         "data-library-extension-filter",
         "data-library-search-input",
@@ -86,7 +91,9 @@ def main() -> int:
 
     # Query the REAL catalog read-only, but ONLY if it already exists.
     #
-    # do_scan=False never writes ROWS, which is what bd ReEquity-5ut.5 fixed.
+    # load_catalog_view never writes ROWS, which is what bd ReEquity-5ut.5 fixed.
+    # (It was refresh_or_scan_catalog(do_scan=False); the scanning half of that
+    # function is gone -- see bd ReEquity-5ut.7.)
     # It does not follow that the call is side-effect free: opening the store
     # creates the sqlite file and runs its schema DDL, so on a checkout where
     # Live/data/catalog/data_catalog.sqlite is absent this line MANUFACTURED a
@@ -102,7 +109,7 @@ def main() -> int:
     real_db = default_data_catalog_paths(live_root)["db_path"]
     real_catalog_read = real_db.exists() and real_db.stat().st_size > 0
     if real_catalog_read:
-        result = refresh_or_scan_catalog(live_root=live_root, do_scan=False, limit=25)
+        result = load_catalog_view(live_root=live_root, limit=25)
         if "counts" not in result or "artifacts" not in result:
             print(f"Bad refresh result: {result}")
             return 5
@@ -127,8 +134,8 @@ def main() -> int:
             fake_live.mkdir(parents=True, exist_ok=True)
             # find_live_root() (data_library_queries.py:12) only accepts a
             # directory named "Live" that CONTAINS app.py. Without this marker
-            # refresh_or_scan_catalog raises RuntimeError instead of scanning,
-            # so the synthetic tree needs it to be a valid root at all.
+            # both the scan and load_catalog_view raise RuntimeError, so the
+            # synthetic tree needs it to be a valid root at all.
             (fake_live / "app.py").write_text(
                 "# synthetic Live root marker for the data library self-test\n",
                 encoding="utf-8",
@@ -149,7 +156,13 @@ def main() -> int:
                 encoding="utf-8",
             )
 
-            result = refresh_or_scan_catalog(live_root=fake_live, do_scan=True, limit=25)
+            # Scanned directly rather than through a job: this is a CLI
+            # self-test, so there is no callback thread to keep free and
+            # nothing to poll a snapshot. What bd ReEquity-5ut.7 moved onto a
+            # background job is the Data Library's Rescan button, not every
+            # caller of scan_data_folder.
+            scan_data_folder(fake_live, store=ensure_catalog(fake_live))
+            result = load_catalog_view(live_root=fake_live, limit=25)
             artifacts = result.get("artifacts", [])
             scanned_root = fake_live
 

@@ -7,6 +7,7 @@ import json
 import re
 import uuid
 from datetime import datetime, timezone
+from typing import Any
 
 from .artifact_registry import classify_artifact, infer_symbol, infer_theme, source_module, tags_for
 from .csv_dialect import delimiter_of, sniff_dialect
@@ -25,6 +26,25 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+# How often the per-file progress MESSAGE is refreshed. The counter itself
+# advances on every file; only the human-readable line is throttled, so a
+# 50,000-file scan does not spend its time formatting strings nobody reads
+# between two polls of a 1-second dcc.Interval.
+_PROGRESS_EVERY = 25
+
+
+def _report(
+    reporter: Any | None,
+    current: int | None = None,
+    total: int | None = None,
+    message: str | None = None,
+) -> None:
+    """Forward progress to a job reporter if the caller supplied one."""
+    if reporter is None:
+        return
+    reporter.set_progress(current=current, total=total, message=message)
 
 
 def _iso_from_timestamp(value: float | None) -> str:
@@ -303,7 +323,21 @@ def _unchanged_since_last_scan(
     return True
 
 
-def scan_data_folder(live_root: Path, data_root: Path | None = None, store: DataCatalogStore | None = None) -> dict:
+def scan_data_folder(
+    live_root: Path,
+    data_root: Path | None = None,
+    store: DataCatalogStore | None = None,
+    reporter: Any | None = None,
+) -> dict:
+    """Index Live/data into the catalog.
+
+    ``reporter`` is the progress/cancel helper from
+    ``services/jobs/background_job_manager.py``. It is duck-typed on purpose --
+    this module must stay importable without the jobs package, and the CLI in
+    main() passes nothing -- but when present it is how the Data Library's
+    background scan job reports progress and observes cancellation and its
+    timeout. See bd ReEquity-5ut.7.
+    """
     live_root = Path(live_root).resolve()
     data_root = Path(data_root or live_root / "data").resolve()
     store = store or DataCatalogStore(default_data_catalog_paths(live_root)["db_path"])
@@ -343,9 +377,26 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
     fingerprints = store.artifact_fingerprints()
     preview_ids = store.preview_artifact_ids()
 
-    for path in data_root.rglob("*"):
-        if not path.is_file():
-            continue
+    # Materialized rather than streamed so the walk has a TOTAL, which is what
+    # makes a percentage meaningful to the UI. rglob already walks the whole
+    # tree; this holds one Path per file while it does.
+    paths = sorted(path for path in data_root.rglob("*") if path.is_file())
+    _report(reporter, 0, len(paths), f"Scanning {len(paths)} file(s) under {data_root}...")
+
+    for index, path in enumerate(paths, start=1):
+        if reporter is not None:
+            # Checked per file: this is the only point at which a cancel or a
+            # timeout can stop a scan, since a thread cannot be interrupted
+            # from outside.
+            reporter.raise_if_cancelled()
+            _report(
+                reporter,
+                index,
+                len(paths),
+                f"Indexing {path.name} ({index} of {len(paths)})"
+                if index % _PROGRESS_EVERY == 0 or index == len(paths)
+                else None,
+            )
         result["files_seen"] += 1
         if _skip(path):
             result["files_skipped"] += 1
@@ -443,6 +494,13 @@ def scan_data_folder(live_root: Path, data_root: Path | None = None, store: Data
     result["status"] = "PASS" if not result["errors"] else "PASS_WITH_ERRORS"
     result["completed_at"] = utc_now_iso()
     store.record_scan(result)
+    _report(
+        reporter,
+        len(paths),
+        len(paths),
+        f"Indexed {result['files_indexed']}, unchanged {result['files_unchanged']}, "
+        f"skipped {result['files_skipped']} of {result['files_seen']} file(s).",
+    )
     return result
 
 

@@ -43,6 +43,21 @@ def build_data_library_layout():
         className="data-library-root",
         children=[
             dcc.Store(id="data-library-artifacts-store", storage_type="memory"),
+            # The Rescan button starts a background job instead of scanning on
+            # the callback thread (bd ReEquity-5ut.7). These three carry it:
+            # the job id and its last snapshot, the poll that drives progress,
+            # and a trigger the poll bumps once so the artifact table reloads
+            # exactly when the scan finishes. The trigger is the repo's
+            # separate-render-from-metrics convention (AGENTS.md) -- without it
+            # the poll and the table-refresh callback would both own
+            # #data-library-status.
+            dcc.Store(id="data-library-scan-job-store", storage_type="memory"),
+            dcc.Store(id="data-library-catalog-refresh-trigger", storage_type="memory"),
+            dcc.Interval(
+                id="data-library-scan-poll",
+                interval=1000,
+                disabled=True,
+            ),
             html.Div(
                 className="data-library-header",
                 children=[
@@ -72,6 +87,13 @@ def build_data_library_layout():
                         id="data-library-scan-btn",
                         n_clicks=0,
                         className="data-library-button ",
+                    ),
+                    html.Button(
+                        "Cancel scan",
+                        id="data-library-scan-cancel-btn",
+                        n_clicks=0,
+                        className="data-library-button",
+                        disabled=True,
                     ),
                     html.Div(
                         className="data-library-field",
@@ -131,6 +153,11 @@ def build_data_library_layout():
                 ],
             ),
             html.Div(id="data-library-status", className="data-library-muted"),
+            html.Div(
+                id="data-library-scan-progress",
+                className="data-library-muted",
+                children="No scan running.",
+            ),
             html.Div(
                 className="data-library-main",
                 children=[
