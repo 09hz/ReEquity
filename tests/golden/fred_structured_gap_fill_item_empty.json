@@ -1,0 +1,28 @@
+{
+  "confidence": "low",
+  "id": "fred-structured-CPIAUCSL",
+  "kind": "fred-source-discovery",
+  "metadata": {
+    "category": "inflation",
+    "connector": "fred",
+    "evidence_role": "confirmed macro inflation proxy",
+    "generated_at": "<timestamp>",
+    "latest_observation": {},
+    "observation_count": 0,
+    "previous_observation": {},
+    "series_id": "CPIAUCSL",
+    "series_label": "Consumer Price Index: All Items"
+  },
+  "published_at": "",
+  "relevance": "high",
+  "selectable": true,
+  "source": "FRED",
+  "source_role": "source-discovery",
+  "source_type": "official",
+  "summary": "FRED structured observation for CPIAUCSL (Consumer Price Index: All Items) could not be loaded. This is a source-discovery item only; do not treat it as a confirmed data point.",
+  "title": "FRED structured data: CPIAUCSL - Consumer Price Index: All Items",
+  "topic": "inflation",
+  "url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+  "used_for_ai": true,
+  "validity": "source-discovery"
+}
