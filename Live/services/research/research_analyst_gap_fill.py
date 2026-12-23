@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import json
 import os
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
-
-from services.research.http_identity import research_headers
 
 from services.research.research_analyst_scope import plan_research_scope
+from services.research.series import fetch_fred_observation_rows
 
 
 def _now_iso() -> str:
@@ -41,46 +37,24 @@ def _fred_api_key() -> str:
     return ""
 
 
-def _fetch_fred_observations(series_id: str, *, limit: int = 6, api_key: str = "") -> list[dict[str, Any]]:
-    key = api_key or _fred_api_key()
-    if not key:
-        return []
-
-    params = {
-        "series_id": series_id,
-        "api_key": key,
-        "file_type": "json",
-        "sort_order": "desc",
-        "limit": str(max(2, min(12, int(limit or 6)))),
-    }
-    url = "https://api.stlouisfed.org/fred/series/observations?" + urlencode(params)
-    # A Request rather than a bare URL so the identity header is sent; a bare
-    # urlopen(str) sends Python-urllib/x.y and no contact at all.
-    request = Request(url, headers=research_headers())
-    with urlopen(request, timeout=12) as response:  # nosec B310 - approved FRED API endpoint only
-        payload = json.loads(response.read().decode("utf-8"))
-
-    observations = payload.get("observations") or []
-    out: list[dict[str, Any]] = []
-    for row in observations:
-        if not isinstance(row, dict):
-            continue
-        value = _to_float(row.get("value"))
-        if value is None:
-            continue
-        out.append({"date": row.get("date", ""), "value": value})
-    return out
-
-
 def _series_item_from_observations(series: dict[str, Any], observations: list[dict[str, Any]]) -> dict[str, Any]:
+    """Build the evidence dict from ASCENDING observations.
+
+    This used to receive descending rows, because the fetch it owned asked FRED
+    for ``sort_order=desc`` and it read ``[0]`` as latest. Ascending is now the
+    invariant of ``services.research.series`` (bd ReEquity-liz.11), so latest
+    is the LAST row. The emitted dict is unchanged -- see
+    tests/test_fred_evidence_shape_is_stable.py, whose golden was captured
+    before this change.
+    """
     series_id = str(series.get("series_id") or "").strip()
     label = str(series.get("label") or series_id).strip()
     category = str(series.get("category") or "macro").strip()
     role = str(series.get("evidence_role") or "macro context").strip()
     url = str(series.get("url") or f"https://fred.stlouisfed.org/series/{series_id}").strip()
 
-    latest = observations[0] if observations else {}
-    previous = observations[1] if len(observations) > 1 else {}
+    latest = observations[-1] if observations else {}
+    previous = observations[-2] if len(observations) > 1 else {}
     latest_value = latest.get("value")
     previous_value = previous.get("value")
 
@@ -167,9 +141,14 @@ def build_structured_gap_fill_items(
     for series in plan.get("series", [])[:max_items]:
         series_id = str(series.get("series_id") or "").strip()
         observations: list[dict[str, Any]] = []
+        # The key gate is now about SCOPE, not capability: the series layer
+        # reads fredgraph.csv and needs no key. It is kept unchanged in this
+        # slice so the evidence dicts this function emits do not move
+        # (bd ReEquity-liz.11); lifting it is a deliberate product decision
+        # about what a keyless install should fetch, not a refactor.
         if fetch_live and api_key and series_id:
             try:
-                observations = _fetch_fred_observations(series_id, api_key=api_key)
+                observations = fetch_fred_observation_rows(series_id, limit=6)
             except Exception as exc:
                 errors.append(f"{series_id}: {exc}")
         items.append(_series_item_from_observations(series, observations))
