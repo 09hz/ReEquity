@@ -125,6 +125,16 @@ CREATE TABLE IF NOT EXISTS data_catalog_scan_runs (
 ]
 
 
+# Which table holds the per-file preview for a given extension. The scanner
+# writes these through upsert_json_preview / upsert_csv_preview /
+# upsert_markdown; preview_artifact_ids() reads them back.
+PREVIEW_TABLES = {
+    "json": "artifact_json_payloads",
+    "csv": "artifact_csv_datasets",
+    "md": "markdown_documents",
+}
+
+
 def default_data_catalog_paths(live_root: Path) -> dict[str, Path]:
     root = Path(live_root) / "data" / "catalog"
     return {"catalog_dir": root, "db_path": root / "data_catalog.sqlite"}
@@ -248,6 +258,57 @@ class DataCatalogStore:
                     dumps(result["artifact_type_counts"]), dumps(result["errors"]),
                 ],
             )
+
+    def artifact_fingerprints(self) -> dict[str, dict]:
+        """Return one cheap row per catalogued file, keyed by relative path.
+
+        The scanner uses this to decide whether a file still matches what the
+        catalog already holds, so an unchanged file is never re-hashed. Only
+        the columns that participate in that decision are selected: reading
+        metadata_json or the preview payloads back would cost more than the
+        SHA256 this is meant to avoid.
+        """
+        columns = (
+            "artifact_id", "file_path", "artifact_type", "size_bytes",
+            "modified_at", "sha256", "source_module", "symbol", "theme",
+            "tags_json",
+        )
+        with self.session() as conn:
+            return {
+                row["file_path"]: {
+                    "artifact_id": row["artifact_id"],
+                    "artifact_type": row["artifact_type"] or "",
+                    "size_bytes": int(row["size_bytes"] or 0),
+                    "modified_at": row["modified_at"] or "",
+                    "sha256": row["sha256"] or "",
+                    "source_module": row["source_module"] or "",
+                    "symbol": row["symbol"] or "",
+                    "theme": row["theme"] or "",
+                    "tags_json": row["tags_json"] or "[]",
+                }
+                for row in conn.execute(
+                    f"SELECT {','.join(columns)} FROM data_artifacts"
+                )
+            }
+
+    def preview_artifact_ids(self) -> dict[str, set[str]]:
+        """artifact_ids that already have a preview row, by file extension.
+
+        A fingerprint match alone is not enough to skip a file: the artifact
+        row can be present while its JSON/CSV/Markdown preview row is missing
+        (an earlier scan that errored mid-file, or a catalog restored without
+        its payload tables). Skipping such a file would leave the Data
+        Library's preview pane permanently empty for it, with no way to
+        rebuild short of deleting the row by hand.
+        """
+        out: dict[str, set[str]] = {}
+        with self.session() as conn:
+            for extension, table in PREVIEW_TABLES.items():
+                out[extension] = {
+                    row["artifact_id"]
+                    for row in conn.execute(f"SELECT artifact_id FROM {table}")
+                }
+        return out
 
     def counts(self) -> dict[str, int]:
         tables = [

@@ -1,9 +1,37 @@
 from __future__ import annotations
 
-from dash import Input, Output, State, callback_context, no_update
+from dash import Input, Output, State, dcc, html, no_update
 
-from .data_library_queries import get_artifact_preview, refresh_or_scan_catalog
+from .data_library_queries import get_artifact_preview, load_catalog_view
 from .postgres_status_callbacks import register_postgres_status_callbacks
+from .scan_job_manager import (
+    CatalogScanRequest,
+    get_catalog_scan_job_manager,
+    snapshot_to_store,
+)
+
+
+def _scan_progress_children(state: dict):
+    """Render one scan job's progress.
+
+    html.Progress is a plain <progress> element, so the bar needs no CSS and
+    cannot drift out of sync with style.workstation.css.
+    """
+    status = str(state.get("status") or "idle")
+    percent = float(state.get("percent") or 0.0)
+    message = str(state.get("message") or "")
+    error = str(state.get("error") or "")
+
+    line = f"Scan {status} · {percent:.0f}%"
+    if message:
+        line = f"{line} · {message}"
+    children = [
+        html.Div(line, className="data-library-muted"),
+        html.Progress(value=str(int(percent)), max="100"),
+    ]
+    if error:
+        children.append(html.Div(error, className="data-library-muted"))
+    return children
 
 
 def register_data_library_callbacks(app) -> None:
@@ -24,7 +52,7 @@ def register_data_library_callbacks(app) -> None:
         Output("data-library-extension-filter", "options"),
         Output("data-library-results-table", "children"),
         Input("data-library-refresh-btn", "n_clicks"),
-        Input("data-library-scan-btn", "n_clicks"),
+        Input("data-library-catalog-refresh-trigger", "data"),
         Input("data-library-artifact-type-filter", "value"),
         Input("data-library-extension-filter", "value"),
         Input("data-library-search-input", "value"),
@@ -32,42 +60,29 @@ def register_data_library_callbacks(app) -> None:
         State("main-tabs", "value"),
         prevent_initial_call=False,
     )
-    def _refresh_data_library(refresh_clicks, scan_clicks, artifact_type, extension, search, limit, _main_tab):
-        trigger = ""
+    def _refresh_data_library(refresh_clicks, _scan_finished, artifact_type, extension, search, limit, _main_tab):
+        # This callback no longer scans. The Rescan button starts a background
+        # job (below) and bumps data-library-catalog-refresh-trigger when it
+        # finishes, which is the Input that brings us back here. The old
+        # synchronous `do_scan=True` path is GONE, not bypassed
+        # (bd ReEquity-5ut.7, AGENTS.md rule 4).
         try:
-            trigger = callback_context.triggered[0]["prop_id"].split(".")[0] if callback_context.triggered else ""
-        except Exception:
-            trigger = ""
-
-        do_scan = trigger == "data-library-scan-btn"
-
-        try:
-            result = refresh_or_scan_catalog(
-                do_scan=do_scan,
+            result = load_catalog_view(
                 artifact_type=artifact_type or "",
                 extension=extension or "",
                 search=search or "",
                 limit=int(limit or 100),
             )
             artifacts = result.get("artifacts", [])
-            scan_result = result.get("scan_result")
             counts = result.get("counts", {})
 
-            if scan_result:
-                status = (
-                    f"Scan complete. Status={scan_result.get('status')}. "
-                    f"Indexed={scan_result.get('files_indexed')} of {scan_result.get('files_seen')} files. "
-                    f"Catalog artifacts={counts.get('data_artifacts', 0)}."
-                )
-            else:
-                status = (
-                    f"Catalog loaded. Showing {len(artifacts)} artifacts. "
-                    f"Catalog artifacts={counts.get('data_artifacts', 0)}. "
-                    "No files moved or deleted."
-                )
+            status = (
+                f"Catalog loaded. Showing {len(artifacts)} artifacts. "
+                f"Catalog artifacts={counts.get('data_artifacts', 0)}. "
+                "No files moved or deleted."
+            )
 
             table_markdown = result.get("table_markdown", "No artifacts found.")
-            from dash import dcc
             table_component = dcc.Markdown(table_markdown, className="data-library-table-markdown")
 
             selected = artifacts[0].get("artifact_id") if artifacts else None
@@ -91,6 +106,110 @@ def register_data_library_callbacks(app) -> None:
                 no_update,
                 no_update,
             )
+
+    @app.callback(
+        Output("data-library-scan-job-store", "data"),
+        Output("data-library-scan-progress", "children"),
+        Output("data-library-scan-poll", "disabled"),
+        Output("data-library-scan-cancel-btn", "disabled"),
+        Input("data-library-scan-btn", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def _start_catalog_scan(_clicks):
+        """Start a background scan and return at once.
+
+        The walk of Live/data used to happen inside the refresh callback, so a
+        large tree blocked the Dash worker with no progress and no way out.
+        """
+        from .data_library_queries import find_live_root
+
+        manager = get_catalog_scan_job_manager()
+        try:
+            active = manager.active_jobs()
+            if active:
+                state = snapshot_to_store(active[0])
+                return state, _scan_progress_children(state), False, False
+
+            snapshot = manager.start_scan(
+                CatalogScanRequest(live_root=str(find_live_root()))
+            )
+            state = snapshot_to_store(snapshot)
+            print(f"[DATA LIBRARY SCAN JOB STARTED] job_id={snapshot.job_id}", flush=True)
+            return state, _scan_progress_children(state), False, False
+        except Exception as exc:
+            print(f"[DATA LIBRARY SCAN JOB START ERROR] {exc}", flush=True)
+            return (
+                {},
+                [html.Div(f"Could not start the catalog scan: {exc}")],
+                True,
+                True,
+            )
+
+    @app.callback(
+        Output("data-library-scan-job-store", "data", allow_duplicate=True),
+        Output("data-library-scan-progress", "children", allow_duplicate=True),
+        Output("data-library-scan-poll", "disabled", allow_duplicate=True),
+        Output("data-library-scan-cancel-btn", "disabled", allow_duplicate=True),
+        Output("data-library-catalog-refresh-trigger", "data"),
+        Input("data-library-scan-poll", "n_intervals"),
+        Input("data-library-scan-cancel-btn", "n_clicks"),
+        State("data-library-scan-job-store", "data"),
+        State("data-library-catalog-refresh-trigger", "data"),
+        prevent_initial_call=True,
+    )
+    def _poll_catalog_scan(_intervals, _cancel_clicks, job_store, refresh_trigger):
+        """Poll one scan job; stop the Interval and reload the table when done.
+
+        Cancellation and the job's timeout both land here: the manager reports
+        a terminal status, the Interval is disabled, and the trigger is bumped
+        so the table reflects whatever the scan did manage to index.
+        """
+        from dash import callback_context
+
+        job_id = str((job_store or {}).get("job_id") or "").strip()
+        if not job_id:
+            return no_update, no_update, True, True, no_update
+
+        manager = get_catalog_scan_job_manager()
+        try:
+            triggered = (
+                callback_context.triggered[0]["prop_id"].split(".")[0]
+                if callback_context.triggered
+                else ""
+            )
+            if triggered == "data-library-scan-cancel-btn":
+                snapshot = manager.cancel(job_id)
+            else:
+                snapshot = manager.get(job_id)
+        except Exception as exc:
+            return (
+                {},
+                [html.Div(f"Catalog scan job error: {exc}")],
+                True,
+                True,
+                no_update,
+            )
+
+        if snapshot is None:
+            return (
+                {},
+                [html.Div("The catalog scan job was not found.")],
+                True,
+                True,
+                no_update,
+            )
+
+        state = snapshot_to_store(snapshot)
+        children = _scan_progress_children(state)
+        if not snapshot.done:
+            return state, children, False, False, no_update
+
+        print(
+            f"[DATA LIBRARY SCAN JOB {snapshot.status.upper()}] "
+            f"job_id={snapshot.job_id} message={snapshot.message}",
+            flush=True,
+        )
+        return state, children, True, True, int(refresh_trigger or 0) + 1
 
     @app.callback(
         Output("data-library-preview", "children"),
