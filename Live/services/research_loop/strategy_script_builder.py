@@ -205,16 +205,14 @@ def _volatility_compression(params: dict[str, Any], L: _Lengths) -> tuple[str, d
 
 
 def _mean_reversion_guarded(params: dict[str, Any], L: _Lengths) -> tuple[str, dict[str, Any]]:
-    """Oversold entry, gated by an uptrend, exiting on recovery.
+    """Pullback entry, gated by an uptrend, exiting on recovery.
 
-    Left FAITHFUL to the candidate's parameters even though the shipped
-    defaults provably never fire — see ``_non_firing_notes`` and bd
-    ReEquity-7ti.7. Tuning the template until a test fixture traded would hide
-    a real defect in the family's defaults.
+    Faithful to the candidate's parameters: a combination that will barely
+    trade is reported by ``_non_firing_notes``, not repaired here.
     """
     rsi_period = L("rsi_period", params.get("rsi_period"), 14)
-    entry = int(params.get("rsi_entry", 34))
-    exit_level = int(params.get("rsi_exit", 52))
+    entry = int(params.get("rsi_entry", 49))
+    exit_level = int(params.get("rsi_exit", 57))
     if exit_level <= entry:
         exit_level = entry + 1
     fast = L("trend_fast", 20, 20)
@@ -227,9 +225,9 @@ def _mean_reversion_guarded(params: dict[str, Any], L: _Lengths) -> tuple[str, d
             f"emaFast = ta.ema(close,{fast})",
             f"emaSlow = ta.ema(close,{slow})",
             "upTrend = emaFast > emaSlow",
-            f"oversold = r < {entry}",
+            f"pullback = r < {entry}",
             f"recovered = r > {exit_level}",
-            "buy when upTrend and oversold",
+            "buy when upTrend and pullback",
             "sell when recovered",
         ]
     )
@@ -243,11 +241,11 @@ def _mean_reversion_guarded(params: dict[str, Any], L: _Lengths) -> tuple[str, d
 
 
 #: RSI entry threshold below which a trend-filtered mean-reversion rule is
-#: empirically dead. Measured on the committed 120-bar fixture and two
-#: independent 300-bar random walks: a trend guard combined with an RSI entry
-#: at 34 produced ZERO signals in every case and across four formulations,
-#: because a deep oversold reading IS a downtrend. A pullback in an uptrend is
-#: a mild dip (45-50), which is what the family's own hypothesis describes.
+#: close to dead. A deep oversold reading usually IS a downtrend: with a
+#: ``close > ema50`` guard an entry of 41 or lower produced ZERO signals on all
+#: ten frames measured (the committed fixture and nine seeded random walks). The
+#: ``ema20 > ema50`` guard this template emits is looser, but at 34 it still
+#: produced nothing on five of the ten. bd ReEquity-7ti.7.
 TREND_GUARDED_RSI_FLOOR = 40
 
 
@@ -261,14 +259,12 @@ def _non_firing_notes(family: str, params: dict[str, Any], used: dict[str, Any])
     """
     notes: list[str] = []
     if family == "mean_reversion_guarded":
-        entry = int(used.get("rsi_entry", params.get("rsi_entry", 34)))
+        entry = int(used.get("rsi_entry", params.get("rsi_entry", 49)))
         if params.get("trend_filter") and entry < TREND_GUARDED_RSI_FLOOR:
             notes.append(
                 f"WARNING: this script will almost never fire. rsi_entry={entry} "
-                f"combined with trend_filter is mutually exclusive — an RSI below "
-                f"{TREND_GUARDED_RSI_FLOOR} does not occur while price leads its "
-                f"long moving average. Measured as 0 signals on three independent "
-                f"frames. See bd ReEquity-7ti.7."
+                f"is below {TREND_GUARDED_RSI_FLOOR}, a deep oversold reading that "
+                f"rarely occurs while the trend filter holds. See bd ReEquity-7ti.7."
             )
     return notes
 

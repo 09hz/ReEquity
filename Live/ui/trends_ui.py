@@ -9,6 +9,7 @@ from dash import dcc, html
 
 from services.research.trends.callbacks import build_trend_figure, option_value
 from services.research.trends.explorer import TRANSFORMS
+from services.research.trends.key_series import WINDOW_YEARS
 from services.research.trends.registry import chartable_sources, choices_for
 
 _TRANSFORM_LABELS = {
@@ -32,6 +33,32 @@ def _series_options() -> list[dict[str, str]]:
     ]
 
 
+def _key_series_panel():
+    return html.Div(
+        className="newsroom-panel",
+        children=[
+            html.H3("Key series", className="newsroom-panel-title"),
+            html.Div(
+                "Growth, inflation, labour, rates and credit, each as of its last observation. "
+                f"The percentile ranks the current value within up to {WINDOW_YEARS} years "
+                "of history; ties count half.",
+                className="newsroom-panel-subtitle",
+            ),
+            html.Div(
+                html.Button("Load key series", id="trends-key-load", n_clicks=0,
+                            className="newsroom-btn"),
+                className="newsroom-button-row",
+            ),
+            dcc.Loading(
+                html.Div(
+                    html.Div("Not loaded yet. Press Load key series.", className="newsroom-empty"),
+                    id="trends-key-cards",
+                )
+            ),
+        ],
+    )
+
+
 def build_trends_layout():
     return html.Div(
         className="newsroom-page",
@@ -47,6 +74,7 @@ def build_trends_layout():
                     ),
                 ],
             ),
+            _key_series_panel(),
             html.Div(
                 className="newsroom-panel",
                 children=[

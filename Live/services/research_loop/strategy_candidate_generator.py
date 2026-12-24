@@ -28,8 +28,8 @@ FAMILIES = [
     {
         "family": "mean_reversion_guarded",
         "label": "Guarded Mean Reversion",
-        "hypothesis": "Oversold pullbacks can work when filtered by trend and volatility quality.",
-        "base": {"rsi_period": 14, "rsi_entry": 34, "rsi_exit": 52, "trend_filter": True, "max_hold_days": 8},
+        "hypothesis": "Mild pullbacks inside an uptrend (RSI dipping to about its midline) tend to recover.",
+        "base": {"rsi_period": 14, "rsi_entry": 49, "rsi_exit": 57, "trend_filter": True, "max_hold_days": 8},
     },
     {
         "family": "relative_strength_rotation",

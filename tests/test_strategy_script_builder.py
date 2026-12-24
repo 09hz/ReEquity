@@ -58,13 +58,17 @@ EXPRESSIBLE = [
 #: templates to be tuned until the committed fixture happened to trade — which
 #: is fixture-fitting, not testing.
 #:
-#: mean_reversion_guarded is absent deliberately, not by oversight: its
-#: defaults are mutually exclusive. See
-#: test_mean_reversion_guarded_defaults_are_non_firing and bd ReEquity-7ti.7.
+#: mean_reversion_guarded joined this list when bd ReEquity-7ti.7 raised its
+#: rsi_entry from 34 into pullback territory. It was absent before that because
+#: its shipped defaults were mutually exclusive, and
+#: test_mean_reversion_guarded_defaults_are_non_firing pinned that defect until
+#: it was fixed; that test was deleted on the fix, as its own docstring
+#: instructed, rather than relaxed.
 FIRES_WITH_SHIPPED_DEFAULTS = [
     "momentum_breakout",
     "trend_pullback",
     "volatility_compression",
+    "mean_reversion_guarded",
 ]
 NOT_EXPRESSIBLE = ["relative_strength_rotation"]
 
@@ -114,51 +118,6 @@ def test_script_produces_signals_on_both_sides(family, candidates, bars):
     )
     assert "BUY" in sides, f"{family} never enters:\n{built.script}"
     assert "SELL" in sides, f"{family} never exits:\n{built.script}"
-
-
-def test_mean_reversion_guarded_defaults_are_non_firing(candidates, bars):
-    """Pins a product defect, not a builder defect. bd ReEquity-7ti.7.
-
-    The family ships ``rsi_entry: 34`` together with ``trend_filter: True``,
-    and those are mutually exclusive: an RSI below 34 does not occur while
-    price is above its 50-period EMA, because a deep oversold reading IS a
-    downtrend. On the committed fixture, 42 bars had close>ema50 and 8 bars had
-    RSI<34, and the intersection was EMPTY. The same held on two independent
-    300-bar random walks, and across four different faithful formulations
-    (plain threshold, recovery crossover, looser threshold, looser trend).
-
-    The script is therefore left FAITHFUL to the parameters. Tuning the
-    template until this fixture traded would have hidden a real defect: the
-    loop currently records these candidates as REJECTED for
-    "aggregate_too_few_trades", which reads as "tested and did not work" when
-    the truth is "never expressible".
-
-    This test asserts the defect is still exactly as measured. When 7ti.7 is
-    fixed, this test should start failing on the signal count — at which point
-    move mean_reversion_guarded into FIRES_WITH_SHIPPED_DEFAULTS and delete
-    this test rather than relaxing it.
-    """
-    built = build_strategy_script(candidates["mean_reversion_guarded"], bar_count=len(bars))
-    result = StrategyEngine().run(built.script, bars)
-
-    # The script itself must be VALID. That is what makes this a parameter
-    # defect rather than a builder defect.
-    assert built.supported
-    assert result.errors == [], (
-        f"the script is malformed, so this is a builder bug after all:\n"
-        f"{built.script}\nerrors={result.errors}"
-    )
-    assert result.signals == [], (
-        "mean_reversion_guarded now fires. If bd ReEquity-7ti.7 was fixed, move "
-        "it into FIRES_WITH_SHIPPED_DEFAULTS and delete this test."
-    )
-
-    # The builder must SAY SO rather than silently emitting a dead strategy.
-    assert any("never" in n.lower() or "non-firing" in n.lower() for n in built.notes), (
-        f"builder emitted a provably non-firing script without warning: {built.notes}"
-    )
-
-
 @pytest.mark.parametrize("family", NOT_EXPRESSIBLE)
 def test_cross_sectional_families_are_refused_not_faked(family, candidates):
     """Rotation needs ranking across symbols, which the language cannot do.
