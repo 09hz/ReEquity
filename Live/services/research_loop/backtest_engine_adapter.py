@@ -304,6 +304,27 @@ def _profit_factor_from_trades(trades: Any) -> tuple[float, str | None]:
     return round(gross_profit / gross_loss, 6), None
 
 
+def _open_position_bars_held(equity_curve: Any, trades: Any) -> int | None:
+    """Bars held by a position still open at the end of the frame, else None.
+
+    ``BacktestResult`` does not report this, so it is read from the equity
+    curve. Counted like ``BacktestTrade.bars_held``: last bar minus entry bar.
+    """
+    if equity_curve is None or "position_qty" not in getattr(equity_curve, "columns", []):
+        return None
+    quantity = equity_curve["position_qty"].reset_index(drop=True)
+    if quantity.empty or quantity.iloc[-1] <= 0:
+        return None
+
+    held = quantity > 0
+    if trades:
+        # The open position was entered on or after the last exit bar. "On"
+        # matters: a same-bar exit and re-entry never shows a flat row.
+        times = equity_curve["time"].reset_index(drop=True)
+        held &= times >= trades[-1].exit_time
+    return len(quantity) - 1 - int(held.idxmax())
+
+
 def parse_core_backtest_result(
     value: Any, *, symbol: str, timeframe: str = "1d"
 ) -> tuple[SymbolBacktestResult | None, str]:
@@ -355,10 +376,24 @@ def parse_core_backtest_result(
             f"so this is a partial execution of the scripted strategy"
         )
 
+    # A strategy that ends holding is not disqualified, but its return is not
+    # a realised one and must not read like one. bd ReEquity-1th.
+    open_bars = _open_position_bars_held(
+        getattr(value, "equity_curve", None), getattr(value, "trades", None)
+    )
+    if open_bars is not None:
+        warnings.append(
+            f"open_position:bars_held={open_bars} — the frame ended with a position "
+            f"still open; total_return marks it at the final bar's close rather than "
+            f"a completed trade, and trade_count, win_rate and profit_factor exclude it"
+        )
+
     # PASS requires the engine to have actually simulated something without
     # complaint. A result carrying "No bars available." must never read as PASS
     # quality, or the aggregate scoring treats fabricated emptiness as evidence.
-    data_quality = "PASS" if (not engine_errors and trade_count > 0) else "WARN"
+    data_quality = (
+        "PASS" if (not engine_errors and trade_count > 0 and open_bars is None) else "WARN"
+    )
     for message in engine_errors[:4]:
         warnings.append(f"engine_error:{message}")
     if trade_count == 0:

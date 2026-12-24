@@ -3,6 +3,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
+from services.ai.tool_router.source_policy import OFFICIAL_AUTHORITATIVE_SOURCES
 from services.research.search_links import ResearchLink, build_source_search_links
 from services.research.query_planner import plan_query
 from services.research.source_relevance import normalize_source_id
@@ -15,14 +18,6 @@ from services.research.sources import (
 from services.research.sources import catalog
 
 
-SOURCE_KEYS = frozenset({
-    "fred", "sec", "bls", "bea", "fed", "treasury", "imf",
-    "worldbank", "wef", "news", "federal_reserve", "sec_edgar",
-    "world_bank", "federalreserve", "frb", "edgar", "google",
-    "google_news", "general_news", "treasury_fiscal_data",
-    "fiscal_data", "fiscaldata",
-})
-
 # This allowlist may only ever SHRINK.
 ALLOWLIST = frozenset({
     "services/research/sources/catalog.py",
@@ -32,33 +27,107 @@ ALLOWLIST = frozenset({
     "scripts/clean_sec_newsroom_brief_pipeline.py",
 })
 
-KEY_LITERAL = re.compile(r"""(['"])([A-Za-z_][A-Za-z0-9_]*)\1""")
 LIVE_ROOT = Path(__file__).resolve().parents[1] / "Live"
 
 
-def _source_key_files() -> dict[str, set[str]]:
+def _source_keys() -> frozenset[str]:
+    """Every registered key and alias, read from the catalog at call time."""
+    return frozenset(
+        name
+        for source in catalog.all_sources()
+        for name in (source.key, *source.aliases)
+    )
+
+
+def _display_names() -> frozenset[str]:
+    """The display-cased spellings, read from the two places that own them.
+
+    The catalog supplies labels and upper-cased keys. The tool router's policy
+    set is a second vocabulary (it alone knows "Census") until bd ReEquity-oqq
+    consolidates the two.
+    """
+    names = set(OFFICIAL_AUTHORITATIVE_SOURCES)
+    for source in catalog.all_sources():
+        names.update((source.key.upper(), source.display_name))
+        names.update(filter(None, (source.selector_label, source.route_name)))
+    return frozenset(names)
+
+
+def _files_naming(
+    vocabulary: frozenset[str], root: Path = LIVE_ROOT
+) -> dict[str, set[str]]:
+    """Files under ``root`` holding a whole string literal from ``vocabulary``."""
+    alternatives = "|".join(map(re.escape, sorted(vocabulary)))
+    literal = re.compile(rf"""(['"])({alternatives})\1""")
     files: dict[str, set[str]] = {}
-    for path in LIVE_ROOT.rglob("*.py"):
-        relative = path.relative_to(LIVE_ROOT).as_posix()
+    for path in root.rglob("*.py"):
+        relative = path.relative_to(root).as_posix()
         if relative.startswith("tests/"):
             continue
         contents = path.read_text(encoding="utf-8")
-        keys = {match.group(2) for match in KEY_LITERAL.finditer(contents)} & SOURCE_KEYS
-        if keys:
-            files[relative] = keys
+        names = {match.group(2) for match in literal.finditer(contents)}
+        if names:
+            files[relative] = names
     return files
 
 
-def test_source_key_literals_have_one_catalog_owner() -> None:
-    files = _source_key_files()
-    enumerations = {
-        path: sorted(keys)
-        for path, keys in files.items()
-        if len(keys) >= 4 and path not in ALLOWLIST
+def _enumerations(
+    vocabulary: frozenset[str], root: Path = LIVE_ROOT
+) -> dict[str, list[str]]:
+    return {
+        path: sorted(names)
+        for path, names in _files_naming(vocabulary, root).items()
+        if len(names) >= 4 and path not in ALLOWLIST
     }
+
+
+def test_source_key_literals_have_one_catalog_owner() -> None:
+    enumerations = _enumerations(_source_keys())
     assert not enumerations, (
         "Files outside the source catalog enumerate four or more distinct "
         f"source keys: {enumerations}"
+    )
+
+
+def test_newly_registered_source_is_guarded(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(catalog, "_SOURCES", dict(catalog._SOURCES))
+    added = {"tomorrow_feed", "tomorrow_alias"}
+    assert not added & _source_keys()
+
+    register(SourceDescriptor(
+        key="tomorrow_feed",
+        display_name="Tomorrow Feed",
+        category="news",
+        homepage_url="https://example.test/",
+        description="A source registered after the guard was written.",
+        ai_use="Test-only source.",
+        aliases=("tomorrow_alias",),
+        enabled_by_default=False,
+    ))
+    (tmp_path / "second_list.py").write_text(
+        'NAMES = ["tomorrow_feed", "tomorrow_alias", "openalex", "fred"]\n',
+        encoding="utf-8",
+    )
+
+    assert added <= _source_keys()
+    assert _enumerations(_source_keys(), tmp_path) == {
+        "second_list.py": ["fred", "openalex", "tomorrow_alias", "tomorrow_feed"]
+    }
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "bd ReEquity-oqq owns consolidating the display-cased source vocabulary; "
+        "run with --runxfail to list the files"
+    ),
+)
+def test_display_cased_source_names_have_one_home() -> None:
+    enumerations = _enumerations(_display_names())
+    assert not enumerations, (
+        "Files outside the allowlist enumerate four or more distinct "
+        f"display-cased source names: {enumerations}"
     )
 
 

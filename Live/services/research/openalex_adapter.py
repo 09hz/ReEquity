@@ -15,8 +15,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
-import requests
-
+from services.net import http_client
 from services.research.evidence_row import EvidenceRow
 from services.research.http_identity import research_headers
 
@@ -117,8 +116,7 @@ def _works(params: dict[str, Any]) -> list[dict[str, Any]]:
     if cached is not None and now - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
 
-    response = requests.get(WORKS_URL, params=params, headers=research_headers(), timeout=TIMEOUT_SECONDS)
-    response.raise_for_status()
+    response = http_client.get(WORKS_URL, params=params, headers=research_headers(), timeout=TIMEOUT_SECONDS)
     works = [work for work in (_dict(response.json()).get("results") or []) if isinstance(work, dict)]
 
     _CACHE.pop(key, None)

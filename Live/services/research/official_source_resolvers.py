@@ -11,14 +11,13 @@ emitted URLs are byte-for-byte what they were.
 from __future__ import annotations
 
 import csv
-import json
 import urllib.parse
-import urllib.request
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
+from services.net import http_client
 from services.research.http_identity import research_headers
 from services.research.series.bea_series import API_URL as BEA_API_URL
 from services.research.series.bls_series import BLS_API_URL
@@ -53,9 +52,7 @@ def _http_json(url: str, *, user_agent: str = "") -> Any:
     headers = research_headers()
     if user_agent:
         headers["User-Agent"] = user_agent
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    return http_client.get(url, headers=headers, timeout=45).json()
 
 
 def _upper(value: str) -> str:

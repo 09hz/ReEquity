@@ -13,12 +13,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-import json
 import os
 from typing import Any, Dict, Iterable, List, Optional
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
+from services.net import http_client
 from services.research.http_identity import research_headers
 
 
@@ -363,15 +362,7 @@ def _api_get_json(
     query["file_type"] = "json"
 
     request_url = f"{url}?{urlencode(query)}"
-    request = Request(
-        request_url,
-        headers=research_headers(),
-    )
-
-    with urlopen(request, timeout=timeout) as response:
-        payload = response.read().decode("utf-8", errors="replace")
-
-    data = json.loads(payload)
+    data = http_client.get(request_url, headers=research_headers(), timeout=timeout).json()
     if isinstance(data, dict) and data.get("error_code"):
         raise RuntimeError(f"FRED API error {data.get('error_code')}: {data.get('error_message')}")
     return data
