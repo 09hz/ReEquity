@@ -3,11 +3,11 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from services.net import http_client
 from services.research.http_identity import research_headers, research_user_agent
 
 
@@ -102,9 +102,7 @@ def _http_json(url: str, *, user_agent: str = "") -> Any:
     headers = research_headers()
     if user_agent:
         headers["User-Agent"] = user_agent
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    return http_client.get(url, headers=headers, timeout=45).json()
 
 
 def resolve_ticker_to_cik(ticker: str, *, user_agent: str = "") -> tuple[str, str]:

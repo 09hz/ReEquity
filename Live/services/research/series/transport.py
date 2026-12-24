@@ -7,24 +7,16 @@ remember the answer for a day" would be exactly the mechanism AGENTS.md rule 6
 names: two implementations of one concept is a bug, not a migration. So the
 read and the cache live here once and every fetcher in this package uses them.
 
-Why ``fred_series._read_url`` still exists
-------------------------------------------
-It is not a sixth copy by accident. That name is the monkeypatch point bound by
-roughly a dozen slice A tests, and
-``tests/test_one_fred_fetch_path.py::test_the_series_layer_itself_still_sends_identity_headers``
-asserts on the exact source line that constructs its ``Request``. Folding it
-into this module would mean rewriting those tests to match new code, which is
-the one thing AGENTS.md rule 5 forbids. Its CACHE, which no test reaches into,
-has been folded in here -- so there is one cache implementation, and the
-remaining duplication is four lines of transport pinned in place by a guard
-test. ``test_series_transport_has_one_home.py`` bounds it: those are the only
-two places in this package allowed to construct a request.
+The request itself is made by ``services.net.http_client``, the app's one
+outbound client, so timeouts, retries and failure types are the same here as
+everywhere else. ``fred_series._read_url`` is a one-line delegate to
+``read_url``, kept because tests replace it by name. The client's ETag
+revalidation is not a substitute for ``SeriesCache``: only the latter avoids
+contacting the server.
 
 Identity headers are built INSIDE each call, never at import. ``http_identity``
 records a call site that froze its header dict at import time, so setting the
-environment variable afterwards had no effect. Every request is a
-``urllib.request.Request`` object: ``urlopen`` on a bare URL string cannot
-carry a header at all and silently sends the urllib default.
+environment variable afterwards had no effect.
 """
 
 from __future__ import annotations
@@ -32,8 +24,8 @@ from __future__ import annotations
 import json
 import time
 from typing import Any, Generic, Hashable, TypeVar
-from urllib.request import Request, urlopen
 
+from services.net import http_client
 from services.research.http_identity import research_headers
 
 DEFAULT_TIMEOUT_SECONDS = 12.0
@@ -61,15 +53,23 @@ def read_url(
 ) -> str:
     """The HTTP seam for this package. Tests replace this one function.
 
+    Failures propagate as ``http_client``'s ``NetworkError``, ``StatusError``
+    or ``RetriesExhausted``, so a caller can tell them apart.
+
     ``data`` makes it a POST, which BLS's v2 timeseries endpoint needs; every
     other source here is a GET and leaves it ``None``.
     """
     extra: dict[str, str] = {}
     if content_type:
         extra["Content-Type"] = content_type
-    request = Request(url, data=data, headers=research_headers(accept=accept, **extra))
-    with urlopen(request, timeout=timeout_seconds) as response:  # noqa: S310 - fixed official endpoints
-        return response.read().decode("utf-8", errors="replace")
+    response = http_client.default_client.request(
+        "GET" if data is None else "POST",
+        url,
+        headers=research_headers(accept=accept, **extra),
+        data=data,
+        timeout=timeout_seconds,
+    )
+    return response.text
 
 
 KeyType = TypeVar("KeyType", bound=Hashable)

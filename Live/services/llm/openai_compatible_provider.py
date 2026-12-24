@@ -17,10 +17,9 @@ import json
 import os
 from dataclasses import dataclass
 from typing import Any
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
 from services.llm.base import LLMMessage, LLMProvider, LLMResponse, normalize_messages
+from services.net import http_client
 
 
 @dataclass
@@ -164,34 +163,25 @@ class OpenAICompatibleLLMProvider(LLMProvider):
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        request = Request(
-            self.endpoint,
-            data=body,
-            headers=headers,
-            method="POST",
-        )
-
         try:
-            with urlopen(request, timeout=self.timeout) as response:
-                return response.read().decode("utf-8")
-        except HTTPError as exc:
-            detail = ""
-            try:
-                detail = exc.read().decode("utf-8")[:2000]
-            except Exception:
-                detail = ""
+            response = http_client.post(
+                self.endpoint, data=body, headers=headers, timeout=self.timeout
+            )
+            return response.content.decode("utf-8")
+        except http_client.NetworkError as exc:
+            raise RuntimeError(f"LLM connection failed for {self.endpoint}: {exc}") from exc
+        except http_client.HttpError as exc:
+            detail = exc.body.decode("utf-8", errors="replace")[:2000]
 
             error_payload = self._parse_error_detail(detail)
             raise LLMProviderHTTPError(
-                status_code=exc.code,
+                status_code=int(exc.status or 0),
                 endpoint=self.endpoint,
                 detail=detail,
                 error_code=str(error_payload.get("code", "") or ""),
                 error_type=str(error_payload.get("type", "") or ""),
                 error_message=str(error_payload.get("message", "") or ""),
             ) from exc
-        except URLError as exc:
-            raise RuntimeError(f"LLM connection failed for {self.endpoint}: {exc}") from exc
 
     def _maybe_repair_payload_for_unsupported_parameter(
         self,

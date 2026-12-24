@@ -17,6 +17,7 @@ import json
 from typing import Any
 
 import pytest
+from fake_http import FakeResponse, install_fake_session
 
 from services.research.series import (
     EconomicSeries,
@@ -261,25 +262,11 @@ def test_clearing_the_cache_forces_a_refetch(monkeypatch) -> None:
 
 
 def test_the_fetcher_sends_identity_headers(monkeypatch) -> None:
-    """``urlopen`` replaced, not ``read_url`` -- so the header is really built."""
+    """The session replaced, not ``read_url`` -- so the header is really sent."""
     from services.research.http_identity import DEFAULT_USER_AGENT
 
-    captured: dict[str, Any] = {}
-
-    class _Response:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-        def read(self):
-            return REAL_PAGE.encode("utf-8")
-
-    def _fake_urlopen(request, timeout=None):
-        captured["headers"] = dict(request.headers)
-        return _Response()
-
-    monkeypatch.setattr(transport, "urlopen", _fake_urlopen)
+    calls = install_fake_session(monkeypatch, lambda url: FakeResponse(REAL_PAGE))
     fetch_worldbank_series("NY.GDP.MKTP.CD", cache_ttl_seconds=0)
-    assert captured["headers"]["User-agent"] == DEFAULT_USER_AGENT
+
+    assert calls[0]["headers"]["User-Agent"] == DEFAULT_USER_AGENT
+    assert calls[0]["timeout"]

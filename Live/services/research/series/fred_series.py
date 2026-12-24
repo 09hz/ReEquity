@@ -21,14 +21,9 @@ adjustment, frequency) and only when a key is present. A missing or rejected
 key degrades to empty metadata strings -- never to an exception and never to
 zero observations. Getting the numbers must not depend on a credential.
 
-Identity headers are built INSIDE the call, never at import: see
-``http_identity``, whose docstring records a call site that froze its header
-dict at import time so setting the env var afterwards had no effect. Every
-request is a ``urllib.request.Request`` object, because calling ``urlopen``
-on a bare URL string cannot carry a header at all and silently sends the
-urllib default. (Described rather than shown: that literal form is what
-tests/test_outbound_http_identity.py greps the whole tree for, so a docstring
-example of it would itself be an offender.)
+The request is made by ``transport.read_url``, the package's one HTTP seam,
+which builds the identity headers at call time and sends them through the
+shared client in ``services.net.http_client``.
 
 Caching
 -------
@@ -37,9 +32,8 @@ lives in ``transport.SeriesCache``, shared with the slice B fetchers, rather
 than being a private dict here -- five copies of one cache is the mechanism
 AGENTS.md rule 6 names. Pass ``cache_ttl_seconds=0`` to bypass it;
 ``clear_series_cache()`` resets it. Tests use both and never reach the network:
-the single HTTP seam is ``_read_url``, which stays here rather than moving to
-``transport`` because a dozen tests bind that name and one asserts on its exact
-source line -- see ``transport``'s docstring.
+they replace ``_read_url``, a delegate to ``transport.read_url``, or the shared
+client's session.
 """
 
 from __future__ import annotations
@@ -50,13 +44,10 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote, urlencode
-from urllib.request import Request, urlopen
-
-from services.research.http_identity import research_headers
 
 from .models import REVISED_LATEST, EconomicSeries, Observation
 from .ordering import ascending
-from .transport import CACHE_MAX_ENTRIES, SeriesCache, SeriesFetchError
+from .transport import CACHE_MAX_ENTRIES, SeriesCache, SeriesFetchError, read_url
 
 GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 SERIES_METADATA_URL = "https://api.stlouisfed.org/fred/series"
@@ -162,10 +153,8 @@ def fetch_fred_observation_rows(
 # --------------------------------------------------------------------------
 
 def _read_url(url: str, *, accept: str, timeout_seconds: float) -> str:
-    """The single HTTP seam. Headers are built here, at call time."""
-    request = Request(url, headers=research_headers(accept=accept))
-    with urlopen(request, timeout=timeout_seconds) as response:  # noqa: S310 - FRED endpoints only
-        return response.read().decode("utf-8", errors="replace")
+    """FRED's name for the package transport; tests replace it here."""
+    return read_url(url, accept=accept, timeout_seconds=timeout_seconds)
 
 
 def _observations(

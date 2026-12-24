@@ -6,9 +6,9 @@ from email.utils import parsedate_to_datetime
 from html import unescape
 import re
 from typing import Any
-from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
+from services.net import http_client
 from services.research.http_identity import research_headers
 
 
@@ -114,18 +114,15 @@ def _parse_date(value: str) -> str:
 
 
 def fetch_rss_feed(url: str, source: str = "", per_feed: int = 5, timeout: float = 12) -> list[NewsItem]:
-    request = Request(
+    response = http_client.get(
         url,
         headers=research_headers(
             accept="application/rss+xml, application/atom+xml, application/xml, text/xml"
         ),
-        method="GET",
+        timeout=timeout,
     )
 
-    with urlopen(request, timeout=timeout) as response:
-        raw = response.read()
-
-    root = ET.fromstring(raw)
+    root = ET.fromstring(response.content)
     items: list[NewsItem] = []
 
     for item in root.findall(".//item"):

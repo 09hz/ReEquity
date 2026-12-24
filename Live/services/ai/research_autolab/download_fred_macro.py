@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import csv
 from pathlib import Path
-from urllib.error import HTTPError, URLError
 
 from services.research.series import fetch_fred_observation_rows
 
@@ -61,7 +60,7 @@ def main() -> int:
             write_csv(path, rows)
             ok.append(series_id)
             print(f"{series_id}: wrote {len(rows)} rows -> {path}")
-        except (HTTPError, URLError, TimeoutError, RuntimeError, ValueError) as exc:
+        except (RuntimeError, ValueError) as exc:
             failed[series_id] = str(exc)
             print(f"{series_id}: failed: {exc}")
 

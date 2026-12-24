@@ -7,16 +7,18 @@ bridge into ResearchAnalystService.build_prompt. An adapter that nothing calls
 would be the bars_adapter.py case (AGENTS.md rule 4), so the last test here
 walks the whole live path.
 
-No network: ``requests.get`` is replaced by a router that serves a real
-OpenAlex response captured into tests/fixtures and refuses every other host.
+No network: the shared HTTP client's session is replaced by a router that
+serves a real OpenAlex response captured into tests/fixtures and refuses every other host.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
+from fake_http import FakeResponse, install_fake_session
 
 from services.ai.research_analyst import ResearchAnalystService
 from services.research import openalex_adapter
@@ -33,31 +35,17 @@ FIRST_DOI = "10.2307/2118513"
 FIRST_ABSTRACT_START = "This paper demonstrates"
 
 
-class _Response:
-    def __init__(self, payload):
-        self._payload = payload
-        self.status_code = 200
-
-    def json(self):
-        return self._payload
-
-    def raise_for_status(self):
-        return None
-
-
 @pytest.fixture
 def openalex_http(monkeypatch):
     """Serve the fixture for api.openalex.org; fail loudly for anything else."""
-    calls: list[dict] = []
-    payload = json.loads(FIXTURE.read_text())
+    payload = FIXTURE.read_text()
 
-    def fake_get(url, *args, **kwargs):
+    def respond(url):
         if not str(url).startswith("https://api.openalex.org/"):
             raise AssertionError(f"unexpected outbound request in test: {url}")
-        calls.append({"url": url, **kwargs})
-        return _Response(payload)
+        return FakeResponse(payload)
 
-    monkeypatch.setattr(requests, "get", fake_get)
+    calls = install_fake_session(monkeypatch, respond)
     openalex_adapter._CACHE.clear()
     yield calls
     openalex_adapter._CACHE.clear()
@@ -130,7 +118,7 @@ def test_the_request_uses_the_shared_identity_and_a_timeout(openalex_http):
     assert call["url"].startswith("https://api.openalex.org/works")
     assert call["headers"]["User-Agent"] == research_user_agent()
     assert call.get("timeout")
-    params = call.get("params") or {}
+    params = parse_qs(urlsplit(call["url"]).query)
     assert "inflation" in str(params.get("search", "")).lower()
 
 
@@ -160,10 +148,10 @@ def test_the_newsroom_never_calls_openalex_unless_selected(openalex_http):
 
 
 def test_an_openalex_outage_becomes_a_warning_card(monkeypatch, openalex_http):
-    def broken(url, *args, **kwargs):
+    def broken(url):
         raise requests.ConnectionError("network down")
 
-    monkeypatch.setattr(requests, "get", broken)
+    install_fake_session(monkeypatch, broken)
     results = _build_results(TOPIC, ["openalex"])
     warnings = [r for r in results if r.get("source") == "OpenAlex"]
     assert len(warnings) == 1
