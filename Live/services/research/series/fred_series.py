@@ -41,17 +41,30 @@ from __future__ import annotations
 import csv
 import io
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote, urlencode
 
+from services.net import http_client
+
 from .models import REVISED_LATEST, EconomicSeries, Observation
 from .ordering import ascending
-from .transport import CACHE_MAX_ENTRIES, SeriesCache, SeriesFetchError, read_url
+from .transport import (
+    CACHE_MAX_ENTRIES,
+    SeriesCache,
+    SeriesFetchError,
+    probe_url,
+    read_url,
+)
 
 GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 SERIES_METADATA_URL = "https://api.stlouisfed.org/fred/series"
 SERIES_PAGE_URL = "https://fred.stlouisfed.org/series/{series_id}"
+#: The root category: the smallest documented call that requires the api_key,
+#: and it names no series. Used only to check the key.
+KEY_CHECK_URL = "https://api.stlouisfed.org/fred/category"
+#: A monthly series, so the health probe's short window is a few rows.
+PROBE_SERIES_ID = "FEDFUNDS"
 
 DEFAULT_TIMEOUT_SECONDS = 12.0
 DEFAULT_CACHE_TTL_SECONDS = 24 * 60 * 60
@@ -70,6 +83,19 @@ class FredSeriesError(SeriesFetchError):
     Still a ``RuntimeError``, which two of the three replaced fetchers raised;
     ``SeriesFetchError`` subclasses it so that stays true.
     """
+
+
+def probe_fred_key(api_key: str, *, timeout_seconds: float) -> http_client.HttpResponse:
+    """Ask the JSON API whether it accepts ``api_key``. For the health check."""
+    params = {"api_key": api_key, "file_type": "json"}
+    return probe_url(f"{KEY_CHECK_URL}?{urlencode(params)}", timeout_seconds=timeout_seconds)
+
+
+def probe_fred_data(*, timeout_seconds: float) -> http_client.HttpResponse:
+    """Ask the keyless download host, where observations come from, for a few rows."""
+    start = date.today() - timedelta(days=120)
+    params = {"id": PROBE_SERIES_ID, "cosd": start.isoformat()}
+    return probe_url(f"{GRAPH_CSV_URL}?{urlencode(params)}", timeout_seconds=timeout_seconds)
 
 
 def clear_series_cache() -> None:

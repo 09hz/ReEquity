@@ -124,6 +124,28 @@ Feed failures are kept out of the evidence stream deliberately: `news_feeds.py`
 returns items and errors on separate channels, so an outage cannot enter a brief
 as the freshest "news".
 
+The three feeds are declared on their publishers' descriptors in
+`Live/services/research/sources/catalog.py`. To change them or add your own, set
+`REEQUITY_NEWS_FEEDS` in `.env` to a JSON list, **on one line**:
+
+```text
+REEQUITY_NEWS_FEEDS=[{"key":"bls_latest","poll_minutes":60},{"key":"sec_press","enabled":false},{"key":"my_blog","source":"My Blog","url":"https://example.com/rss","publisher":"news"}]
+```
+
+- A built-in `key` (`federal_reserve_press`, `sec_press`, `bls_latest`) changes
+  only the fields you name. Any other `key` adds a feed, which needs `source`
+  (display name), `url` and `publisher`.
+- `publisher` is a source id from the table above, or `openalex`. It sets how
+  authoritative the feed is; use `news` for anything else.
+- `poll_minutes` is the minimum time between fetches. Unset or `0` fetches on
+  every refresh. Until a feed is due, its last result (items or failure) is
+  shown again.
+- `enabled: false` means the feed is not requested at all. `category` overrides
+  the publisher's category.
+
+A mistake in the list raises an error naming the problem; the app does not fall
+back to the built-in feeds.
+
 ## Research and backtest
 
 One capability, several surfaces.
@@ -234,6 +256,7 @@ Read at startup; restart the app after changing anything.
 | `FRED_API_KEY` | Enables live FRED series values. |
 | `BLS_API_KEY` | Optional BLS API registration key. |
 | `BEA_API_KEY` | Enables live BEA API retrieval. |
+| `REEQUITY_NEWS_FEEDS` | JSON list that changes or adds news feeds; see [Research sources](#research-sources). |
 | `REEQUITY_USER_AGENT` | Overrides the User-Agent sent to every external research source (SEC, BLS, FRED, RSS). Defaults to `ReEquity/1.0 (+https://github.com/09hz/ReEquity)`; defined once in `Live/services/research/http_identity.py`. |
 | `SEC_USER_AGENT` | Legacy alias for `REEQUITY_USER_AGENT`, still honoured. Prefer the new name. |
 | `ALGOTRADER_DB_BACKEND`, `ALGOTRADER_SQLITE_DB_PATH`, `ALGOTRADER_DATABASE_URL`, `ALGOTRADER_DB_*` | Database selection and connection. |

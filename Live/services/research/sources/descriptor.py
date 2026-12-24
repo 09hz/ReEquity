@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Callable, Protocol
 if TYPE_CHECKING:
     from services.research.query_planner import PlannedQuery
     from services.research.series import EconomicSeries
+    from services.research.source_health import HealthCheck
 
 from services.research.evidence_row import EvidenceRow
 
@@ -65,12 +66,31 @@ class ChartableSeries:
 
 
 @dataclass(frozen=True)
+class FeedSpec:
+    """One RSS/Atom feed published by a source.
+
+    Trust is deliberately absent: a feed is as authoritative as the descriptor
+    that publishes it (``SourceDescriptor.authority``, bd ReEquity-d9i).
+    """
+
+    key: str
+    source: str  # display name stamped on each item
+    url: str
+    category: str = ""  # "" means the publishing descriptor's category
+    poll_minutes: float = 0  # minimum minutes between fetches; 0 = every refresh
+    enabled: bool = True
+
+
+@dataclass(frozen=True)
 class SourceDescriptor:
     """One research source.
 
     link_builder -- given a query, produce search URLs a human can click.
     fetch        -- given a query, return evidence.
     fetch_series -- given a series id, return a charted economic series.
+    feeds        -- news feeds this publisher offers. Not an adapter either:
+                    a feed cannot answer a query.
+    health_check -- how to ask whether the source answers and accepts its key.
     series_catalog -- CURATED EXAMPLES of series ids for ``fetch_series``, not
                     the source's full catalogue. A user may still enter any
                     series id the source accepts.
@@ -105,6 +125,8 @@ class SourceDescriptor:
     fetch: EvidenceFetcher | None = None
     fetch_series: SeriesFetcher | None = None
     series_catalog: tuple[ChartableSeries, ...] = field(default_factory=tuple)
+    feeds: tuple[FeedSpec, ...] = field(default_factory=tuple)
+    health_check: HealthCheck | None = None
     aliases: tuple[str, ...] = field(default_factory=tuple)
     requires_key: bool = False
     enabled_by_default: bool = True

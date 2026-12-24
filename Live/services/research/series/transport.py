@@ -72,6 +72,29 @@ def read_url(
     return response.text
 
 
+def probe_url(
+    url: str,
+    *,
+    timeout_seconds: float,
+    data: bytes | None = None,
+    content_type: str = "",
+) -> http_client.HttpResponse:
+    """One uncached request for a source health probe.
+
+    Same seam and identity as ``read_url``, but the response comes back whole
+    (a probe reports the status) and nothing is read from or stored in a cache.
+    """
+    extra = {"Content-Type": content_type} if content_type else {}
+    return http_client.default_client.request(
+        "GET" if data is None else "POST",
+        url,
+        headers=research_headers(accept="application/json, text/csv", **extra),
+        data=data,
+        timeout=timeout_seconds,
+        cache=False,
+    )
+
+
 KeyType = TypeVar("KeyType", bound=Hashable)
 ValueType = TypeVar("ValueType")
 

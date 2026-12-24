@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
+import json
+import os
 import re
-from typing import Any
+import sys
+import time
+from typing import Any, Callable
 from xml.etree import ElementTree as ET
 
 from services.net import http_client
 from services.research.http_identity import research_headers
+from services.research.sources import all_sources, get as get_source
 
 
 @dataclass
@@ -71,23 +77,110 @@ class FeedResult:
         }
 
 
-DEFAULT_FEEDS: list[dict[str, str]] = [
-    {
-        "key": "federal_reserve_press",
-        "source": "Federal Reserve Press Releases",
-        "url": "https://www.federalreserve.gov/feeds/press_all.xml",
-    },
-    {
-        "key": "sec_press",
-        "source": "SEC Press Releases",
-        "url": "https://www.sec.gov/news/pressreleases.rss",
-    },
-    {
-        "key": "bls_latest",
-        "source": "BLS Latest Numbers",
-        "url": "https://www.bls.gov/feed/bls_latest.rss",
-    },
-]
+#: Items taken from each feed when the caller does not say. It was 3 in
+#: fetch_default_news and 5 in fetch_rss_feed; 3 is kept because it is what the
+#: app's news path used, and no production code relied on the 5.
+DEFAULT_ITEMS_PER_FEED = 3
+
+
+class _CatalogFeeds(Sequence):
+    """The feeds declared on source descriptors, read from the catalog on use."""
+
+    def _rows(self) -> list[dict[str, Any]]:
+        return [
+            {**asdict(feed), "publisher": source.key}
+            for source in all_sources()
+            for feed in source.feeds
+        ]
+
+    def __getitem__(self, index):
+        return self._rows()[index]
+
+    def __len__(self) -> int:
+        return len(self._rows())
+
+
+DEFAULT_FEEDS: Sequence[dict[str, Any]] = _CatalogFeeds()
+
+#: The user's feed changes: a JSON list, set in .env or the environment like
+#: the rest of the app's configuration. See README.md.
+FEEDS_ENV_VAR = "REEQUITY_NEWS_FEEDS"
+
+_TEXT_FIELDS = ("key", "source", "url", "publisher", "category")
+_FIELDS = (*_TEXT_FIELDS, "poll_minutes", "enabled")
+
+
+class FeedConfigError(ValueError):
+    """The user's feed configuration cannot be used as written."""
+
+
+def _config_error(message: str) -> FeedConfigError:
+    return FeedConfigError(f"{FEEDS_ENV_VAR}: {message}")
+
+
+def _check_entry(entry: Any, position: int) -> dict[str, Any]:
+    where = f"entry {position}"
+    if not isinstance(entry, dict):
+        raise _config_error(f"{where} must be a JSON object")
+    unknown = sorted(set(entry) - set(_FIELDS))
+    if unknown:
+        raise _config_error(f"{where} has unknown field(s) {unknown}; allowed: {list(_FIELDS)}")
+    if "key" not in entry:
+        raise _config_error(f'{where} needs a "key"')
+    for name in _TEXT_FIELDS:
+        if name in entry and not (isinstance(entry[name], str) and entry[name].strip()):
+            raise _config_error(f'{where}: "{name}" must be a non-empty string')
+    if "enabled" in entry and not isinstance(entry["enabled"], bool):
+        raise _config_error(f'{where}: "enabled" must be true or false')
+    minutes = entry.get("poll_minutes", 0)
+    if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or not 0 <= minutes < float("inf"):
+        raise _config_error(f'{where}: "poll_minutes" must be a number of minutes, 0 or more')
+    if "url" in entry and not entry["url"].startswith(("http://", "https://")):
+        raise _config_error(f'{where}: "url" must start with http:// or https://')
+    if "publisher" in entry and get_source(entry["publisher"]) is None:
+        known = ", ".join(source.key for source in all_sources())
+        raise _config_error(f"{where}: unknown publisher {entry['publisher']!r}; use one of: {known}")
+    return entry
+
+
+def configured_feeds() -> list[dict[str, Any]]:
+    """Every feed, built-in and user-added, disabled ones included.
+
+    A user entry whose key matches a built-in changes only the fields it names;
+    any other key adds a feed. Raises :class:`FeedConfigError` rather than
+    falling back to the built-ins.
+    """
+    feeds = {feed["key"]: dict(feed) for feed in DEFAULT_FEEDS}
+    raw = os.getenv(FEEDS_ENV_VAR, "").strip()
+    if raw:
+        try:
+            entries = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise _config_error(f"not valid JSON ({exc}). In .env the whole list must be on one line.") from exc
+        if not isinstance(entries, list):
+            raise _config_error("must be a JSON list of feed objects")
+        seen: set[str] = set()
+        for position, entry in enumerate(entries, start=1):
+            key = _check_entry(entry, position)["key"]
+            if key in seen:
+                raise _config_error(f"duplicate key {key!r}")
+            seen.add(key)
+            if key not in feeds:
+                missing = [name for name in ("source", "url", "publisher") if name not in entry]
+                if missing:
+                    raise _config_error(f"new feed {key!r} is missing {missing}")
+            feeds[key] = {**feeds.get(key, {}), **entry}
+
+    for feed in feeds.values():
+        publisher = get_source(feed.get("publisher", ""))
+        if publisher is not None:
+            feed["publisher"] = publisher.key
+            feed["category"] = feed.get("category") or publisher.category
+    return list(feeds.values())
+
+
+#: (key, url, source) -> (clock reading, items, error) of the last fetch.
+_last_polls: dict[tuple[str, str, str], tuple[float, list[NewsItem], FeedError | None]] = {}
 
 
 def strip_html(text: str) -> str:
@@ -113,7 +206,7 @@ def _parse_date(value: str) -> str:
         return value
 
 
-def fetch_rss_feed(url: str, source: str = "", per_feed: int = 5, timeout: float = 12) -> list[NewsItem]:
+def fetch_rss_feed(url: str, source: str = "", per_feed: int = DEFAULT_ITEMS_PER_FEED, timeout: float = 12) -> list[NewsItem]:
     response = http_client.get(
         url,
         headers=research_headers(
@@ -151,8 +244,44 @@ def fetch_rss_feed(url: str, source: str = "", per_feed: int = 5, timeout: float
     return items
 
 
-def fetch_default_news(per_feed: int = 3, timeout: float = 12) -> FeedResult:
-    """Fetch every default feed, separating items from failures.
+def _poll(feed: dict[str, Any], timeout: float, now: float) -> tuple[list[NewsItem], FeedError | None]:
+    """One feed's items or failure, refetched only when its interval has passed.
+
+    A failure is remembered for the interval like a success is, so a feed that
+    is down stays reported as down and is not hammered.
+    """
+    key = (feed["key"], feed["url"], feed["source"])
+    interval = feed.get("poll_minutes", 0) * 60
+    last = _last_polls.get(key)
+    if last is not None and now - last[0] < interval:
+        return last[1], last[2]
+
+    items: list[NewsItem] = []
+    error: FeedError | None = None
+    try:
+        # Everything the feed holds: a later caller may ask for more items.
+        items = fetch_rss_feed(feed["url"], source=feed["source"], per_feed=sys.maxsize, timeout=timeout)
+    except Exception as exc:
+        error = FeedError(
+            source=feed["source"],
+            url=feed["url"],
+            error=f"{type(exc).__name__}: {exc}",
+            # Timezone-aware, unlike the naive datetime.now() the old
+            # pseudo-item used. This is the time of the FAILURE, and it
+            # is deliberately not called "published".
+            failed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        )
+    if interval:
+        _last_polls[key] = (now, items, error)
+    return items, error
+
+
+def fetch_default_news(
+    per_feed: int = DEFAULT_ITEMS_PER_FEED,
+    timeout: float = 12,
+    clock: Callable[[], float] = time.monotonic,
+) -> FeedResult:
+    """Fetch every enabled feed, separating items from failures.
 
     Returns a :class:`FeedResult`. Failures are reported in ``errors`` and are
     NEVER mixed into ``items``: a timestamped "Feed unavailable" pseudo-item
@@ -161,26 +290,11 @@ def fetch_default_news(per_feed: int = 3, timeout: float = 12) -> FeedResult:
     """
     items: list[NewsItem] = []
     errors: list[FeedError] = []
-    for feed in DEFAULT_FEEDS:
-        try:
-            items.extend(
-                fetch_rss_feed(
-                    feed["url"],
-                    source=feed["source"],
-                    per_feed=per_feed,
-                    timeout=timeout,
-                )
-            )
-        except Exception as exc:
-            errors.append(
-                FeedError(
-                    source=feed["source"],
-                    url=feed["url"],
-                    error=f"{type(exc).__name__}: {exc}",
-                    # Timezone-aware, unlike the naive datetime.now() the old
-                    # pseudo-item used. This is the time of the FAILURE, and it
-                    # is deliberately not called "published".
-                    failed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                )
-            )
+    for feed in configured_feeds():
+        if not feed.get("enabled", True):
+            continue
+        fetched, error = _poll(feed, timeout, clock())
+        items.extend(fetched[:per_feed])
+        if error is not None:
+            errors.append(error)
     return FeedResult(items=items, errors=errors)

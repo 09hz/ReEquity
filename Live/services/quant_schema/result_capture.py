@@ -183,6 +183,39 @@ def extract_symbol(payload: dict[str, Any], context: dict[str, Any] | None = Non
     return None
 
 
+# A whole ticker, optionally with a class suffix (BRK.B, BF-B).
+_TICKER = re.compile(r"[A-Z]{1,5}([.-][A-Z]{1,2})?")
+_PLACEHOLDERS = {"NONE", "NULL", "NAN", "MULTI", "TBD"}
+
+
+def researched_symbols(payload: dict[str, Any], context: dict[str, Any] | None = None) -> list[str]:
+    """Symbols this result shows were analysed, for the ``symbols`` table.
+
+    Stricter than extract_symbol, which picks tokens out of free text: here a
+    value counts only if a symbol field holds a ticker and nothing else.
+    Multi-symbol runs contribute each ``symbol_results`` entry that did not fail.
+    """
+    context = context or {}
+    values = [_first(payload, [key]) for key in ["symbol", "ticker", "primary_symbol"]]
+    values += [context.get("symbol"), context.get("ticker")]
+    results = payload.get("symbol_results")
+    if isinstance(results, list):
+        values += [
+            row.get("symbol")
+            for row in results
+            if isinstance(row, dict) and row.get("status", "ok") == "ok"
+        ]
+
+    symbols: list[str] = []
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        symbol = value.strip().upper()
+        if _TICKER.fullmatch(symbol) and symbol not in _PLACEHOLDERS and symbol not in symbols:
+            symbols.append(symbol)
+    return symbols
+
+
 def extract_strategy_name(payload: dict[str, Any], context: dict[str, Any] | None = None) -> str:
     context = context or {}
     value = _first(payload, ["strategy_name", "strategy", "name", "model_name"])
@@ -315,9 +348,16 @@ def _capture_research_result_impl(
                 insert_walk_forward_run,
                 insert_universe_run,
                 insert_data_quality_event,
+                upsert_symbol,
             )
+            from services.quant_schema.symbol_reference import lookup_symbols
 
             metrics = extract_metrics(payload_dict)
+            # The raw payload, because _safe_json cuts lists off at 250 entries.
+            researched = researched_symbols(
+                payload if isinstance(payload, dict) else payload_dict, context
+            )
+            reference = lookup_symbols(repo, researched)
             with _db_connect(repo, backend) as db:
                 exp_id = insert_experiment_run(
                     db,
@@ -330,6 +370,16 @@ def _capture_research_result_impl(
                     commit=False,
                 )
                 typed_rows["experiment_runs"] = exp_id
+
+                for researched_symbol in researched:
+                    upsert_symbol(
+                        db,
+                        symbol=researched_symbol,
+                        commit=False,
+                        **reference.get(researched_symbol, {}),
+                    )
+                if researched:
+                    typed_rows["symbols"] = ",".join(researched)
 
                 if category in {"strategy", "auto_lab", "backtest", "walk_forward"}:
                     strat_id = insert_strategy_run(
