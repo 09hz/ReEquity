@@ -1,7 +1,7 @@
 """The one FRED fetch path: transport, limits, identity, cache (bd ReEquity-liz.11).
 
-Entirely offline. ``fred_series._read_url`` is the single HTTP seam and every
-test here replaces it; a test that reached the network would also be a test
+Entirely offline. Tests replace ``fred_series._read_url``, or the shared HTTP
+client's session where the headers themselves are under test; a test that reached the network would also be a test
 that sent traffic to a federal data source from CI.
 """
 
@@ -11,6 +11,7 @@ import json
 from typing import Any
 
 import pytest
+from fake_http import FakeResponse, install_fake_session
 
 from services.research.http_identity import DEFAULT_USER_AGENT
 from services.research.series import EconomicSeries, FredSeriesError, fred_series
@@ -214,56 +215,27 @@ def test_a_frequency_this_layer_cannot_lag_becomes_empty(monkeypatch) -> None:
 # --------------------------------------------------------------------------
 
 def test_every_request_carries_the_project_user_agent(monkeypatch) -> None:
-    """A bare urlopen on a string literal cannot carry a header. Assert the object.
+    """Assert what is actually sent.
 
     ``http_identity`` exists because ten hard-coded User-Agent literals once
-    sent ``python-requests`` to federal APIs. This asserts the Request object
-    the series layer hands to urlopen, built at CALL time.
+    sent ``python-requests`` to federal APIs. This asserts the headers the
+    series layer hands to the shared client's session, built at CALL time.
     """
-    captured: list[Any] = []
-
-    class _Response:
-        def read(self) -> bytes:
-            return CSV_BODY.encode("utf-8")
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc) -> bool:
-            return False
-
-    def _fake_urlopen(request, timeout=None):
-        captured.append(request)
-        return _Response()
-
-    monkeypatch.setattr(fred_series, "urlopen", _fake_urlopen)
+    calls = install_fake_session(monkeypatch, lambda url: FakeResponse(CSV_BODY))
     fetch_fred_series("CPIAUCSL")
 
-    assert len(captured) == 1
-    request = captured[0]
-    assert not isinstance(request, str), "a string URL cannot carry a User-Agent"
-    assert request.get_header("User-agent") == DEFAULT_USER_AGENT
-    assert "text/csv" in request.get_header("Accept")
+    assert len(calls) == 1
+    assert calls[0]["headers"]["User-Agent"] == DEFAULT_USER_AGENT
+    assert "text/csv" in calls[0]["headers"]["Accept"]
+    assert calls[0]["timeout"] == fred_series.DEFAULT_TIMEOUT_SECONDS
 
 
 def test_the_user_agent_env_override_takes_effect_after_import(monkeypatch) -> None:
     """Headers must be built in the call, not frozen at module import."""
-    captured: list[Any] = []
-
-    class _Response:
-        def read(self) -> bytes:
-            return CSV_BODY.encode("utf-8")
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc) -> bool:
-            return False
-
     monkeypatch.setenv("REEQUITY_USER_AGENT", "ReEquity-test/9.9 (+https://example.invalid)")
-    monkeypatch.setattr(fred_series, "urlopen", lambda request, timeout=None: captured.append(request) or _Response())
+    calls = install_fake_session(monkeypatch, lambda url: FakeResponse(CSV_BODY))
     fetch_fred_series("CPIAUCSL")
-    assert captured[0].get_header("User-agent") == "ReEquity-test/9.9 (+https://example.invalid)"
+    assert calls[0]["headers"]["User-Agent"] == "ReEquity-test/9.9 (+https://example.invalid)"
 
 
 # --------------------------------------------------------------------------

@@ -1,10 +1,8 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
-from services.research.http_identity import research_user_agent
+from services.net import http_client
 
 @dataclass(frozen=True)
 class ValidationResult:
@@ -28,20 +26,18 @@ def validate_research_url(url: str, *, timeout: float = 8, user_agent: str = "",
     if not fetch:
         return ValidationResult(status="manual-search", confidence="manual-search", message="Not network-validated. Open the link or enable validation to verify live availability.", final_url=url)
     try:
-        request = Request(url, method="GET", headers={"User-Agent": user_agent or research_user_agent()})
-        with urlopen(request, timeout=timeout) as response:
-            status = int(getattr(response, "status", 200))
-            final_url = response.geturl()
-            sample = response.read(4096).decode("utf-8", errors="ignore").lower()
-        if status >= 400:
-            return ValidationResult(status="failed", confidence="failed", message=f"HTTP {status}", http_status=status, final_url=final_url)
+        headers = {"User-Agent": user_agent} if user_agent else {}
+        response = http_client.get(url, headers=headers, timeout=timeout, max_bytes=4096)
+        status = response.status
+        final_url = response.url
+        sample = response.text.lower()
         not_found_markers = ["page not found", "404", "not found", "does not exist"]
         if any(marker in sample for marker in not_found_markers):
             return ValidationResult(status="failed", confidence="failed", message="The page appears to contain a not-found marker.", http_status=status, final_url=final_url)
         return ValidationResult(status="ok", confidence="medium", message="HTTP check succeeded.", http_status=status, final_url=final_url)
-    except HTTPError as exc:
-        return ValidationResult(status="failed", confidence="failed", message=f"HTTP error {exc.code}", http_status=int(exc.code), final_url=url)
-    except URLError as exc:
-        return ValidationResult(status="failed", confidence="failed", message=f"URL error: {exc.reason}", final_url=url)
+    except http_client.NetworkError as exc:
+        return ValidationResult(status="failed", confidence="failed", message=f"URL error: {exc}", final_url=url)
+    except http_client.HttpError as exc:
+        return ValidationResult(status="failed", confidence="failed", message=f"HTTP error {exc.status}", http_status=exc.status, final_url=url)
     except Exception as exc:
         return ValidationResult(status="failed", confidence="failed", message=f"Validation failed: {exc}", final_url=url)

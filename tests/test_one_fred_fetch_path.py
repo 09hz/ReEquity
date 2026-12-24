@@ -23,6 +23,9 @@ import re
 from pathlib import Path
 
 import pytest
+from fake_http import FakeResponse, install_fake_session
+
+from services.research.series import fetch_fred_observation_rows
 
 #: Modules that fetched FRED observations themselves and now delegate.
 DELEGATING_MODULES = (
@@ -159,10 +162,14 @@ def test_the_series_layer_is_the_only_module_that_fetches_fred_observations(repo
     )
 
 
-def test_the_series_layer_itself_still_sends_identity_headers(repo_root: Path) -> None:
+def test_the_series_layer_itself_still_sends_identity_headers(monkeypatch) -> None:
     """The guard must not be satisfiable by a fetch path with no User-Agent."""
-    lines = set(_code_lines(_source(repo_root, SERIES_FETCH_MODULE)))
-    assert "from services.research.http_identity import research_headers" in lines
-    assert "request = Request(url, headers=research_headers(accept=accept))" in lines, (
-        "the one fetch path must build its headers inside the call, on a Request object"
+    agent = "ReEquity-guard/1.0 (+https://example.invalid)"
+    monkeypatch.setenv("REEQUITY_USER_AGENT", agent)
+    calls = install_fake_session(
+        monkeypatch, lambda url: FakeResponse("observation_date,UNRATE\n2025-01-01,4.0\n")
     )
+    fetch_fred_observation_rows("UNRATE", cache_ttl_seconds=0)
+
+    assert calls[0]["headers"]["User-Agent"] == agent
+    assert calls[0]["headers"]["Accept"] == "text/csv,*/*"

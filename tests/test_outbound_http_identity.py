@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from fake_http import FakeResponse, install_fake_session
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LIVE_ROOT = REPO_ROOT / "Live"
@@ -28,6 +29,7 @@ from services.research.http_identity import (  # noqa: E402
     research_headers,
     research_user_agent,
 )
+from services.research.series.transport import read_url  # noqa: E402
 
 #: The module that is allowed to contain identity string literals.
 IDENTITY_MODULE = LIVE_ROOT / "services" / "research" / "http_identity.py"
@@ -201,7 +203,7 @@ class TestEveryOutboundResearchCallIsIdentified:
             "sec_headers() a function."
         )
 
-    def test_the_bls_request_is_identified(self):
+    def test_the_bls_request_is_identified(self, monkeypatch):
         """BLS got python-requests/x.y with no contact at all.
 
         DELIBERATE CHANGE, bd ReEquity-liz.11 slice B. This used to assert that
@@ -214,7 +216,7 @@ class TestEveryOutboundResearchCallIsIdentified:
         ``research_headers`` and never called it.
 
         Both halves are asserted: the adapter must NOT build a request, and the
-        module that does must identify itself.
+        request the series layer sends must identify itself.
         """
         adapter = (
             LIVE_ROOT / "services" / "research" / "bls_newsroom_adapter.py"
@@ -224,9 +226,11 @@ class TestEveryOutboundResearchCallIsIdentified:
             "services.research.series.bls_series"
         )
 
-        transport = (
-            LIVE_ROOT / "services" / "research" / "series" / "transport.py"
-        ).read_text(encoding="utf-8")
-        assert "research_headers(accept=accept, **extra)" in transport, (
+        calls = install_fake_session(
+            monkeypatch, lambda url: FakeResponse('{"status": "REQUEST_SUCCEEDED"}')
+        )
+        read_url("https://api.bls.gov/probe", accept="application/json", data=b"{}")
+        assert calls[0]["headers"]["User-Agent"] == research_user_agent(), (
             "the BLS API call must declare an identity like every other source"
         )
+        assert calls[0]["headers"]["Accept"] == "application/json"

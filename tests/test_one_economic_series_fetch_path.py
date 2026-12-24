@@ -22,6 +22,9 @@ import re
 from pathlib import Path
 
 import pytest
+from fake_http import FakeResponse, install_fake_session
+
+from services.research.series.transport import read_url
 
 #: The one module allowed to construct a request per source, and the one module
 #: allowed to build the headers for all of them.
@@ -41,11 +44,20 @@ SOURCE_ENDPOINTS = {
 
 #: urllib and requests call forms. Token-bounded so ``urlopen`` inside a longer
 #: word does not match, and comments are stripped before matching.
+#:
+#: The shared client's own call forms are listed too, since bd ReEquity-liz.7.
+#: The rule this file enforces is "one fetch path in the series package", and
+#: after that bead the way to break it is no longer a raw urlopen -- it is a new
+#: series module calling ``http_client.get`` directly and bypassing
+#: ``transport.read_url``, which would carry the identity headers and therefore
+#: look entirely correct while making the second fetch path this test exists to
+#: forbid.
 _REQUEST_FORMS = (
     re.compile(r"\burlopen\s*\("),
     re.compile(r"\bRequest\s*\("),
     re.compile(r"\brequests\.(get|post|put|request)\s*\("),
     re.compile(r"\burlretrieve\s*\("),
+    re.compile(r"\bhttp_client\.(get|post|request)\s*\("),
 )
 
 #: ``bls_newsroom_adapter`` posted to api.bls.gov itself until slice B. It now
@@ -150,15 +162,16 @@ def test_the_bls_adapter_actually_calls_the_series_layer(repo_root: Path) -> Non
 
 
 def test_every_series_fetch_goes_through_the_one_transport(repo_root: Path) -> None:
-    """Inside the package too: only ``transport`` and FRED's pinned seam.
+    """Inside the package too: only ``transport`` builds a request.
 
-    ``fred_series`` is listed as a KNOWN exception rather than excluded by a
-    pattern. Its ``_read_url`` is the monkeypatch point a dozen slice A tests
-    bind to and the line ``test_one_fred_fetch_path`` asserts on verbatim, so
-    folding it into ``transport`` would mean rewriting those tests to match new
-    code. Listing it means the next person reads about it instead of finding it.
+    FRED used to be listed here as a known exception, because its ``_read_url``
+    was the monkeypatch point a dozen slice A tests bound to and a line another
+    test asserted on verbatim. bd ReEquity-liz.7 made ``_read_url`` a one-line
+    delegate to ``transport.read_url``, so the exception has no subject left and
+    is removed rather than kept as decoration -- a stale exemption reads as a
+    live one, and this list may only ever shrink.
     """
-    known = {TRANSPORT_MODULE, FRED_MODULE}
+    known = {TRANSPORT_MODULE}
     offenders: list[str] = []
     for path in sorted((repo_root / SERIES_PACKAGE).rglob("*.py")):
         relative = path.relative_to(repo_root).as_posix()
@@ -173,22 +186,25 @@ def test_every_series_fetch_goes_through_the_one_transport(repo_root: Path) -> N
     )
 
 
-def test_the_transport_builds_its_headers_inside_the_call(repo_root: Path) -> None:
+def test_the_transport_builds_its_headers_inside_the_call(monkeypatch) -> None:
     """The guard must not be satisfiable by a fetch path with no User-Agent.
 
-    Checked as exact stripped lines: a module-level ``HEADERS = {...}`` is the
-    import-time freezing bug ``http_identity`` was written to end.
+    Two different identities set after import: a header dict frozen at module
+    level, the bug ``http_identity`` was written to end, could not send both.
     """
-    source = (repo_root / TRANSPORT_MODULE).read_text(encoding="utf-8")
-    lines = set(_code_lines(source))
-    assert "from services.research.http_identity import research_headers" in lines
-    assert (
-        "request = Request(url, data=data, headers=research_headers(accept=accept, **extra))"
-        in lines
-    ), "the one transport must build its headers inside the call, on a Request object"
-    assert not re.search(r"^[A-Z_]*HEADERS\s*=", source, re.MULTILINE), (
-        "a module-level HEADERS constant freezes the identity at import time"
-    )
+    calls = install_fake_session(monkeypatch, lambda url: FakeResponse("{}"))
+    for agent in ("First/1.0 (+https://example.invalid)", "Second/2.0 (+https://example.invalid)"):
+        monkeypatch.setenv("REEQUITY_USER_AGENT", agent)
+        read_url(
+            "https://example.invalid/series",
+            accept="application/x-probe",
+            data=b"{}",
+            content_type="application/json",
+        )
+        sent = calls[-1]["headers"]
+        assert sent["User-Agent"] == agent
+        assert sent["Accept"] == "application/x-probe"
+        assert sent["Content-Type"] == "application/json"
 
 
 def test_every_wired_fetcher_is_reachable_through_the_catalog() -> None:
