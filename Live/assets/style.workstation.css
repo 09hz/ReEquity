@@ -442,7 +442,11 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .newsroom-section { margin-top: var(--s4); }
 .newsroom-panel-title { margin: 0; color: var(--ink); font-size: 16px; font-weight: 700; }
 .newsroom-panel-subtitle, .newsroom-help-text, .newsroom-source-desc, .newsroom-result-summary { color: var(--muted); }
-.newsroom-badge-muted { opacity: .65; }
+.newsroom-authority-primary { border-color: var(--positive); background: var(--positive); color: var(--black); }
+.newsroom-authority-official { border-color: var(--positive); color: var(--positive); }
+.newsroom-authority-established { border-color: var(--muted-strong); background: var(--surface-3); }
+.newsroom-authority-aggregator { border-color: var(--warning); color: var(--warning); }
+.newsroom-authority-unrated { border-style: dashed; color: var(--muted); }
 .newsroom-source-card-top { display: flex; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2); }
 .newsroom-source-name, .newsroom-result-title { color: var(--ink); font-weight: 700; }
 .newsroom-source-link, .newsroom-result-url { overflow-wrap: anywhere; font-family: var(--mono); font-size: 11px; }
