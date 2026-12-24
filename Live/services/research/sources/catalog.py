@@ -221,6 +221,8 @@ _SOURCES: dict[str, SourceDescriptor] = {
             ChartableSeries("DGS2", "2-Year Treasury Yield", "Rates", "D"),
             ChartableSeries("GDPC1", "Real GDP", "Growth", "Q"),
             ChartableSeries("INDPRO", "Industrial Production", "Growth", "M"),
+            ChartableSeries("BAA10Y", "Baa Corporate Spread over 10-Year Treasury", "Credit", "D"),
+            ChartableSeries("DRCCLACBS", "Credit Card Delinquency Rate", "Credit", "Q"),
         ),
         selected_by_default=True, route_priority=10,
         route_builder=_route_fred, hint_matcher=lambda query, ticker: any(word in query for word in ("inflation", "cpi", "pce", "rates", "fed", "jobs", "unemployment", "wages", "payroll", "gdp", "growth", "nipa")),
