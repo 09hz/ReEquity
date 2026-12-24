@@ -151,10 +151,24 @@ class DataCatalogStore:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA journal_mode=WAL")
+        # WAL lets readers through a write transaction but not other WRITERS, and a
+        # catalog scan now holds one connection for the whole walk. A backtest
+        # finishing mid-scan would hit "database is locked" after SQLite's 5s
+        # default; wait out a scan's commit batch instead of failing the run.
+        conn.execute("PRAGMA busy_timeout=20000")
         return conn
 
     @contextmanager
-    def session(self) -> Iterator[sqlite3.Connection]:
+    def session(self, conn: sqlite3.Connection | None = None) -> Iterator[sqlite3.Connection]:
+        """One transaction: committed on success, rolled back on any exception.
+
+        Given ``conn``, join the caller's session instead -- nothing is opened,
+        committed or closed here. Every method below takes ``conn`` for this, so
+        a scan can batch all its reads and writes into one transaction.
+        """
+        if conn is not None:
+            yield conn
+            return
         conn = self.connect()
         try:
             yield conn
@@ -168,7 +182,7 @@ class DataCatalogStore:
                 conn.execute(stmt)
             conn.commit()
 
-    def upsert_artifact(self, row: dict) -> None:
+    def upsert_artifact(self, row: dict, *, conn: sqlite3.Connection | None = None) -> None:
         cols = [
             "artifact_id", "artifact_type", "file_path", "file_name", "extension",
             "size_bytes", "sha256", "created_at", "modified_at", "indexed_at",
@@ -176,15 +190,15 @@ class DataCatalogStore:
             "tags_json", "metadata_json",
         ]
         updates = ",".join(f"{c}=excluded.{c}" for c in cols if c != "artifact_id")
-        with self.session() as conn:
+        with self.session(conn) as conn:
             conn.execute(
                 f"INSERT INTO data_artifacts ({','.join(cols)}) VALUES ({','.join('?' for _ in cols)}) "
                 f"ON CONFLICT(artifact_id) DO UPDATE SET {updates}",
                 [row.get(c, "") for c in cols],
             )
 
-    def upsert_json_preview(self, artifact_id: str, kind: str, keys: list[str], preview, error: str = "") -> None:
-        with self.session() as conn:
+    def upsert_json_preview(self, artifact_id: str, kind: str, keys: list[str], preview, error: str = "", *, conn: sqlite3.Connection | None = None) -> None:
+        with self.session(conn) as conn:
             conn.execute(
                 """
                 INSERT INTO artifact_json_payloads VALUES (?, ?, ?, ?, ?, ?)
@@ -198,8 +212,8 @@ class DataCatalogStore:
                 [artifact_id, kind, dumps(keys), dumps(preview), "preview_only", error],
             )
 
-    def upsert_csv_preview(self, artifact_id: str, headers: list[str], rows: int, cols: int, sample: list[dict], error: str = "", delimiter: str = ",") -> None:
-        with self.session() as conn:
+    def upsert_csv_preview(self, artifact_id: str, headers: list[str], rows: int, cols: int, sample: list[dict], error: str = "", delimiter: str = ",", *, conn: sqlite3.Connection | None = None) -> None:
+        with self.session(conn) as conn:
             conn.execute(
                 """
                 INSERT INTO artifact_csv_datasets VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -215,8 +229,8 @@ class DataCatalogStore:
                 [artifact_id, delimiter or ",", dumps(headers), int(rows), int(cols), dumps(sample), "preview_only", error],
             )
 
-    def upsert_markdown(self, artifact_id: str, doc: dict) -> None:
-        with self.session() as conn:
+    def upsert_markdown(self, artifact_id: str, doc: dict, *, conn: sqlite3.Connection | None = None) -> None:
+        with self.session(conn) as conn:
             conn.execute(
                 """
                 INSERT INTO markdown_documents VALUES (?, ?, ?, ?, ?, ?)
@@ -237,8 +251,8 @@ class DataCatalogStore:
                 ],
             )
 
-    def record_scan(self, result: dict) -> None:
-        with self.session() as conn:
+    def record_scan(self, result: dict, *, conn: sqlite3.Connection | None = None) -> None:
+        with self.session(conn) as conn:
             conn.execute(
                 """
                 INSERT INTO data_catalog_scan_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -259,7 +273,7 @@ class DataCatalogStore:
                 ],
             )
 
-    def artifact_fingerprints(self) -> dict[str, dict]:
+    def artifact_fingerprints(self, *, conn: sqlite3.Connection | None = None) -> dict[str, dict]:
         """Return one cheap row per catalogued file, keyed by relative path.
 
         The scanner uses this to decide whether a file still matches what the
@@ -273,7 +287,7 @@ class DataCatalogStore:
             "modified_at", "sha256", "source_module", "symbol", "theme",
             "tags_json",
         )
-        with self.session() as conn:
+        with self.session(conn) as conn:
             return {
                 row["file_path"]: {
                     "artifact_id": row["artifact_id"],
@@ -291,7 +305,7 @@ class DataCatalogStore:
                 )
             }
 
-    def preview_artifact_ids(self) -> dict[str, set[str]]:
+    def preview_artifact_ids(self, *, conn: sqlite3.Connection | None = None) -> dict[str, set[str]]:
         """artifact_ids that already have a preview row, by file extension.
 
         A fingerprint match alone is not enough to skip a file: the artifact
@@ -302,7 +316,7 @@ class DataCatalogStore:
         rebuild short of deleting the row by hand.
         """
         out: dict[str, set[str]] = {}
-        with self.session() as conn:
+        with self.session(conn) as conn:
             for extension, table in PREVIEW_TABLES.items():
                 out[extension] = {
                     row["artifact_id"]

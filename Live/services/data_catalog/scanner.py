@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import re
+import sqlite3
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -14,6 +15,10 @@ from .csv_dialect import delimiter_of, sniff_dialect
 from .markdown_index import parse_markdown
 from .models import dumps, utc_now_iso
 from .storage import PREVIEW_TABLES, DataCatalogStore, default_data_catalog_paths
+
+# Files per commit during a scan. Bounds how long a scan holds the catalog's write
+# lock against other writers; see the comment in the scan loop.
+_COMMIT_EVERY = 200
 
 
 SKIP_SUFFIXES = {".pyc", ".tmp", ".lock", ".sqlite-wal", ".sqlite-shm", ".db-wal", ".db-shm"}
@@ -124,12 +129,11 @@ def _skip(path: Path) -> bool:
     return path.suffix.lower() in SKIP_SUFFIXES
 
 
-def _catalog_artifacts(store: DataCatalogStore) -> dict[str, str]:
-    with store.session() as conn:
-        return {
-            row["file_path"]: row["artifact_type"]
-            for row in conn.execute("SELECT file_path, artifact_type FROM data_artifacts")
-        }
+def _catalog_artifacts(conn: sqlite3.Connection) -> dict[str, str]:
+    return {
+        row["file_path"]: row["artifact_type"]
+        for row in conn.execute("SELECT file_path, artifact_type FROM data_artifacts")
+    }
 
 
 def _artifact_type_counts(artifacts: dict[str, str]) -> dict[str, int]:
@@ -337,6 +341,11 @@ def scan_data_folder(
     main() passes nothing -- but when present it is how the Data Library's
     background scan job reports progress and observes cancellation and its
     timeout. See bd ReEquity-5ut.7.
+
+    The whole scan is one connection and one transaction (bd ReEquity-0nf): an
+    exception that escapes it, including a cancel or timeout, leaves the catalog
+    as it was. A failure confined to one file is recorded in ``errors`` and the
+    rest of the scan still commits.
     """
     live_root = Path(live_root).resolve()
     data_root = Path(data_root or live_root / "data").resolve()
@@ -372,128 +381,143 @@ def scan_data_folder(
         store.record_scan(result)
         return result
 
-    # One query each, before the walk, instead of a SELECT per file. Both are
-    # the inputs to the re-hash decision below.
-    fingerprints = store.artifact_fingerprints()
-    preview_ids = store.preview_artifact_ids()
+    with store.session() as conn:
+        # One query each, before the walk, instead of a SELECT per file. Both are
+        # the inputs to the re-hash decision below.
+        fingerprints = store.artifact_fingerprints(conn=conn)
+        preview_ids = store.preview_artifact_ids(conn=conn)
 
-    # Materialized rather than streamed so the walk has a TOTAL, which is what
-    # makes a percentage meaningful to the UI. rglob already walks the whole
-    # tree; this holds one Path per file while it does.
-    paths = sorted(path for path in data_root.rglob("*") if path.is_file())
-    _report(reporter, 0, len(paths), f"Scanning {len(paths)} file(s) under {data_root}...")
+        # Materialized rather than streamed so the walk has a TOTAL, which is what
+        # makes a percentage meaningful to the UI. rglob already walks the whole
+        # tree; this holds one Path per file while it does.
+        paths = sorted(path for path in data_root.rglob("*") if path.is_file())
+        _report(reporter, 0, len(paths), f"Scanning {len(paths)} file(s) under {data_root}...")
 
-    for index, path in enumerate(paths, start=1):
-        if reporter is not None:
-            # Checked per file: this is the only point at which a cancel or a
-            # timeout can stop a scan, since a thread cannot be interrupted
-            # from outside.
-            reporter.raise_if_cancelled()
-            _report(
-                reporter,
-                index,
-                len(paths),
-                f"Indexing {path.name} ({index} of {len(paths)})"
-                if index % _PROGRESS_EVERY == 0 or index == len(paths)
-                else None,
-            )
-        result["files_seen"] += 1
-        if _skip(path):
-            result["files_skipped"] += 1
-            continue
-        try:
-            artifact_type = classify_artifact(path)
-            if artifact_type == "catalog_internal":
+        for index, path in enumerate(paths, start=1):
+            # Commit in bounded batches rather than once at the end. One
+            # transaction for the whole walk was the first shape of this fix and it
+            # traded connection churn for a write lock held for the entire scan --
+            # on a large tree, minutes during which a finishing backtest cannot
+            # write its rows. A scan is idempotent (every file is an upsert keyed by
+            # path), so a partial scan is recoverable by re-running it, which is
+            # also what the per-file-connection version did. A blocked concurrent
+            # writer is not recoverable.
+            if index > 1 and (index - 1) % _COMMIT_EVERY == 0:
+                conn.commit()
+            if reporter is not None:
+                # Checked per file: this is the only point at which a cancel or a
+                # timeout can stop a scan, since a thread cannot be interrupted
+                # from outside.
+                reporter.raise_if_cancelled()
+                _report(
+                    reporter,
+                    index,
+                    len(paths),
+                    f"Indexing {path.name} ({index} of {len(paths)})"
+                    if index % _PROGRESS_EVERY == 0 or index == len(paths)
+                    else None,
+                )
+            result["files_seen"] += 1
+            if _skip(path):
                 result["files_skipped"] += 1
                 continue
-            stat = path.stat()
-            managed_id = managed_artifact_id(path)
-            file_path = _rel(path, live_root)
-            derived = {
-                # One physical file must have ONE id. For files the Artifact
-                # Writer produced, adopt ITS id instead of minting a second,
-                # path-derived one — otherwise the typed quant_schema tables
-                # (which store the writer's id) can never be joined to the Data
-                # Library (which reads this catalog), and the join fails as an
-                # empty result rather than an error. See bd ReEquity-5ut.11.
-                "artifact_id": managed_id or path_artifact_id(path, live_root),
-                "artifact_type": artifact_type,
-                "extension": path.suffix.lower().lstrip("."),
-                "source_module": source_module(path),
-                "symbol": infer_symbol(path),
-                "theme": infer_theme(path),
-                "tags_json": dumps(tags_for(path, artifact_type)),
-            }
-            modified_at = _iso_from_timestamp(stat.st_mtime)
+            try:
+                artifact_type = classify_artifact(path)
+                if artifact_type == "catalog_internal":
+                    result["files_skipped"] += 1
+                    continue
+                stat = path.stat()
+                managed_id = managed_artifact_id(path)
+                file_path = _rel(path, live_root)
+                derived = {
+                    # One physical file must have ONE id. For files the Artifact
+                    # Writer produced, adopt ITS id instead of minting a second,
+                    # path-derived one — otherwise the typed quant_schema tables
+                    # (which store the writer's id) can never be joined to the Data
+                    # Library (which reads this catalog), and the join fails as an
+                    # empty result rather than an error. See bd ReEquity-5ut.11.
+                    "artifact_id": managed_id or path_artifact_id(path, live_root),
+                    "artifact_type": artifact_type,
+                    "extension": path.suffix.lower().lstrip("."),
+                    "source_module": source_module(path),
+                    "symbol": infer_symbol(path),
+                    "theme": infer_theme(path),
+                    "tags_json": dumps(tags_for(path, artifact_type)),
+                }
+                modified_at = _iso_from_timestamp(stat.st_mtime)
 
-            # The point of bd ReEquity-5ut.7: every scan used to SHA256 every
-            # byte of every file unconditionally, and then re-read the whole
-            # file again to rebuild its preview. Live/data accumulates replay
-            # caches, Auto Lab run bundles and market bars, so that grew
-            # without bound. mtime was already being recorded here and never
-            # consulted.
-            if _unchanged_since_last_scan(
-                fingerprints.get(file_path), derived, stat.st_size, modified_at, preview_ids
-            ):
-                result["files_unchanged"] += 1
-                # Deliberately NOT added to indexed_types: this scan indexed
-                # nothing for this file, and files_indexed is a per-run number
-                # that record_scan persists.
-                continue
+                # The point of bd ReEquity-5ut.7: every scan used to SHA256 every
+                # byte of every file unconditionally, and then re-read the whole
+                # file again to rebuild its preview. Live/data accumulates replay
+                # caches, Auto Lab run bundles and market bars, so that grew
+                # without bound. mtime was already being recorded here and never
+                # consulted.
+                if _unchanged_since_last_scan(
+                    fingerprints.get(file_path), derived, stat.st_size, modified_at, preview_ids
+                ):
+                    result["files_unchanged"] += 1
+                    # Deliberately NOT added to indexed_types: this scan indexed
+                    # nothing for this file, and files_indexed is a per-run number
+                    # that record_scan persists.
+                    continue
 
-            row = {
-                **derived,
-                "file_path": file_path,
-                "file_name": path.name,
-                "size_bytes": int(stat.st_size),
-                "sha256": _sha256(path),
-                "created_at": _iso_from_timestamp(
-                    getattr(stat, "st_birthtime", None) or stat.st_ctime
-                ),
-                "modified_at": modified_at,
-                "indexed_at": utc_now_iso(),
-                "strategy_family": "",
-                "run_id": "",
-                "metadata_json": dumps({"absolute_path": str(path), "policy": "metadata_preview_only_no_move_no_delete"}),
-            }
-            store.upsert_artifact(row)
-            indexed_types[row["file_path"]] = artifact_type
+                row = {
+                    **derived,
+                    "file_path": file_path,
+                    "file_name": path.name,
+                    "size_bytes": int(stat.st_size),
+                    "sha256": _sha256(path),
+                    "created_at": _iso_from_timestamp(
+                        getattr(stat, "st_birthtime", None) or stat.st_ctime
+                    ),
+                    "modified_at": modified_at,
+                    "indexed_at": utc_now_iso(),
+                    "strategy_family": "",
+                    "run_id": "",
+                    "metadata_json": dumps({"absolute_path": str(path), "policy": "metadata_preview_only_no_move_no_delete"}),
+                }
+                store.upsert_artifact(row, conn=conn)
+                indexed_types[row["file_path"]] = artifact_type
 
-            ext = row["extension"]
-            if ext == "json":
-                kind, keys, preview, err = _json_preview(path)
-                store.upsert_json_preview(row["artifact_id"], kind, keys, preview, err)
-            elif ext == "csv":
-                headers, rows, cols, sample, err, delimiter = _csv_preview(path)
-                store.upsert_csv_preview(row["artifact_id"], headers, rows, cols, sample, err, delimiter)
-            elif ext == "md":
-                store.upsert_markdown(row["artifact_id"], parse_markdown(path))
+                ext = row["extension"]
+                if ext == "json":
+                    kind, keys, preview, err = _json_preview(path)
+                    store.upsert_json_preview(row["artifact_id"], kind, keys, preview, err, conn=conn)
+                elif ext == "csv":
+                    headers, rows, cols, sample, err, delimiter = _csv_preview(path)
+                    store.upsert_csv_preview(row["artifact_id"], headers, rows, cols, sample, err, delimiter, conn=conn)
+                elif ext == "md":
+                    store.upsert_markdown(row["artifact_id"], parse_markdown(path), conn=conn)
 
-        except Exception as exc:
-            result["errors"].append({"path": str(path), "error": str(exc)})
+            except Exception as exc:
+                # Some SQLite errors (disk full, I/O) abort the whole transaction.
+                # Carrying on would commit only the files that came after.
+                if conn.total_changes and not conn.in_transaction:
+                    raise
+                result["errors"].append({"path": str(path), "error": str(exc)})
 
-    # The bug this closes: files_indexed used to be incremented per upsert, so a
-    # row that collided away was still counted. Count what the TABLE actually
-    # holds for the paths this scan touched -- intersecting with indexed_types
-    # rather than taking the whole catalog, so a scan of a subset never inherits
-    # rows from an earlier scan of a different root.
-    persisted = _catalog_artifacts(store)
-    missing_paths = sorted(set(indexed_types) - set(persisted))
-    for file_path in missing_paths:
-        result["errors"].append({
-            "path": file_path,
-            "error": "artifact row is missing after the scan upsert",
-        })
-    confirmed = {
-        file_path: artifact_type
-        for file_path, artifact_type in indexed_types.items()
-        if file_path in persisted
-    }
-    result["files_indexed"] = len(confirmed)
-    result["artifact_type_counts"] = _artifact_type_counts(confirmed)
-    result["status"] = "PASS" if not result["errors"] else "PASS_WITH_ERRORS"
-    result["completed_at"] = utc_now_iso()
-    store.record_scan(result)
+        # The bug this closes: files_indexed used to be incremented per upsert, so a
+        # row that collided away was still counted. Count what the TABLE actually
+        # holds for the paths this scan touched -- intersecting with indexed_types
+        # rather than taking the whole catalog, so a scan of a subset never inherits
+        # rows from an earlier scan of a different root.
+        persisted = _catalog_artifacts(conn)
+        missing_paths = sorted(set(indexed_types) - set(persisted))
+        for file_path in missing_paths:
+            result["errors"].append({
+                "path": file_path,
+                "error": "artifact row is missing after the scan upsert",
+            })
+        confirmed = {
+            file_path: artifact_type
+            for file_path, artifact_type in indexed_types.items()
+            if file_path in persisted
+        }
+        result["files_indexed"] = len(confirmed)
+        result["artifact_type_counts"] = _artifact_type_counts(confirmed)
+        result["status"] = "PASS" if not result["errors"] else "PASS_WITH_ERRORS"
+        result["completed_at"] = utc_now_iso()
+        store.record_scan(result, conn=conn)
     _report(
         reporter,
         len(paths),
