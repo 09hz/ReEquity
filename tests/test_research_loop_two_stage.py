@@ -159,16 +159,26 @@ def test_zero_signals_is_a_skip_not_a_real_evaluation(
 ):
     """A script that fires nothing must not become a 0-trade 'real' result.
 
-    mean_reversion_guarded's shipped defaults are provably non-firing (bd
-    ReEquity-7ti.7), which makes it the natural case for this. Recording it as
-    a scored rejection would file "tested and lost" evidence for a strategy
-    that never opened a position.
+    The example is CONSTRUCTED, not borrowed. This used to use
+    mean_reversion_guarded, whose shipped defaults were provably non-firing (bd
+    ReEquity-7ti.7) -- and then 7ti.7 was fixed, which broke this test for a
+    reason that had nothing to do with the behaviour it protects. A test of "the
+    pipeline skips a zero-signal candidate" must not depend on some shipped
+    family happening to be broken; an rsi_entry of 1 can never be reached by a
+    bounded oscillator, so this candidate is non-firing by construction and
+    stays that way no matter how the defaults are tuned.
     """
+    import dataclasses
+
+    base = candidates["mean_reversion_guarded"]
+    candidate = dataclasses.replace(
+        base,
+        parameters={**base.parameters, "rsi_entry": 1, "rsi_exit": 2},
+    )
+
     adapter = SafeBackTestEngineAdapter(config.repo_root)
 
-    evaluation, attempts = adapter.evaluate_candidate(
-        config, candidates["mean_reversion_guarded"]
-    )
+    evaluation, attempts = adapter.evaluate_candidate(config, candidate)
 
     assert evaluation is None, (
         "a zero-signal candidate produced an evaluation; it will be scored and "
