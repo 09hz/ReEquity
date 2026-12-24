@@ -61,27 +61,24 @@ def upsert_symbol(
 ) -> str:
     symbol = symbol.upper().strip()
     now = utc_now()
-    if _is_postgres(db):
-        sql = """
+    mark, json_mark = ("%s", "%s::jsonb") if _is_postgres(db) else ("?", "?")
+    # A missing name or exchange keeps what is stored: the reference file is
+    # optional, and its absence on a later run is not news about the symbol.
+    # created_at is left out of the update so it records the first sighting.
+    sql = f"""
         INSERT INTO symbols
             (symbol, name, asset_type, exchange, currency, sector, industry, active, metadata_json, created_at, updated_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s)
+        VALUES ({mark},{mark},{mark},{mark},{mark},{mark},{mark},{mark},{json_mark},{mark},{mark})
         ON CONFLICT (symbol) DO UPDATE SET
-            name=EXCLUDED.name,
+            name=COALESCE(EXCLUDED.name, symbols.name),
             asset_type=EXCLUDED.asset_type,
-            exchange=EXCLUDED.exchange,
+            exchange=COALESCE(EXCLUDED.exchange, symbols.exchange),
             currency=EXCLUDED.currency,
             sector=EXCLUDED.sector,
             industry=EXCLUDED.industry,
             active=EXCLUDED.active,
             metadata_json=EXCLUDED.metadata_json,
             updated_at=EXCLUDED.updated_at
-        """
-    else:
-        sql = """
-        INSERT OR REPLACE INTO symbols
-            (symbol, name, asset_type, exchange, currency, sector, industry, active, metadata_json, created_at, updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)
         """
     _execute(db, sql, (symbol, name, asset_type, exchange, currency, sector, industry, active, _json(metadata), now, now))
     if commit:
