@@ -36,7 +36,13 @@ from services.research.dedupe import (
     titles_describe_one_story,
 )
 from services.research.evidence_coverage import analyze_evidence_coverage, coverage_to_markdown
-from services.research.news_feeds import FEEDS_ENV_VAR, FeedResult, NewsItem, fetch_default_news
+from services.research.news_feeds import (
+    FEEDS_ENV_VAR,
+    FeedResult,
+    NewsItem,
+    configured_feeds,
+    fetch_default_news,
+)
 
 PRESS_RELEASE = "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261214a.htm"
 
@@ -336,11 +342,18 @@ def test_one_press_release_on_every_built_in_feed_reads_as_one_story(monkeypatch
     install_fake_session(monkeypatch, lambda url: FakeResponse(rss(FED_HEADLINE)))
     result = fetch_default_news()
 
-    assert len(result.items) == 3          # three feeds answered, truthfully
-    assert len(result.stories) == 1        # one press release
-    assert len(result.stories[0].carried_by) == 3
+    # Derived, not literal: bd ReEquity-liz.4 added the BEA feed and would have
+    # broken a hard-coded 3 here. The invariant is "every feed answered
+    # truthfully, and all of those copies are ONE story", for however many
+    # publisher feeds ship -- not how many there are.
+    feed_count = len([feed for feed in configured_feeds() if feed["enabled"]])
+    assert feed_count >= 4, "the catalog lost its publisher feeds"
+
+    assert len(result.items) == feed_count   # every feed answered, truthfully
+    assert len(result.stories) == 1          # one press release
+    assert len(result.stories[0].carried_by) == feed_count
     assert result.to_dict()["story_count"] == 1
-    assert result.to_dict()["item_count"] == 3
+    assert result.to_dict()["item_count"] == feed_count
 
 
 def test_the_research_brief_counts_stories_and_names_the_carriers(monkeypatch):
