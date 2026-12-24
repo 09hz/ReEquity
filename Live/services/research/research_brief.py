@@ -49,6 +49,14 @@ class ResearchBrief:
                 lines.append(f"- **{title}** — {source} {published}".strip())
                 if url:
                     lines.append(f"  - URL: {url}")
+                carried_by = [str(n) for n in (item.get("carried_by") or []) if str(n).strip()]
+                if len(carried_by) > 1:
+                    # One story, several publishers. Said explicitly so a reader
+                    # (and the AI prompt) can tell corroboration from repetition.
+                    lines.append(
+                        f"  - Carried by {len(carried_by)} publishers: "
+                        + ", ".join(carried_by)
+                    )
 
         if self.feed_errors:
             # Report degraded coverage explicitly. Without this, a brief built
@@ -90,7 +98,10 @@ class ResearchBriefBuilder:
             # appended as now()-stamped pseudo-items, so an outage became the
             # freshest "evidence" in the brief. See bd ReEquity-liz.1.
             fetched = fetch_default_news(per_feed=per_feed)
-            news = [item.to_dict() for item in fetched.items]
+            # `stories`, not `items`: one press release carried by the issuer, a
+            # wire and an aggregator is one piece of evidence, and the surviving
+            # row names all of its carriers. bd ReEquity-liz.5.
+            news = [item.to_dict() for item in fetched.stories]
             feed_errors = [err.to_dict() for err in fetched.errors]
 
         notes = [

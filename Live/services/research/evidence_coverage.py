@@ -4,6 +4,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from services.research.dedupe import collapse_duplicate_items
+
 
 @dataclass(frozen=True)
 class EvidenceRecommendation:
@@ -207,7 +209,27 @@ def _bucket_present(items: list[dict[str, Any]], bucket: dict[str, Any]) -> bool
 
 
 def analyze_evidence_coverage(items: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """Which evidence buckets are covered, and how much evidence there really is.
+
+    Counting items overstated corroboration: a press release syndicated across
+    four feeds read as four pieces of evidence. The counts are therefore
+    reported twice over, and the two names say which is which.
+
+    - ``input_item_count`` / ``source_like_item_count``: raw rows, unchanged in
+      meaning. A consumer asking "how many rows is the user holding" still gets
+      its answer here.
+    - ``story_count`` / ``source_like_story_count``: distinct stories, after
+      :func:`services.research.dedupe.collapse_duplicate_items`. This is the
+      honest measure of corroboration.
+
+    Bucket presence is deliberately still read off the raw rows: collapsing
+    keeps one representative per story, and a bucket token present only on a
+    collapsed duplicate's title must not silently stop counting as coverage.
+
+    See bd ReEquity-liz.5.
+    """
     clean_items = [item for item in (items or []) if isinstance(item, dict)]
+    stories = collapse_duplicate_items(clean_items)
     present = []
     missing = []
 
@@ -229,6 +251,9 @@ def analyze_evidence_coverage(items: list[dict[str, Any]] | None) -> dict[str, A
         "missing_keys": [item["key"] for item in missing],
         "source_like_item_count": sum(1 for item in clean_items if _is_source_like(item)),
         "input_item_count": len(clean_items),
+        "source_like_story_count": sum(1 for item in stories if _is_source_like(item)),
+        "story_count": len(stories),
+        "duplicate_item_count": len(clean_items) - len(stories),
     }
 
 
@@ -272,6 +297,18 @@ def recommendations_to_options(recommendations: list[dict[str, Any]] | None) -> 
 
 def coverage_to_markdown(coverage: dict[str, Any], recommendations: list[dict[str, Any]] | None = None) -> str:
     lines = ["## Evidence Coverage", ""]
+
+    items = coverage.get("input_item_count")
+    stories = coverage.get("story_count")
+    if isinstance(items, int) and isinstance(stories, int):
+        # "5 items, 2 stories" is a different claim from "5 items", and the
+        # brief is where the difference has to be visible. bd ReEquity-liz.5.
+        line = f"- Evidence volume: {items} item(s), {stories} distinct story/stories"
+        duplicates = items - stories
+        if duplicates > 0:
+            line += f" ({duplicates} syndicated duplicate(s) collapsed)"
+        lines.extend([line, ""])
+
     for item in coverage.get("present", []):
         lines.append(f"- {item.get('label')}: present")
     for item in coverage.get("missing", []):

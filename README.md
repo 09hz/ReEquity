@@ -146,6 +146,14 @@ REEQUITY_NEWS_FEEDS=[{"key":"bls_latest","poll_minutes":60},{"key":"sec_press","
 A mistake in the list raises an error naming the problem; the app does not fall
 back to the built-in feeds.
 
+Adding a feed that republishes someone else's stories does not inflate your
+evidence. Items are matched on canonical URL (tracking parameters, fragments,
+trailing slashes, host case and redirect wrappers are ignored) and then on
+headline similarity, and duplicates are **collapsed, not dropped**: the
+surviving item lists every publisher that carried it in `carried_by`, so "one
+story, carried by four publishers" stays readable as exactly that. Evidence
+coverage reports item count and story count as separate numbers.
+
 ## Research and backtest
 
 One capability, several surfaces.
