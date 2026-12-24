@@ -91,10 +91,8 @@ def normalize_source_name(source_name: str | None) -> str:
         "bureau of economic analysis": "BEA",
         "bea.gov": "BEA",
         "federal reserve": "Federal Reserve",
-        "treasury": "Treasury",
         "us treasury": "Treasury",
         "census": "Census",
-        "worldbank": "World Bank",
         "world bank": "World Bank",
         "newsapi": "news_api",
     }
