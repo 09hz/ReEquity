@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
@@ -14,6 +14,7 @@ from typing import Any, Callable
 from xml.etree import ElementTree as ET
 
 from services.net import http_client
+from services.research.dedupe import collapse_duplicate_items
 from services.research.http_identity import research_headers
 from services.research.sources import all_sources, get as get_source
 
@@ -25,6 +26,11 @@ class NewsItem:
     url: str = ""
     published: str = ""
     summary: str = ""
+    #: Every publisher that carried this story, oldest-seen first. One entry for
+    #: an item as fetched; several once duplicates across feeds are collapsed
+    #: into it. Typed, so a reader can count corroboration instead of parsing
+    #: prose. See services.research.dedupe.
+    carried_by: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -68,11 +74,27 @@ class FeedResult:
     def ok(self) -> bool:
         return not self.errors
 
+    @property
+    def stories(self) -> list[NewsItem]:
+        """``items`` with syndicated repeats collapsed — one entry per story.
+
+        ``items`` stays the raw per-feed fetch, because "how many items did the
+        feeds return" is a real question about the feeds. ``stories`` is what
+        anyone counting *evidence* wants: a press release carried by the issuer,
+        a wire and an aggregator is one story, and the surviving item's
+        ``carried_by`` names all three. See bd ReEquity-liz.5.
+        """
+        return collapse_duplicate_items(self.items)
+
     def to_dict(self) -> dict[str, Any]:
+        stories = self.stories
         return {
             "items": [i.to_dict() for i in self.items],
+            "stories": [i.to_dict() for i in stories],
             "errors": [e.to_dict() for e in self.errors],
             "feeds_attempted": len(self.items) + len(self.errors),
+            "item_count": len(self.items),
+            "story_count": len(stories),
             "ok": self.ok,
         }
 
@@ -287,6 +309,10 @@ def fetch_default_news(
     NEVER mixed into ``items``: a timestamped "Feed unavailable" pseudo-item
     used to be appended to the results list, which made an outage look like the
     freshest evidence in the set. See bd ReEquity-liz.1.
+
+    ``items`` is the raw per-feed fetch. Callers that count evidence want
+    :attr:`FeedResult.stories`, where one story syndicated across several feeds
+    is one entry naming all of its publishers. See bd ReEquity-liz.5.
     """
     items: list[NewsItem] = []
     errors: list[FeedError] = []

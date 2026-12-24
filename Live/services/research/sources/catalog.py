@@ -117,13 +117,6 @@ def _sec_links(planned, relevance: str, reason: str):
     return [ResearchLink(f"SEC EDGAR search: {planned.normalized}", "SEC EDGAR", f"https://www.sec.gov/edgar/search/#/q={short_query}", "official-search", "SEC EDGAR filing search. Best when the query includes a company/ticker/filing topic.", "manual-search", True, {"selectable": True})]
 
 
-def _news_links(planned, relevance: str, reason: str):
-    from services.research.search_links import ResearchLink, _q
-
-    short_query = _q(planned.normalized)
-    return [ResearchLink(f"Google News search: {planned.normalized}", "Google News", f"https://news.google.com/search?q={short_query}&hl=en-US&gl=US&ceid=US:en", "news-search", "General news discovery. Verify important claims with primary/official sources.", "medium", metadata={"selectable": True})]
-
-
 def _imf_links(planned, relevance: str, reason: str):
     from services.research.search_links import ResearchLink, _q
 
@@ -185,10 +178,6 @@ def _route_sec(topics: set[str], name: str) -> tuple[str, str, bool]:
     if topics & {"company", "filings"}:
         return "high", "SEC EDGAR is relevant because the query appears to include a company, ticker, filing, or earnings context.", True
     return "skip", "SEC EDGAR is not usually relevant for macro-only topics unless a company/ticker/filing is included.", False
-
-
-def _route_news(topics: set[str], name: str) -> tuple[str, str, bool]:
-    return "high", "General economic news can provide current articles; verify important facts with primary sources.", True
 
 
 def _route_openalex(topics: set[str], name: str) -> tuple[str, str, bool]:
@@ -280,6 +269,12 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="GDP, income, spending, corporate profits and national accounts.",
         ai_use="Use for GDP/growth/income/spending context and longer-term economic framing.",
         requires_key=True, priority=15, link_builder=_bea_links, route_builder=_route_bea,
+        # Verified against live bytes 2026-12-24 (bd ReEquity-liz.4): 200,
+        # text/xml, 52 items, newest "Personal Income and Outlays, November
+        # 2026". Note the apps.bea.gov host -- www.bea.gov/rss.xml, the URL the
+        # bead proposed, is a 404 HTML page. The news feed is keyless even
+        # though the series fetch below is not.
+        feeds=(FeedSpec("bea_news", "BEA News Releases", "https://apps.bea.gov/rss/rss.xml"),),
         # BEA has no keyless path at all: with no key the series fetch raises
         # BeaSeriesError before sending anything, rather than returning an
         # empty series that charts as "BEA has no data" (slice B).
@@ -363,15 +358,33 @@ _SOURCES: dict[str, SourceDescriptor] = {
         priority=60, link_builder=_wef_links, route_builder=_route_global,
         route_priority=100,
     ),
+    # NOT a publisher: a category. "General Economic News" has no masthead, so
+    # nothing arriving through it can be identified as anything better than
+    # AGGREGATOR -- it could never report "this came from the Federal Reserve".
+    # Its Google News link builder, its route and its news.google.com homepage
+    # are therefore gone (bd ReEquity-liz.4), and with no link_builder and no
+    # fetch it can be neither routed nor preselected. News reaches the Newsroom
+    # as FeedSpec rows on the PUBLISHERS' own descriptors (sec, bls, fed), where
+    # an item carries that publisher's authority.
+    #
+    # The key itself stays because it is still load-bearing: it is the publisher
+    # bucket a user names in REEQUITY_NEWS_FEEDS for a feed whose publisher the
+    # catalog does not know, and AGGREGATOR is the honest tier for exactly that
+    # -- "nobody has identified who published this". It also keeps the Google
+    # aliases resolving, so an item stored under the old route still normalizes
+    # to a key the catalog knows instead of falling through to the
+    # unknown-source fallback in search_links.
     "news": SourceDescriptor(
         key="news", display_name="General Economic News", category="news",
         authority=SourceAuthority.AGGREGATOR,
-        homepage_url="https://news.google.com/",
-        description="Current news discovery for economic topics; verify claims with primary sources.",
-        ai_use="Use for current article discovery, then verify important claims with primary sources.",
+        # No page of its own: a category has no homepage. Empty, not a
+        # plausible-looking stand-in.
+        homepage_url="",
+        description="Publisher bucket for self-configured news feeds whose publisher is not in the catalog. Items arriving through it are unattributed.",
+        ai_use="Treat anything under this bucket as unattributed context and confirm it against a primary or official source.",
         aliases=("google", "google_news", "general_news"), priority=70,
-        link_builder=_news_links, route_builder=_route_news,
-        selector_label="General Economic News", selected_by_default=True,
+        selector_label="General Economic News",
+        enabled_by_default=False, selected_by_default=False,
         route_priority=70,
     ),
     # Fetch-only and explicit-request-only. A scholarly index supplies

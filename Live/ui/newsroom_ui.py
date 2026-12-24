@@ -19,7 +19,11 @@ def _load_source_cards() -> list[Any]:
                 children=[
                     html.Div([html.Div(source.display_name, className="newsroom-source-name"), html.Div([html.Span(source.category, className="newsroom-badge"), html.Span(authority, className=f"newsroom-badge newsroom-authority-{authority}")], className="newsroom-source-badges")], className="newsroom-source-card-top"),
                     html.Div(source.description, className="newsroom-source-desc"),
-                    html.A("Open source", href=source.homepage_url, target="_blank", className="newsroom-source-link"),
+                    # A source may have no page of its own -- the generic news
+                    # bucket is a category, not a publisher (bd ReEquity-liz.4).
+                    # An <a href=""> would reload the app, so offer no link at
+                    # all rather than a dead one.
+                    *([html.A("Open source", href=source.homepage_url, target="_blank", className="newsroom-source-link")] if source.homepage_url else []),
                 ],
             )
         )

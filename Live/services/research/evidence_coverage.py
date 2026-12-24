@@ -4,6 +4,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from services.research.dedupe import collapse_duplicate_items
+
 
 @dataclass(frozen=True)
 class EvidenceRecommendation:
@@ -80,7 +82,13 @@ BUCKETS: tuple[dict[str, Any], ...] = (
         "tokens": ("DCOILWTICO", "oil", "crude", "XLE", "geopolitical", "shipping", "sanctions", "energy risk"),
         "recommendations": (
             EvidenceRecommendation("rec-fred-dcoilwtico", "energy_geo", "FRED DCOILWTICO - WTI Crude Oil Price", "FRED", "official-data-recommendation", "high", "https://fred.stlouisfed.org/series/DCOILWTICO", "Official FRED source candidate for oil risk-premium proxy.", "DCOILWTICO WTI crude oil price"),
-            EvidenceRecommendation("rec-news-oil-geo", "energy_geo", "News search - oil geopolitical shipping sanctions risk", "News", "news-search-recommendation", "medium", "https://news.google.com/search?q=oil%20geopolitical%20shipping%20sanctions%20risk%20markets", "Review current news candidates for geopolitical/oil risk. Approve only sources that contain useful confirmed facts.", "oil geopolitical shipping sanctions market risk current quarter", "news"),
+            # A second row here recommended a news.google.com search for "oil
+            # geopolitical shipping sanctions risk" (bd ReEquity-liz.4). An
+            # aggregator search URL baked into source code recommends no
+            # publisher at all, and no registered publisher feed covers oil or
+            # geopolitics, so there is nothing honest to repoint it at. Removed
+            # rather than aimed at the nearest unrelated feed; the FRED oil
+            # series above still answers this bucket.
         ),
     },
     {
@@ -91,7 +99,12 @@ BUCKETS: tuple[dict[str, Any], ...] = (
             EvidenceRecommendation("rec-sec-nvda-guidance", "sector_guidance", "SEC / filings search - NVDA current-quarter guidance", "SEC EDGAR", "filing-search-recommendation", "medium", "https://www.sec.gov/edgar/search/#/q=NVDA%2520guidance", "Review filings/source candidates for NVDA current-quarter guidance.", "NVDA current quarter earnings guidance SEC filing", "filing"),
             EvidenceRecommendation("rec-sec-amd-guidance", "sector_guidance", "SEC / filings search - AMD current-quarter guidance", "SEC EDGAR", "filing-search-recommendation", "medium", "https://www.sec.gov/edgar/search/#/q=AMD%2520guidance", "Review filings/source candidates for AMD current-quarter guidance.", "AMD current quarter earnings guidance SEC filing", "filing"),
             EvidenceRecommendation("rec-sec-msft-guidance", "sector_guidance", "SEC / filings search - MSFT current-quarter guidance", "SEC EDGAR", "filing-search-recommendation", "medium", "https://www.sec.gov/edgar/search/#/q=MSFT%2520guidance", "Review filings/source candidates for MSFT current-quarter guidance.", "MSFT current quarter earnings guidance SEC filing", "filing"),
-            EvidenceRecommendation("rec-news-semiconductor-guidance", "sector_guidance", "News search - semiconductors AI demand current-quarter guidance", "News", "news-search-recommendation", "medium", "https://news.google.com/search?q=semiconductors%20AI%20demand%20current-quarter%20guidance%20NVDA%20AMD%20MSFT", "Review current news candidates for semiconductor/AI current-quarter guidance.", "semiconductors AI demand current quarter guidance NVDA AMD MSFT", "news"),
+            # A fourth row here recommended a news.google.com search for
+            # semiconductor guidance (bd ReEquity-liz.4). Company guidance is
+            # disclosed in filings, which the three SEC EDGAR rows above already
+            # recommend; the aggregator row added a URL with no publisher behind
+            # it. Removed rather than repointed.
+            EvidenceRecommendation("rec-sec-press-guidance", "sector_guidance", "SEC Press Releases feed - disclosure and enforcement items", "SEC EDGAR", "publisher-feed-recommendation", "medium", "https://www.sec.gov/news/pressreleases.rss", "The SEC's own press feed, a registered publisher feed in the catalog. Use for disclosure context around current-quarter guidance.", "SEC press releases current quarter guidance disclosure", "filing"),
         ),
     },
 )
@@ -207,7 +220,27 @@ def _bucket_present(items: list[dict[str, Any]], bucket: dict[str, Any]) -> bool
 
 
 def analyze_evidence_coverage(items: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """Which evidence buckets are covered, and how much evidence there really is.
+
+    Counting items overstated corroboration: a press release syndicated across
+    four feeds read as four pieces of evidence. The counts are therefore
+    reported twice over, and the two names say which is which.
+
+    - ``input_item_count`` / ``source_like_item_count``: raw rows, unchanged in
+      meaning. A consumer asking "how many rows is the user holding" still gets
+      its answer here.
+    - ``story_count`` / ``source_like_story_count``: distinct stories, after
+      :func:`services.research.dedupe.collapse_duplicate_items`. This is the
+      honest measure of corroboration.
+
+    Bucket presence is deliberately still read off the raw rows: collapsing
+    keeps one representative per story, and a bucket token present only on a
+    collapsed duplicate's title must not silently stop counting as coverage.
+
+    See bd ReEquity-liz.5.
+    """
     clean_items = [item for item in (items or []) if isinstance(item, dict)]
+    stories = collapse_duplicate_items(clean_items)
     present = []
     missing = []
 
@@ -229,6 +262,9 @@ def analyze_evidence_coverage(items: list[dict[str, Any]] | None) -> dict[str, A
         "missing_keys": [item["key"] for item in missing],
         "source_like_item_count": sum(1 for item in clean_items if _is_source_like(item)),
         "input_item_count": len(clean_items),
+        "source_like_story_count": sum(1 for item in stories if _is_source_like(item)),
+        "story_count": len(stories),
+        "duplicate_item_count": len(clean_items) - len(stories),
     }
 
 
@@ -272,6 +308,18 @@ def recommendations_to_options(recommendations: list[dict[str, Any]] | None) -> 
 
 def coverage_to_markdown(coverage: dict[str, Any], recommendations: list[dict[str, Any]] | None = None) -> str:
     lines = ["## Evidence Coverage", ""]
+
+    items = coverage.get("input_item_count")
+    stories = coverage.get("story_count")
+    if isinstance(items, int) and isinstance(stories, int):
+        # "5 items, 2 stories" is a different claim from "5 items", and the
+        # brief is where the difference has to be visible. bd ReEquity-liz.5.
+        line = f"- Evidence volume: {items} item(s), {stories} distinct story/stories"
+        duplicates = items - stories
+        if duplicates > 0:
+            line += f" ({duplicates} syndicated duplicate(s) collapsed)"
+        lines.extend([line, ""])
+
     for item in coverage.get("present", []):
         lines.append(f"- {item.get('label')}: present")
     for item in coverage.get("missing", []):
