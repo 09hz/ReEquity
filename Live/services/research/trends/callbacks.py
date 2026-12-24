@@ -1,0 +1,131 @@
+"""The Economic Trends figure and the one callback that fills the screen."""
+
+from __future__ import annotations
+
+import plotly.graph_objects as go
+from dash import Input, Output, State, html
+
+from services.research.series import EconomicSeries
+
+from .explorer import TrendRequest, TrendResult, load_trend
+from .registry import KNOWN_SERIES
+
+#: Fixed hue order, dark-surface steps. Never cycled: it also caps the chart.
+SERIES_COLORS = (
+    "#338ced", "#e76624", "#00a888", "#d28e05",
+    "#e24d8b", "#0aac23", "#9887ef", "#eb6263",
+)
+MAX_SERIES = len(SERIES_COLORS)
+
+_LABELS = {(choice.source_key, choice.series_id): choice.label for choice in KNOWN_SERIES}
+
+
+def option_value(source_key: str, series_id: str) -> str:
+    return f"{source_key}|{series_id}"
+
+
+def series_label(series: EconomicSeries) -> str:
+    title = series.title or _curated_title(series)
+    name = f"{series.source} {series.series_id}"
+    if title:
+        name = f"{name}: {title}"
+    return f"{name} (revised-latest, fetched {series.retrieved_at})"
+
+
+def _curated_title(series: EconomicSeries) -> str:
+    """The registry's label, for a source that returned no title."""
+    for (_, series_id), label in _LABELS.items():
+        if series_id == series.series_id:
+            return label
+    return ""
+
+
+def build_trend_figure(result: TrendResult | None = None) -> go.Figure:
+    """One shared y axis, deliberately: a second scale invites false correlation."""
+    figure = go.Figure()
+    series = result.series if result else ()
+    for item, color in zip(series, SERIES_COLORS):
+        figure.add_trace(
+            go.Scatter(
+                x=list(item.dates),
+                y=list(item.values),
+                mode="lines" if len(item.observations) > 1 else "markers",
+                name=series_label(item),
+                line={"width": 2, "color": color},
+                marker={"size": 8, "color": color},
+                hovertemplate=f"{item.source} {item.series_id}: %{{y:,.4~f}}<extra></extra>",
+            )
+        )
+    units = {item.units for item in series}
+    figure.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="#08080b",
+        plot_bgcolor="#08080b",
+        font={"color": "#f4f4f4"},
+        height=560,
+        margin={"l": 60, "r": 20, "t": 20, "b": 40},
+        showlegend=True,
+        legend={"orientation": "v", "x": 0, "y": -0.12, "yanchor": "top"},
+        hovermode="x unified",
+        xaxis={"gridcolor": "#343434"},
+        yaxis={"gridcolor": "#343434", "title": units.pop() if len(units) == 1 else ""},
+    )
+    return figure
+
+
+def render_trend(values, transform, window, *, fetch=None):
+    """Figure, series list, notes and errors for one press of Load."""
+    values = list(values or [])
+    if not values:
+        return build_trend_figure(), [], [], [html.Div("Select at least one series.")]
+
+    notes: list[str] = []
+    if len(values) > MAX_SERIES:
+        notes.append(f"Only the first {MAX_SERIES} selected series are loaded.")
+        values = values[:MAX_SERIES]
+
+    selections = tuple(tuple(value.split("|", 1)) for value in values)
+    result = load_trend(
+        TrendRequest(selections=selections, transform=transform, window=window), fetch=fetch
+    )
+
+    notes.extend(result.notes)
+    # Not conditional on item.units: FRED states none without an API key.
+    if len(result.series) > 1 and transform in ("level", "change", "rolling_mean"):
+        notes.append(
+            "These series share one axis. If their units differ, "
+            "use yoy, pct_change or index_to_100 to compare them."
+        )
+    listed = [
+        html.Div(
+            [
+                html.A(series_label(item), href=item.source_url, target="_blank",
+                       className="newsroom-source-link"),
+                html.Span(f" {item.units}" if item.units else ""),
+            ]
+        )
+        for item in result.series
+    ]
+    return (
+        build_trend_figure(result),
+        listed,
+        [html.Div(note) for note in notes],
+        [html.Div(error) for error in result.errors],
+    )
+
+
+def register_trends_callbacks(app) -> None:
+    @app.callback(
+        Output("trends-chart", "figure"),
+        Output("trends-series-list", "children"),
+        Output("trends-notes", "children"),
+        Output("trends-errors", "children"),
+        Input("trends-load", "n_clicks"),
+        State("trends-series", "value"),
+        State("trends-transform", "value"),
+        State("trends-window", "value"),
+        prevent_initial_call=True,
+    )
+    def show_trends(_clicks, values, transform, window):
+        # A cleared window box is None; 0 makes rolling_mean say why it cannot run.
+        return render_trend(values, transform, window if window is not None else 0)

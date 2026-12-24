@@ -61,6 +61,7 @@ from ui.tabs_ui import (
     build_watch_tab,
 )
 from ui.newsroom_ui import build_newsroom_tab
+from ui.trends_ui import build_trends_layout
 from ui.settings_ui import build_settings_tab
 from ui.auto_lab_ui import build_auto_lab_tab
 from ui.data_library_ui import build_data_library_layout
@@ -153,6 +154,13 @@ app.layout = html.Div(
                     children=[
                         build_newsroom_tab(),
                     ],
+                ),
+                dcc.Tab(
+                    label="Economic Trends",
+                    value="trends",
+                    className=screen_tab_class("trends"),
+                    selected_className="main-tab-selected",
+                    children=[build_trends_layout()],
                 ),
                 dcc.Tab(
                     label="Dashboard",
@@ -346,6 +354,11 @@ with STARTUP_HEALTH.guard("NEWSROOM"):
     from services.research.newsroom_callbacks import register_newsroom_callbacks
 
     register_newsroom_callbacks(app)
+
+with STARTUP_HEALTH.guard("ECONOMIC TRENDS"):
+    from services.research.trends.callbacks import register_trends_callbacks
+
+    register_trends_callbacks(app)
 
 with STARTUP_HEALTH.guard("NAVIGATION"):
     from ui.navigation import register_navigation_callbacks

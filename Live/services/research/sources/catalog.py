@@ -9,7 +9,7 @@ from services.research.series import (
     fetch_worldbank_series,
 )
 
-from .descriptor import SourceDescriptor
+from .descriptor import ChartableSeries, SourceDescriptor
 
 
 def _topics(planned: object) -> set[str]:
@@ -208,6 +208,18 @@ _SOURCES: dict[str, SourceDescriptor] = {
         # independent FRED fetchers grew in the first place. requires_key
         # above describes the richer API; the series path itself needs no key.
         fetch_series=fetch_fred_series,
+        series_catalog=(
+            ChartableSeries("CPIAUCSL", "Consumer Price Index", "Prices", "M"),
+            ChartableSeries("CPILFESL", "Core CPI", "Prices", "M"),
+            ChartableSeries("PCEPI", "PCE Price Index", "Prices", "M"),
+            ChartableSeries("UNRATE", "Unemployment Rate", "Labor", "M"),
+            ChartableSeries("PAYEMS", "Nonfarm Payrolls", "Labor", "M"),
+            ChartableSeries("FEDFUNDS", "Effective Federal Funds Rate", "Rates", "M"),
+            ChartableSeries("DGS10", "10-Year Treasury Yield", "Rates", "D"),
+            ChartableSeries("DGS2", "2-Year Treasury Yield", "Rates", "D"),
+            ChartableSeries("GDPC1", "Real GDP", "Growth", "Q"),
+            ChartableSeries("INDPRO", "Industrial Production", "Growth", "M"),
+        ),
         selected_by_default=True, route_priority=10,
         route_builder=_route_fred, hint_matcher=lambda query, ticker: any(word in query for word in ("inflation", "cpi", "pce", "rates", "fed", "jobs", "unemployment", "wages", "payroll", "gdp", "growth", "nipa")),
         hint_priority=10,
@@ -232,6 +244,14 @@ _SOURCES: dict[str, SourceDescriptor] = {
         # keyless v2 endpoint serves observations, so this needs no key even
         # though a registration key raises the daily quota.
         fetch_series=fetch_bls_series,
+        series_catalog=(
+            ChartableSeries("CUSR0000SA0", "CPI-U, All Items", "Prices", "M"),
+            ChartableSeries("CUSR0000SA0L1E", "CPI-U, Less Food and Energy", "Prices", "M"),
+            ChartableSeries("WPUFD4", "PPI, Final Demand", "Prices", "M"),
+            ChartableSeries("LNS14000000", "Unemployment Rate", "Labor", "M"),
+            ChartableSeries("CES0000000001", "Total Nonfarm Employment", "Labor", "M"),
+            ChartableSeries("CES0500000003", "Average Hourly Earnings", "Labor", "M"),
+        ),
         selected_by_default=True, route_priority=20,
         hint_matcher=lambda query, ticker: any(word in query for word in ("inflation", "cpi", "pce", "rates", "fed", "jobs", "unemployment", "wages", "payroll")),
         hint_priority=20,
@@ -246,6 +266,10 @@ _SOURCES: dict[str, SourceDescriptor] = {
         # BeaSeriesError before sending anything, rather than returning an
         # empty series that charts as "BEA has no data" (slice B).
         fetch_series=fetch_bea_series,
+        series_catalog=(
+            ChartableSeries("NIPA/T10101/1", "Real GDP, Percent Change (needs BEA key)", "Growth"),
+            ChartableSeries("NIPA/T10105/1", "GDP, Current Dollars (needs BEA key)", "Growth"),
+        ),
         selected_by_default=True, route_priority=30,
         hint_matcher=lambda query, ticker: any(word in query for word in ("inflation", "cpi", "pce", "rates", "fed", "gdp", "growth", "nipa")),
         hint_priority=30,
@@ -272,6 +296,9 @@ _SOURCES: dict[str, SourceDescriptor] = {
         # Fiscal Data only, never the yield-curve XML -- see treasury_series
         # for why one of the two was picked rather than both half-wired.
         fetch_series=fetch_treasury_series,
+        series_catalog=(
+            ChartableSeries("debt_to_penny", "Total Public Debt Outstanding", "Fiscal", "D"),
+        ),
     ),
     "imf": SourceDescriptor(
         key="imf", display_name="International Monetary Fund", selector_label="IMF",
@@ -294,6 +321,12 @@ _SOURCES: dict[str, SourceDescriptor] = {
         aliases=("world_bank",), priority=45, link_builder=_worldbank_links,
         # Keyless, paginated, newest-first; sorted ascending at the boundary.
         fetch_series=fetch_worldbank_series,
+        series_catalog=(
+            ChartableSeries("USA/NY.GDP.MKTP.CD", "United States GDP (current US$)", "Growth", "A"),
+            ChartableSeries("CHN/NY.GDP.MKTP.CD", "China GDP (current US$)", "Growth", "A"),
+            ChartableSeries("USA/FP.CPI.TOTL.ZG", "United States Inflation, Annual %", "Prices", "A"),
+            ChartableSeries("USA/SL.UEM.TOTL.ZS", "United States Unemployment, % of labor force", "Labor", "A"),
+        ),
         route_builder=_route_global, route_priority=90,
     ),
     "wef": SourceDescriptor(
