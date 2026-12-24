@@ -18,7 +18,7 @@ from __future__ import annotations
 from dash import Input, Output, State, dcc
 
 SCREEN_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("research", "Research", ("newsroom",)),
+    ("research", "Research", ("newsroom", "trends")),
     ("markets", "Markets", ("dashboard",)),
     ("backtest", "Backtest", ("watch", "auto-lab")),
     ("data", "Data", ("data-library", "experiments")),

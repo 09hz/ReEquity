@@ -44,12 +44,25 @@ def _no_hint(query: str, has_ticker: bool) -> bool:
 
 
 @dataclass(frozen=True)
+class ChartableSeries:
+    """One curated series a source can chart."""
+
+    series_id: str
+    label: str
+    group: str
+    frequency: str = ""  # publisher's release frequency, "" if unknown
+
+
+@dataclass(frozen=True)
 class SourceDescriptor:
     """One research source.
 
     link_builder -- given a query, produce search URLs a human can click.
     fetch        -- given a query, return evidence.
     fetch_series -- given a series id, return a charted economic series.
+    series_catalog -- CURATED EXAMPLES of series ids for ``fetch_series``, not
+                    the source's full catalogue. A user may still enter any
+                    series id the source accepts.
 
     ``fetch_series`` is NOT an adapter for ``has_adapter`` purposes. A source
     that can only hand back a series the user already named cannot answer a
@@ -79,6 +92,7 @@ class SourceDescriptor:
     link_builder: LinkBuilder | None = None
     fetch: EvidenceFetcher | None = None
     fetch_series: SeriesFetcher | None = None
+    series_catalog: tuple[ChartableSeries, ...] = field(default_factory=tuple)
     aliases: tuple[str, ...] = field(default_factory=tuple)
     requires_key: bool = False
     enabled_by_default: bool = True
