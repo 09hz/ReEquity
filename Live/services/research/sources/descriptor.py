@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Callable, Protocol
 if TYPE_CHECKING:
     from services.research.query_planner import PlannedQuery
     from services.research.series import EconomicSeries
+    from services.research.source_health import HealthCheck
 
 from services.research.evidence_row import EvidenceRow
 
@@ -71,6 +72,7 @@ class SourceDescriptor:
     link_builder -- given a query, produce search URLs a human can click.
     fetch        -- given a query, return evidence.
     fetch_series -- given a series id, return a charted economic series.
+    health_check -- how to ask whether the source answers and accepts its key.
     series_catalog -- CURATED EXAMPLES of series ids for ``fetch_series``, not
                     the source's full catalogue. A user may still enter any
                     series id the source accepts.
@@ -105,6 +107,7 @@ class SourceDescriptor:
     fetch: EvidenceFetcher | None = None
     fetch_series: SeriesFetcher | None = None
     series_catalog: tuple[ChartableSeries, ...] = field(default_factory=tuple)
+    health_check: HealthCheck | None = None
     aliases: tuple[str, ...] = field(default_factory=tuple)
     requires_key: bool = False
     enabled_by_default: bool = True

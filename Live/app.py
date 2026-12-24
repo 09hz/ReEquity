@@ -413,6 +413,11 @@ with STARTUP_HEALTH.guard("RESEARCH LOOP CONTROLS"):
     from services.research_loop.ui_callbacks import register_research_loop_callbacks
 
     register_research_loop_callbacks(app)
+
+with STARTUP_HEALTH.guard("SOURCE HEALTH"):
+    from services.research.source_health_callbacks import register_source_health_callbacks
+
+    register_source_health_callbacks(app)
 # =============================================================================
 # End subsystem callback registration
 # =============================================================================

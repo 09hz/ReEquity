@@ -190,12 +190,14 @@ class HttpClient:
         data: bytes | None = None,
         timeout: float | None = None,
         max_bytes: int | None = None,
+        cache: bool = True,
     ) -> HttpResponse:
         """Return a 2xx response or raise an :class:`HttpError`.
 
         ``timeout`` of ``None`` or a non-positive number means the default, not
         "wait forever". ``max_bytes`` reads only the start of the body and
-        bypasses the cache.
+        bypasses the cache, as does ``cache=False``: nothing is read from it or
+        stored in it, so the answer is the server's own.
         """
         # Imported here: services.research's package init imports modules that
         # import this one.
@@ -209,7 +211,9 @@ class HttpClient:
         if not timeout or timeout <= 0:
             timeout = DEFAULT_TIMEOUT_SECONDS
 
-        cacheable = method == "GET" and max_bytes is None and "Authorization" not in sent
+        cacheable = (
+            cache and method == "GET" and max_bytes is None and "Authorization" not in sent
+        )
         key = (url, str(sent.get("Accept", "")))
         entry = self._cache.get(key) if cacheable else None
         if entry is not None:

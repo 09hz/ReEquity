@@ -46,6 +46,8 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlencode
 
+from services.net import http_client
+
 from .models import REVISED_LATEST, EconomicSeries, Observation
 from .ordering import ascending
 from .transport import (
@@ -55,6 +57,7 @@ from .transport import (
     SeriesCache,
     SeriesFetchError,
     json_payload,
+    probe_url,
     read_url,
 )
 
@@ -85,6 +88,16 @@ _CACHE: SeriesCache[tuple[str, str, str, str], tuple[tuple[Observation, ...], di
 
 class BeaSeriesError(SeriesFetchError):
     """BEA is unusable for a series -- no key configured, or it returned none."""
+
+
+def probe_bea(api_key: str, *, timeout_seconds: float) -> http_client.HttpResponse:
+    """GetDataSetList, for the health check.
+
+    BEA's smallest metadata method: it needs the UserID and returns no
+    statistics.
+    """
+    params = {"UserID": api_key, "method": "GetDataSetList", "ResultFormat": "JSON"}
+    return probe_url(f"{API_URL}?{urlencode(params)}", timeout_seconds=timeout_seconds)
 
 
 def clear_bea_cache() -> None:
