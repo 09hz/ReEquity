@@ -9,7 +9,7 @@ from services.research.series import (
     fetch_worldbank_series,
 )
 
-from .descriptor import ChartableSeries, SourceDescriptor
+from .descriptor import ChartableSeries, SourceAuthority, SourceDescriptor
 
 
 def _topics(planned: object) -> set[str]:
@@ -198,6 +198,8 @@ def _route_global(topics: set[str], name: str) -> tuple[str, str, bool]:
 _SOURCES: dict[str, SourceDescriptor] = {
     "fred": SourceDescriptor(
         key="fred", display_name="FRED / Federal Reserve Bank of St. Louis", selector_label="FRED",
+        # A Reserve Bank service that mostly redistributes other agencies' statistics.
+        authority=SourceAuthority.OFFICIAL,
         category="macro_data", homepage_url="https://fred.stlouisfed.org/",
         description="Economic time series, rates, inflation, labor, credit and macro indicators.",
         ai_use="Use for macro backdrop, trend context, rate/inflation/labor series references.",
@@ -226,6 +228,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "sec": SourceDescriptor(
         key="sec", display_name="SEC EDGAR", category="company_filings",
+        authority=SourceAuthority.PRIMARY,
         homepage_url="https://www.sec.gov/edgar", description="Company filings, disclosures, 10-K, 10-Q, 8-K and ownership reports.",
         ai_use="Use for company-specific disclosure context, but do not assume live price impact.",
         aliases=("edgar", "sec_edgar"), priority=35, selector_label="SEC EDGAR",
@@ -236,6 +239,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "bls": SourceDescriptor(
         key="bls", display_name="U.S. Bureau of Labor Statistics", selector_label="BLS",
+        authority=SourceAuthority.PRIMARY,
         category="macro_data", homepage_url="https://www.bls.gov/",
         description="CPI, PPI, employment, unemployment, wages and labor statistics.",
         ai_use="Use for labor/inflation context and event risk around major releases.",
@@ -258,6 +262,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "bea": SourceDescriptor(
         key="bea", display_name="U.S. Bureau of Economic Analysis", selector_label="BEA",
+        authority=SourceAuthority.PRIMARY,
         category="macro_data", homepage_url="https://www.bea.gov/",
         description="GDP, income, spending, corporate profits and national accounts.",
         ai_use="Use for GDP/growth/income/spending context and longer-term economic framing.",
@@ -276,6 +281,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "fed": SourceDescriptor(
         key="fed", display_name="Federal Reserve", category="central_bank",
+        authority=SourceAuthority.PRIMARY,
         homepage_url="https://www.federalreserve.gov/",
         description="FOMC, monetary policy releases, speeches, reports and data.",
         ai_use="Use for policy-rate backdrop, central-bank communications and risk framing.",
@@ -287,6 +293,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "treasury": SourceDescriptor(
         key="treasury", display_name="U.S. Treasury Fiscal Data", selector_label="Treasury",
+        authority=SourceAuthority.PRIMARY,
         route_name="Treasury Fiscal Data",
         category="macro_data", homepage_url="https://fiscaldata.treasury.gov/",
         description="Treasury fiscal datasets and public debt data.",
@@ -302,6 +309,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "imf": SourceDescriptor(
         key="imf", display_name="International Monetary Fund", selector_label="IMF",
+        authority=SourceAuthority.OFFICIAL,
         category="global_macro", homepage_url="https://www.imf.org/",
         description="Global macro outlooks, financial stability, country data and reports.",
         ai_use="Use for global macro and cross-country economic context.",
@@ -315,6 +323,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "worldbank": SourceDescriptor(
         key="worldbank", display_name="World Bank", category="global_macro",
+        authority=SourceAuthority.OFFICIAL,
         homepage_url="https://www.worldbank.org/",
         description="Global development, rates, country and economic datasets.",
         ai_use="Use for country/macro backdrop and long-term economic context.",
@@ -331,6 +340,8 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "wef": SourceDescriptor(
         key="wef", display_name="World Economic Forum", selector_label="WEF",
+        # A private foundation: not a regulator, statistics agency, newsroom or aggregator.
+        authority=SourceAuthority.UNRATED,
         category="global_macro", homepage_url="https://www.weforum.org/",
         description="Global economic, geopolitical, technology and policy themes.",
         ai_use="Use only as high-level thematic context, not as primary market data.",
@@ -339,6 +350,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "news": SourceDescriptor(
         key="news", display_name="General Economic News", category="news",
+        authority=SourceAuthority.AGGREGATOR,
         homepage_url="https://news.google.com/",
         description="Current news discovery for economic topics; verify claims with primary sources.",
         ai_use="Use for current article discovery, then verify important claims with primary sources.",
@@ -354,6 +366,8 @@ _SOURCES: dict[str, SourceDescriptor] = {
     # when the user picks it. It has no link page to offer: no link_builder.
     "openalex": SourceDescriptor(
         key="openalex", display_name="OpenAlex", category="scholarly_literature",
+        # An index of works published elsewhere.
+        authority=SourceAuthority.AGGREGATOR,
         homepage_url="https://openalex.org/",
         description="Open index of scholarly works, authors, venues and citations.",
         ai_use="Use for published mechanism evidence; never as a source of current numeric values.",

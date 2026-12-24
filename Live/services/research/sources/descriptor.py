@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, Protocol
 
 if TYPE_CHECKING:
@@ -41,6 +42,16 @@ def _default_route(topics: set[str], name: str) -> tuple[str, str, bool]:
 
 def _no_hint(query: str, has_ticker: bool) -> bool:
     return False
+
+
+class SourceAuthority(str, Enum):
+    """What the publisher IS, not how useful the source is."""
+
+    PRIMARY = "primary"  # the issuer/regulator itself: SEC EDGAR, Fed, BLS
+    OFFICIAL = "official"  # official statistics or an exchange
+    ESTABLISHED = "established"  # a named publication with an editorial masthead
+    AGGREGATOR = "aggregator"  # republishes other people's reporting
+    UNRATED = "unrated"  # DEFAULT -- nobody has judged this source
 
 
 @dataclass(frozen=True)
@@ -89,6 +100,7 @@ class SourceDescriptor:
     homepage_url: str
     description: str
     ai_use: str
+    authority: SourceAuthority = SourceAuthority.UNRATED
     link_builder: LinkBuilder | None = None
     fetch: EvidenceFetcher | None = None
     fetch_series: SeriesFetcher | None = None
