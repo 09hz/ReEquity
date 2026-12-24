@@ -9,7 +9,7 @@ from services.research.series import (
     fetch_worldbank_series,
 )
 
-from .descriptor import ChartableSeries, SourceAuthority, SourceDescriptor
+from .descriptor import ChartableSeries, FeedSpec, SourceAuthority, SourceDescriptor
 
 
 def _topics(planned: object) -> set[str]:
@@ -234,6 +234,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         homepage_url="https://www.sec.gov/edgar", description="Company filings, disclosures, 10-K, 10-Q, 8-K and ownership reports.",
         ai_use="Use for company-specific disclosure context, but do not assume live price impact.",
         aliases=("edgar", "sec_edgar"), priority=35, selector_label="SEC EDGAR",
+        feeds=(FeedSpec("sec_press", "SEC Press Releases", "https://www.sec.gov/news/pressreleases.rss"),),
         link_builder=_sec_links, route_builder=_route_sec,
         selected_by_default=True, route_priority=60,
         hint_matcher=lambda query, ticker: ticker or any(word in query for word in ("filing", "10-k", "10-q", "earnings", "sec")),
@@ -246,6 +247,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="CPI, PPI, employment, unemployment, wages and labor statistics.",
         ai_use="Use for labor/inflation context and event risk around major releases.",
         priority=20, link_builder=_bls_links, route_builder=_route_bls,
+        feeds=(FeedSpec("bls_latest", "BLS Latest Numbers", "https://www.bls.gov/feed/bls_latest.rss"),),
         # The one BLS timeseries fetch path (bd ReEquity-liz.11 slice B). The
         # keyless v2 endpoint serves observations, so this needs no key even
         # though a registration key raises the daily quota.
@@ -288,6 +290,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="FOMC, monetary policy releases, speeches, reports and data.",
         ai_use="Use for policy-rate backdrop, central-bank communications and risk framing.",
         aliases=("federalreserve", "frb", "federal_reserve"), priority=25,
+        feeds=(FeedSpec("federal_reserve_press", "Federal Reserve Press Releases", "https://www.federalreserve.gov/feeds/press_all.xml"),),
         link_builder=_fed_links, route_builder=_route_fed,
         selected_by_default=True, route_priority=40,
         hint_matcher=lambda query, ticker: any(word in query for word in ("inflation", "cpi", "pce", "rates", "fed")),
