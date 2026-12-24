@@ -144,7 +144,11 @@ class ReplayRangeJobManager(BackgroundJobManager):
 
         def _loader(req: ReplayRangeJobRequest, reporter: ReplayRangeJobReporter) -> dict[str, Any]:
             reporter.raise_if_cancelled()
-            reporter.set_progress(0, 1, f"Loading {req.symbol} {req.timeframe} replay range...")
+            days = replay_service.trading_days(req.start_date, req.end_date)
+            first_day = f": {days[0]} ({len(days)} trading day(s))" if days else ""
+            reporter.set_progress(
+                0, len(days), f"Loading {req.symbol} {req.timeframe} replay range{first_day}"
+            )
             result = replay_service.load_date_range(
                 symbol=req.symbol,
                 start_date=req.start_date,
@@ -152,6 +156,7 @@ class ReplayRangeJobManager(BackgroundJobManager):
                 timeframe=req.timeframe,
                 speed=req.speed,
                 force_refresh=req.force_refresh,
+                progress=lambda i, n, m: reporter.set_progress(i, n, m),
             )
             reporter.raise_if_cancelled()
             rows = 0
@@ -164,7 +169,7 @@ class ReplayRangeJobManager(BackgroundJobManager):
                     last = str(result["time"].iloc[-1])
             except Exception:
                 rows = 0
-            reporter.set_progress(1, 1, f"Loaded {rows:,} replay bars.")
+            reporter.set_progress(message=f"Loaded {rows:,} replay bars.")
             return {
                 "rows": rows,
                 "first": first,
