@@ -92,7 +92,7 @@ def build_research_autolab_panel(*args, **kwargs):
                                 "Run baseline vs macro overlay",
                                 id="autolab-run-comparison",
                                 n_clicks=0,
-                                className="newsroom-btn primary",
+                                className="newsroom-btn",
                             ),
                             html.Button(
                                 "Clear",
