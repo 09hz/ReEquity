@@ -32,7 +32,10 @@ MANUAL_SEARCH_URL_MARKERS = (
     "searchresults",
     "query/results",
     "fedsearch.org",
-    "news.google.com/search",
+    # "news.google.com/search" was listed here too until bd ReEquity-liz.4
+    # retired the Google News route. It was redundant on the day it was
+    # written: "/search", "search?" and "google.com/search" each already match
+    # that URL, so every remaining marker behaves exactly as before.
     "google.com/search",
     "site_search",
     "search_api_fulltext",
@@ -115,8 +118,8 @@ def is_manual_search_result(item: dict[str, Any]) -> bool:
         return True
 
     if any(marker in url for marker in MANUAL_SEARCH_URL_MARKERS):
-        # Google News is intentionally article discovery, but the search page itself
-        # should not be selectable as a research fact for the AI brief.
+        # A search page is an invitation to look, not a research fact: it stays
+        # visible for a human to click but is never selectable for the AI brief.
         return True
 
     # SEC/FiscalData generic pages are often useful entry points but weak evidence.

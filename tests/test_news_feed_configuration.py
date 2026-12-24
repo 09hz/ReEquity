@@ -21,6 +21,7 @@ from services.research.sources import get
 FED = "https://www.federalreserve.gov/feeds/press_all.xml"
 SEC = "https://www.sec.gov/news/pressreleases.rss"
 BLS = "https://www.bls.gov/feed/bls_latest.rss"
+BEA = "https://apps.bea.gov/rss/rss.xml"
 MINE = "https://mine.example/rss"
 
 RSS = (
@@ -61,14 +62,20 @@ class Clock:
 
 
 def test_without_user_config_the_built_ins_are_unchanged(transport):
+    # Deliberately an explicit snapshot, not derived from configured_feeds():
+    # this is the one assertion that says WHICH feeds ship, so deriving it from
+    # the registry would make it vacuous. Updated for bd ReEquity-liz.4, which
+    # added the BEA news feed (verified live: 200, 52 items) as part of
+    # replacing the Google News aggregator route with publisher feeds.
     feeds = {f["key"]: (f["source"], f["url"], f["enabled"]) for f in configured_feeds()}
     assert feeds == {
         "federal_reserve_press": ("Federal Reserve Press Releases", FED, True),
         "sec_press": ("SEC Press Releases", SEC, True),
         "bls_latest": ("BLS Latest Numbers", BLS, True),
+        "bea_news": ("BEA News Releases", BEA, True),
     }
     assert fetch_default_news().ok
-    assert sorted(requested(transport)) == sorted([FED, SEC, BLS])
+    assert sorted(requested(transport)) == sorted([FED, SEC, BLS, BEA])
 
 
 def test_each_built_in_hangs_off_its_publishers_descriptor():
@@ -158,11 +165,17 @@ def test_a_malformed_config_fails_loudly(monkeypatch, transport, raw, message):
 
 
 def test_both_call_sites_share_one_item_count(transport):
+    # The invariant is the per-feed CAP applying identically at both call sites,
+    # not how many feeds ship -- so the feed count is derived while the cap
+    # stays a literal. Before bd ReEquity-liz.4 this read "== 9" (3 feeds x 3),
+    # which made every new publisher feed look like a regression.
     for function in (fetch_rss_feed, fetch_default_news):
         default = inspect.signature(function).parameters["per_feed"].default
         assert default == DEFAULT_ITEMS_PER_FEED == 3
+    enabled = [feed for feed in configured_feeds() if feed["enabled"]]
+    assert len(enabled) >= 4, "the catalog lost its publisher feeds"
     assert len(fetch_rss_feed(MINE)) == 3
-    assert len(fetch_default_news().items) == 9
+    assert len(fetch_default_news().items) == DEFAULT_ITEMS_PER_FEED * len(enabled)
 
 
 def test_feed_fetches_are_revalidated_by_the_shared_client(monkeypatch):
@@ -178,6 +191,13 @@ def test_feed_fetches_are_revalidated_by_the_shared_client(monkeypatch):
     first = fetch_default_news()
     second = fetch_default_news()
 
-    assert [c["headers"].get("If-None-Match") for c in calls] == [None] * 3 + ['"v1"'] * 3
+    # The invariant is "no If-None-Match on the first pass, the stored ETag on
+    # the second", for however many feeds ship -- the feed count is incidental.
+    # Before bd ReEquity-liz.4 this hard-coded [None] * 3 + ['"v1"'] * 3.
+    feed_count = len([feed for feed in configured_feeds() if feed["enabled"]])
+    assert feed_count >= 4, "the catalog lost its publisher feeds"
+    assert [c["headers"].get("If-None-Match") for c in calls] == (
+        [None] * feed_count + ['"v1"'] * feed_count
+    )
     assert second.ok
     assert second.items == first.items
