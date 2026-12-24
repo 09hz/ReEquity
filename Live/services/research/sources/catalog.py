@@ -8,6 +8,12 @@ from services.research.series import (
     fetch_treasury_series,
     fetch_worldbank_series,
 )
+from services.research.source_health import (
+    BEA_HEALTH,
+    BLS_HEALTH,
+    FRED_HEALTH,
+    SEC_HEALTH,
+)
 
 from .descriptor import ChartableSeries, FeedSpec, SourceAuthority, SourceDescriptor
 
@@ -210,6 +216,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         # independent FRED fetchers grew in the first place. requires_key
         # above describes the richer API; the series path itself needs no key.
         fetch_series=fetch_fred_series,
+        health_check=FRED_HEALTH,
         series_catalog=(
             ChartableSeries("CPIAUCSL", "Consumer Price Index", "Prices", "M"),
             ChartableSeries("CPILFESL", "Core CPI", "Prices", "M"),
@@ -236,6 +243,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         aliases=("edgar", "sec_edgar"), priority=35, selector_label="SEC EDGAR",
         feeds=(FeedSpec("sec_press", "SEC Press Releases", "https://www.sec.gov/news/pressreleases.rss"),),
         link_builder=_sec_links, route_builder=_route_sec,
+        health_check=SEC_HEALTH,
         selected_by_default=True, route_priority=60,
         hint_matcher=lambda query, ticker: ticker or any(word in query for word in ("filing", "10-k", "10-q", "earnings", "sec")),
         hint_priority=50,
@@ -252,6 +260,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         # keyless v2 endpoint serves observations, so this needs no key even
         # though a registration key raises the daily quota.
         fetch_series=fetch_bls_series,
+        health_check=BLS_HEALTH,
         series_catalog=(
             ChartableSeries("CUSR0000SA0", "CPI-U, All Items", "Prices", "M"),
             ChartableSeries("CUSR0000SA0L1E", "CPI-U, Less Food and Energy", "Prices", "M"),
@@ -275,6 +284,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         # BeaSeriesError before sending anything, rather than returning an
         # empty series that charts as "BEA has no data" (slice B).
         fetch_series=fetch_bea_series,
+        health_check=BEA_HEALTH,
         series_catalog=(
             ChartableSeries("NIPA/T10101/1", "Real GDP, Percent Change (needs BEA key)", "Growth"),
             ChartableSeries("NIPA/T10105/1", "GDP, Current Dollars (needs BEA key)", "Growth"),

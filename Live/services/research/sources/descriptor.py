@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Callable, Protocol
 if TYPE_CHECKING:
     from services.research.query_planner import PlannedQuery
     from services.research.series import EconomicSeries
+    from services.research.source_health import HealthCheck
 
 from services.research.evidence_row import EvidenceRow
 
@@ -89,6 +90,7 @@ class SourceDescriptor:
     fetch_series -- given a series id, return a charted economic series.
     feeds        -- news feeds this publisher offers. Not an adapter either:
                     a feed cannot answer a query.
+    health_check -- how to ask whether the source answers and accepts its key.
     series_catalog -- CURATED EXAMPLES of series ids for ``fetch_series``, not
                     the source's full catalogue. A user may still enter any
                     series id the source accepts.
@@ -124,6 +126,7 @@ class SourceDescriptor:
     fetch_series: SeriesFetcher | None = None
     series_catalog: tuple[ChartableSeries, ...] = field(default_factory=tuple)
     feeds: tuple[FeedSpec, ...] = field(default_factory=tuple)
+    health_check: HealthCheck | None = None
     aliases: tuple[str, ...] = field(default_factory=tuple)
     requires_key: bool = False
     enabled_by_default: bool = True

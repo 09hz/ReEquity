@@ -44,6 +44,8 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from services.net import http_client
+
 from .models import REVISED_LATEST, EconomicSeries, Observation
 from .ordering import ascending, frequency_from_dates
 from .transport import (
@@ -53,6 +55,7 @@ from .transport import (
     SeriesCache,
     SeriesFetchError,
     json_payload,
+    probe_url,
     read_url,
 )
 
@@ -115,6 +118,24 @@ _CACHE: SeriesCache[tuple[str, int, int], dict[str, Any]] = SeriesCache(CACHE_MA
 
 class BlsSeriesError(SeriesFetchError):
     """BLS returned nothing usable for a series."""
+
+
+def probe_bls(api_key: str, *, timeout_seconds: float) -> http_client.HttpResponse:
+    """One series over the shortest useful window, for the health check.
+
+    The v2 timeseries call is how a registration key is presented. It costs one
+    query of the daily quota. POST keeps the key out of the URL.
+    """
+    year = datetime.now(timezone.utc).year
+    body = {"seriesid": ["LNS14000000"], "startyear": str(year - 1), "endyear": str(year)}
+    if api_key:
+        body["registrationkey"] = api_key
+    return probe_url(
+        BLS_API_URL,
+        timeout_seconds=timeout_seconds,
+        data=json.dumps(body).encode("utf-8"),
+        content_type="application/json",
+    )
 
 
 def clear_bls_cache() -> None:
