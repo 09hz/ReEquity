@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Callable, Optional
 
 import pandas as pd
 
@@ -79,6 +79,13 @@ class ReplayService:
             current = current + pd.Timedelta(days=1)
 
         return days
+
+    def trading_days(self, start_date, end_date) -> list[str]:
+        """ISO dates a range load will walk; one unit of load progress each."""
+        return [
+            day.date().isoformat()
+            for day in self._expected_trading_days_in_range(start_date, end_date)
+        ]
 
     def _validate_range_span(
         self,
@@ -557,6 +564,55 @@ class ReplayService:
     # ------------------------------------------------------------------
     # Multi-day replay
     # ------------------------------------------------------------------
+    def _load_range_day(
+        self,
+        symbol: str,
+        day: str,
+        load_timeframe: str,
+        force_refresh: bool,
+    ) -> pd.DataFrame | None:
+        """Bars for one day of a range load, or None if the day is skipped."""
+        is_one_min_source = self._is_one_min_timeframe(load_timeframe)
+
+        try:
+            hist = self.get_history(
+                symbol=symbol,
+                timeframe=load_timeframe,
+                replay_date=day,
+                force_refresh=force_refresh,
+            )
+        except Exception as exc:
+            print(f"[REPLAY RANGE] {symbol} {day}: load failed: {exc}", flush=True)
+            return None
+
+        if is_one_min_source:
+            day_bars = self._filter_regular_session(hist, day)
+        else:
+            # For native higher timeframes, especially daily bars, timestamps may be
+            # midnight or end-of-day rather than inside 09:30-16:00. Do not apply
+            # the one-minute regular-session filter because it can drop valid bars.
+            day_bars = self._normalize_replay_bars(hist)
+
+        if day_bars is None or day_bars.empty:
+            print(f"[REPLAY RANGE] {symbol} {day}: no regular-session bars.", flush=True)
+            return None
+
+        if is_one_min_source and self._is_historical_replay_date(day):
+            ok, reason = self._cache_is_complete_for_replay_day(day_bars, day)
+            if not ok:
+                print(
+                    f"[REPLAY RANGE] {symbol} {day}: incomplete session skipped: {reason}",
+                    flush=True,
+                )
+                return None
+
+        print(
+            f"[REPLAY RANGE] {symbol} {day}: collected {len(day_bars):,} bars "
+            f"first={day_bars['time'].iloc[0]} last={day_bars['time'].iloc[-1]}.",
+            flush=True,
+        )
+        return day_bars[OHLCV_COLUMNS].copy()
+
     def load_date_range(
         self,
         symbol: str,
@@ -565,6 +621,7 @@ class ReplayService:
         timeframe: str = "1 min",
         speed: Optional[float] = 1,
         force_refresh: bool = False,
+        progress: Callable[[int, int, str], None] | None = None,
     ) -> pd.DataFrame:
         """
         Load and stitch multiple weekday replay sessions into one active replay dataset.
@@ -576,6 +633,9 @@ class ReplayService:
             * The stitched DataFrame is installed into ReplayEngine, so visible_bars(),
               current_bar(), info(), the replay slider, paper trading, and backtests all
               read from the same multi-day dataset.
+            * progress(index, total, message), if given, is called once per
+              trading day after that day is collected or skipped. A range cache
+              hit calls it once, already complete.
         """
 
         symbol = self.market_data_provider.sanitize_symbol(symbol)
@@ -593,7 +653,7 @@ class ReplayService:
         if start.date() > today or end.date() > today:
             raise ValueError("Replay date range cannot include future dates.")
 
-        days = [day.date().isoformat() for day in self._expected_trading_days_in_range(start, end)]
+        days = self.trading_days(start, end)
 
         if not days:
             raise ValueError("No weekday trading days found in selected range.")
@@ -606,8 +666,6 @@ class ReplayService:
             load_timeframe = normalize_replay_timeframe(timeframe or "1 min")
         except Exception:
             load_timeframe = str(timeframe or "1 min").strip() or "1 min"
-
-        is_one_min_source = self._is_one_min_timeframe(load_timeframe)
 
         print(
             f"[REPLAY RANGE TIMEFRAME] symbol={symbol} selected={timeframe} "
@@ -674,49 +732,21 @@ class ReplayService:
                         f"{end.date().isoformat()} rows={len(stitched):,} {range_reason}",
                         flush=True,
                     )
+                    if progress is not None:
+                        progress(len(days), len(days), "Loaded range from cache.")
                     return stitched
 
         chunks: list[pd.DataFrame] = []
 
-        for day in days:
-            try:
-                hist = self.get_history(
-                    symbol=symbol,
-                    timeframe=load_timeframe,
-                    replay_date=day,
-                    force_refresh=force_refresh,
-                )
-            except Exception as exc:
-                print(f"[REPLAY RANGE] {symbol} {day}: load failed: {exc}", flush=True)
-                continue
+        for index, day in enumerate(days, start=1):
+            day_bars = self._load_range_day(symbol, day, load_timeframe, force_refresh)
+            if day_bars is not None:
+                chunks.append(day_bars)
 
-            if is_one_min_source:
-                day_bars = self._filter_regular_session(hist, day)
-            else:
-                # For native higher timeframes, especially daily bars, timestamps may be
-                # midnight or end-of-day rather than inside 09:30-16:00. Do not apply
-                # the one-minute regular-session filter because it can drop valid bars.
-                day_bars = self._normalize_replay_bars(hist)
-
-            if day_bars is None or day_bars.empty:
-                print(f"[REPLAY RANGE] {symbol} {day}: no regular-session bars.", flush=True)
-                continue
-
-            if is_one_min_source and self._is_historical_replay_date(day):
-                ok, reason = self._cache_is_complete_for_replay_day(day_bars, day)
-                if not ok:
-                    print(
-                        f"[REPLAY RANGE] {symbol} {day}: incomplete session skipped: {reason}",
-                        flush=True,
-                    )
-                    continue
-
-            print(
-                f"[REPLAY RANGE] {symbol} {day}: collected {len(day_bars):,} bars "
-                f"first={day_bars['time'].iloc[0]} last={day_bars['time'].iloc[-1]}.",
-                flush=True,
-            )
-            chunks.append(day_bars[OHLCV_COLUMNS].copy())
+            if progress is not None:
+                outcome = "skipped" if day_bars is None else "loaded"
+                upcoming = f"loading {days[index]}" if index < len(days) else "stitching bars"
+                progress(index, len(days), f"{day} {outcome} · {upcoming}")
 
         if not chunks:
             raise ValueError("No replay bars found for selected date range.")

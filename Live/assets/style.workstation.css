@@ -485,6 +485,8 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .replay-range-progress-status, .replay-range-progress-detail, .replay-range-progress-message { color: var(--ink-2); font-family: var(--mono); font-size: 12px; }
 .replay-range-progress-track { height: 7px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--black); overflow: hidden; }
 .replay-range-progress-fill { height: 100%; background: var(--accent); transition: width .15s linear; }
+.replay-range-progress-indeterminate { background-image: linear-gradient(45deg, var(--accent) 25%, transparent 25% 50%, var(--accent) 50% 75%, transparent 75%); background-size: 14px 14px; animation: replay-range-working .7s linear infinite; }
+@keyframes replay-range-working { to { background-position: 14px 0; } }
 
 /* Utilities */
 .hidden { display: none !important; }

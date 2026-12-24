@@ -382,72 +382,19 @@ def _replay_job_snapshot_to_store(snapshot):
     return data
 
 
-def _replay_job_display_percent(snapshot) -> float:
+def _replay_job_display_percent(snapshot) -> float | None:
+    """Percent of a replay range job the loader has actually completed.
+
+    None means nothing has been measured yet. The UI then shows no percentage:
+    elapsed time says nothing about how much of a range is loaded.
     """
-    Return a user-facing progress percent for background replay range jobs.
-
-    Patch 35b starts the slow ReplayService.load_date_range(...) call in a worker
-    thread. That loader currently reports only 0 -> 100 because ReplayService does
-    not yet expose per-day progress callbacks. This helper gives the Watch panel
-    a conservative heartbeat percent while the worker is running, then switches
-    to the real job percent whenever the manager reports progress.
-    """
-    try:
-        raw = float(getattr(snapshot, "percent", 0.0) or 0.0)
-    except Exception:
-        raw = 0.0
-
-    raw = max(0.0, min(100.0, raw))
-
-    try:
-        status = str(getattr(snapshot, "status", "") or "").lower().strip()
-    except Exception:
-        status = ""
-
-    if status == "succeeded":
+    if str(getattr(snapshot, "status", "") or "") == "succeeded":
         return 100.0
 
-    if status not in {"queued", "running"}:
-        return raw
+    if int(getattr(snapshot, "progress_current", 0) or 0) <= 0:
+        return None
 
-    # If a future ReplayService progress callback reports real progress, use it.
-    if raw > 0.0:
-        return raw
-
-    # Until then, show a safe heartbeat estimate so the UI does not look stuck.
-    try:
-        from datetime import datetime, timezone
-
-        started = (
-            getattr(snapshot, "started_at", None)
-            or getattr(snapshot, "created_at", None)
-        )
-
-        if started is None:
-            return 2.0
-
-        if isinstance(started, str):
-            text = started.strip()
-            if text.endswith("Z"):
-                text = text[:-1] + "+00:00"
-            started_dt = datetime.fromisoformat(text)
-        else:
-            started_dt = started
-
-        if getattr(started_dt, "tzinfo", None) is None:
-            started_dt = started_dt.replace(tzinfo=timezone.utc)
-
-        elapsed = max(
-            0.0,
-            (datetime.now(timezone.utc) - started_dt.astimezone(timezone.utc)).total_seconds(),
-        )
-
-        # Ramp to 92% over about 2 minutes and hold there until the real job
-        # completes. This is intentionally labelled as a heartbeat, not exact
-        # replay-bar progress.
-        return max(2.0, min(92.0, (elapsed / 120.0) * 92.0))
-    except Exception:
-        return 2.0
+    return max(0.0, min(100.0, float(getattr(snapshot, "percent", 0.0) or 0.0)))
 
 def _replay_job_progress_children(snapshot):
     if snapshot is None:
@@ -468,7 +415,6 @@ def _replay_job_progress_children(snapshot):
     except Exception:
         return ""
 
-    percent = max(0.0, min(100.0, percent))
     title = f"{symbol} {timeframe} replay range"
     dates = f"{start_date} {end_date}" if start_date or end_date else ""
 
@@ -484,7 +430,7 @@ def _replay_job_progress_children(snapshot):
     if status in {"queued", "running"} and current == 0 and total <= 1:
         detail_parts.append("background loader active")
     elif current or total:
-        detail_parts.append(f"{current}/{total}")
+        detail_parts.append(f"{current}/{total} days")
     if rows is not None and status == "succeeded":
         try:
             detail_parts.append(f"{int(rows):,} bars")
@@ -493,6 +439,20 @@ def _replay_job_progress_children(snapshot):
     if error and status in {"failed", "cancelled"}:
         detail_parts.append(str(error))
 
+    status_text = status if percent is None else f"{status} · {percent:.0f}%"
+
+    # An unmeasured job that is still active gets an animated "working" track;
+    # one that ended without measuring anything gets an empty one.
+    track_class = "replay-range-progress-track"
+    fill = None
+    if percent is not None:
+        fill = html.Div(
+            className="replay-range-progress-fill",
+            style={"width": f"{percent:.0f}%"},
+        )
+    elif status in {"queued", "running"}:
+        track_class += " replay-range-progress-indeterminate"
+
     return html.Div(
         className=f"replay-range-progress-box replay-range-progress-{status}",
         children=[
@@ -500,16 +460,10 @@ def _replay_job_progress_children(snapshot):
                 className="replay-range-progress-topline",
                 children=[
                     html.Span(title, className="replay-range-progress-title"),
-                    html.Span(f"{status} · {percent:.0f}%", className="replay-range-progress-status"),
+                    html.Span(status_text, className="replay-range-progress-status"),
                 ],
             ),
-            html.Div(
-                className="replay-range-progress-track",
-                children=html.Div(
-                    className="replay-range-progress-fill",
-                    style={"width": f"{percent:.0f}%"},
-                ),
-            ),
+            html.Div(className=track_class, children=fill),
             html.Div(message or "Working...", className="replay-range-progress-message"),
             html.Div(" · ".join(detail_parts), className="replay-range-progress-detail"),
         ],
@@ -1022,6 +976,8 @@ def register_callbacks(
                             snapshot = active_jobs[0]
                             store = _replay_job_snapshot_to_store(snapshot)
                             active_req = snapshot.request
+                            percent = _replay_job_display_percent(snapshot)
+                            percent_text = "" if percent is None else f" · {percent:.0f}%"
                             print(
                                 f"[REPLAY RANGE JOB ACTIVE] job_id={snapshot.job_id} "
                                 f"symbol={active_req.symbol} timeframe={active_req.timeframe} "
@@ -1032,8 +988,7 @@ def register_callbacks(
                                 (
                                     f"Replay range job already running for {active_req.symbol} "
                                     f"{active_req.start_date} -> {active_req.end_date} "
-                                    f"({active_req.timeframe}) · "
-                                    f"{_replay_job_display_percent(snapshot):.0f}%."
+                                    f"({active_req.timeframe}){percent_text}."
                                 ),
                                 no_update,
                                 no_update,
@@ -1248,8 +1203,12 @@ def register_callbacks(
         store = _replay_job_snapshot_to_store(snapshot)
 
         if snapshot.status in {"queued", "running"}:
+            percent = _replay_job_display_percent(snapshot)
+            label = "Replay range loading"
+            if percent is not None:
+                label += f": {percent:.0f}%"
             return (
-                f"Replay range loading: {_replay_job_display_percent(snapshot):.0f}% · {snapshot.message}",
+                f"{label} · {snapshot.message}",
                 "watch-loading-overlay",
                 no_update,
                 no_update,
