@@ -5,7 +5,6 @@ from pathlib import Path
 import sqlite3
 from typing import Any
 
-from .scanner import scan_data_folder
 from .storage import DataCatalogStore, default_data_catalog_paths
 
 
@@ -279,19 +278,24 @@ def get_artifact_preview(live_root: Path | None = None, artifact_id: str = "") -
     return "\n".join(header) + body
 
 
-def refresh_or_scan_catalog(
+def load_catalog_view(
     live_root: Path | None = None,
-    do_scan: bool = False,
     artifact_type: str = "",
     extension: str = "",
     search: str = "",
     limit: int = 100,
 ) -> dict[str, Any]:
+    """Read the catalog for the Data Library. Never scans.
+
+    This was ``refresh_or_scan_catalog(do_scan=...)``. The scanning half is
+    gone, not bypassed (bd ReEquity-5ut.7): with ``do_scan=True`` the whole walk
+    of ``Live/data`` ran synchronously on a Dash callback thread, with no
+    progress, no cancel and no timeout. Scans now go through
+    ``scan_job_manager.CatalogScanJobManager``, and the name no longer offers a
+    choice that should not exist on a callback path.
+    """
     live_root = find_live_root(live_root)
     store = ensure_catalog(live_root)
-    scan_result = None
-    if do_scan:
-        scan_result = scan_data_folder(live_root, store=store)
 
     artifacts = query_artifacts(
         live_root=live_root,
@@ -305,7 +309,6 @@ def refresh_or_scan_catalog(
     counts = store.counts()
 
     return {
-        "scan_result": scan_result,
         "artifacts": artifacts,
         "artifact_options": options,
         "filter_options": filters,

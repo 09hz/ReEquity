@@ -1,0 +1,665 @@
+{
+ "meta": {
+  "count": 68750,
+  "page": 1,
+  "per_page": 3
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W4210365901",
+   "doi": "https://doi.org/10.2307/2118513",
+   "display_name": "Inflation Persistence",
+   "publication_year": 1995,
+   "publication_date": "1995-02-01",
+   "cited_by_count": 1566,
+   "open_access": {
+    "is_oa": false,
+    "oa_status": "closed",
+    "oa_url": null,
+    "any_repository_has_fulltext": false
+   },
+   "primary_location": {
+    "id": "doi:10.2307/2118513",
+    "doi": "https://doi.org/10.2307/2118513",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.2307/2118513",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S203860005",
+     "display_name": "The Quarterly Journal of Economics",
+     "issn_l": "0033-5533",
+     "issn": [
+      "0033-5533",
+      "1531-4650"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "is_suspected_hijacked": false,
+     "listed_in": [
+      "abdc-a-star",
+      "anvur-class-a",
+      "anvur-scientific",
+      "cwts-core",
+      "ft50",
+      "jufo-3",
+      "norway-2",
+      "poland-200",
+      "russia-white-list-1",
+      "vabb-shw",
+      "xinrui-top"
+     ],
+     "host_organization": "https://openalex.org/P4310311648",
+     "host_organization_name": "Oxford University Press",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310311648",
+      "https://openalex.org/P4310311647"
+     ],
+     "host_organization_lineage_names": [
+      "Oxford University Press",
+      "University of Oxford"
+     ],
+     "type": "journal"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "The Quarterly Journal of Economics",
+    "raw_type": "journal-article"
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5109871638",
+      "display_name": "Jeffrey C. Fuhrer",
+      "type": null,
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "acted_on_behalf_of": [],
+     "institutions": [
+      {
+       "id": "https://openalex.org/I46510805",
+       "display_name": "Federal Reserve Bank of Boston",
+       "ror": "https://ror.org/01djrhs97",
+       "country_code": "US",
+       "type": "other",
+       "lineage": [
+        "https://openalex.org/I1317239608",
+        "https://openalex.org/I46510805"
+       ]
+      }
+     ],
+     "countries": [
+      "US"
+     ],
+     "is_corresponding": false,
+     "contributor_roles": [],
+     "raw_author_name": "Jeff Fuhrer",
+     "raw_affiliation_strings": [
+      "Federal Reserve Bank of Boston"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Federal Reserve Bank of Boston",
+       "institution_ids": [
+        "https://openalex.org/I46510805"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5108806365",
+      "display_name": "George R. Wayne Moore",
+      "type": null,
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "acted_on_behalf_of": [],
+     "institutions": [
+      {
+       "id": "https://openalex.org/I46510805",
+       "display_name": "Federal Reserve Bank of Boston",
+       "ror": "https://ror.org/01djrhs97",
+       "country_code": "US",
+       "type": "other",
+       "lineage": [
+        "https://openalex.org/I1317239608",
+        "https://openalex.org/I46510805"
+       ]
+      }
+     ],
+     "countries": [
+      "US"
+     ],
+     "is_corresponding": false,
+     "contributor_roles": [],
+     "raw_author_name": "George Moore",
+     "raw_affiliation_strings": [
+      "Federal Reserve Bank of Boston"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Federal Reserve Bank of Boston",
+       "institution_ids": [
+        "https://openalex.org/I46510805"
+       ]
+      }
+     ]
+    }
+   ],
+   "abstract_inverted_index": {
+    "This": [
+     0
+    ],
+    "paper": [
+     1
+    ],
+    "demonstrates": [
+     2
+    ],
+    "that": [
+     3,
+     57,
+     63
+    ],
+    "the": [
+     4,
+     7,
+     33,
+     70,
+     77
+    ],
+    "behavior": [
+     5
+    ],
+    "of": [
+     6,
+     11,
+     22
+    ],
+    "conventional": [
+     8,
+     71
+    ],
+    "Phelps-Taylor": [
+     9,
+     34
+    ],
+    "model": [
+     10
+    ],
+    "overlapping": [
+     12
+    ],
+    "wage": [
+     13
+    ],
+    "contracts": [
+     14
+    ],
+    "stands": [
+     15
+    ],
+    "in": [
+     16,
+     48
+    ],
+    "stark": [
+     17
+    ],
+    "contrast": [
+     18
+    ],
+    "with": [
+     19,
+     53
+    ],
+    "important": [
+     20
+    ],
+    "features": [
+     21
+    ],
+    "U.": [
+     23
+    ],
+    "S.": [
+     24
+    ],
+    "macro": [
+     25
+    ],
+    "data": [
+     26
+    ],
+    "for": [
+     27
+    ],
+    "inflation": [
+     28,
+     40
+    ],
+    "and": [
+     29
+    ],
+    "output.": [
+     30
+    ],
+    "In": [
+     31,
+     60
+    ],
+    "particular,": [
+     32
+    ],
+    "specification": [
+     35,
+     62
+    ],
+    "implies": [
+     36
+    ],
+    "far": [
+     37
+    ],
+    "too": [
+     38
+    ],
+    "little": [
+     39
+    ],
+    "persistence.": [
+     41
+    ],
+    "We": [
+     42
+    ],
+    "present": [
+     43
+    ],
+    "a": [
+     44,
+     61
+    ],
+    "new": [
+     45,
+     78
+    ],
+    "contracting": [
+     46,
+     72,
+     79
+    ],
+    "model,": [
+     47,
+     73
+    ],
+    "which": [
+     49
+    ],
+    "agents": [
+     50
+    ],
+    "are": [
+     51
+    ],
+    "concerned": [
+     52
+    ],
+    "relative": [
+     54
+    ],
+    "real": [
+     55
+    ],
+    "wages,": [
+     56
+    ],
+    "is": [
+     58
+    ],
+    "data-consistent.": [
+     59
+    ],
+    "nests": [
+     64
+    ],
+    "both": [
+     65
+    ],
+    "models,": [
+     66
+    ],
+    "we": [
+     67
+    ],
+    "resoundingly": [
+     68
+    ],
+    "reject": [
+     69,
+     76
+    ],
+    "but": [
+     74
+    ],
+    "cannot": [
+     75
+    ],
+    "model.": [
+     80
+    ]
+   },
+   "primary_topic": {
+    "id": "https://openalex.org/T10007",
+    "display_name": "Monetary Policy and Economic Impact",
+    "score": 0.9848999977111816,
+    "subfield": {
+     "id": "https://openalex.org/subfields/2000",
+     "display_name": "General Economics, Econometrics and Finance"
+    },
+    "field": {
+     "id": "https://openalex.org/fields/20",
+     "display_name": "Economics, Econometrics and Finance"
+    },
+    "domain": {
+     "id": "https://openalex.org/domains/2",
+     "display_name": "Social Sciences"
+    }
+   }
+  },
+  {
+   "id": "https://openalex.org/W2749168932",
+   "doi": "https://doi.org/10.1016/b978-0-444-53238-1.00009-0",
+   "display_name": "Inflation Persistence",
+   "publication_year": 2010,
+   "publication_date": "2010-01-01",
+   "cited_by_count": 193,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "https://www.bostonfed.org/-/media/Documents/Workingpapers/PDF/wp0914.pdf",
+    "any_repository_has_fulltext": true
+   },
+   "primary_location": {
+    "id": "doi:10.1016/b978-0-444-53238-1.00009-0",
+    "doi": "https://doi.org/10.1016/b978-0-444-53238-1.00009-0",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1016/b978-0-444-53238-1.00009-0",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S178222452",
+     "display_name": "Handbook of monetary economics",
+     "issn_l": "1573-4498",
+     "issn": [
+      "1573-4498",
+      "1875-5593"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "is_suspected_hijacked": false,
+     "listed_in": [
+      "cwts-core"
+     ],
+     "host_organization": "https://openalex.org/P4310320990",
+     "host_organization_name": "Elsevier BV",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310320990"
+     ],
+     "host_organization_lineage_names": [
+      "Elsevier BV"
+     ],
+     "type": "book series"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Handbook of Monetary Economics",
+    "raw_type": "book-chapter"
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5109871638",
+      "display_name": "Jeffrey C. Fuhrer",
+      "type": null,
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "acted_on_behalf_of": [],
+     "institutions": [
+      {
+       "id": "https://openalex.org/I46510805",
+       "display_name": "Federal Reserve Bank of Boston",
+       "ror": "https://ror.org/01djrhs97",
+       "country_code": "US",
+       "type": "other",
+       "lineage": [
+        "https://openalex.org/I1317239608",
+        "https://openalex.org/I46510805"
+       ]
+      }
+     ],
+     "countries": [
+      "US"
+     ],
+     "is_corresponding": true,
+     "contributor_roles": [],
+     "raw_author_name": "Jeffrey C. Fuhrer",
+     "raw_affiliation_strings": [
+      "Federal Reserve Bank of Boston"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Federal Reserve Bank of Boston",
+       "institution_ids": [
+        "https://openalex.org/I46510805"
+       ]
+      }
+     ]
+    }
+   ],
+   "abstract_inverted_index": null,
+   "primary_topic": {
+    "id": "https://openalex.org/T10007",
+    "display_name": "Monetary Policy and Economic Impact",
+    "score": 0.9994999766349792,
+    "subfield": {
+     "id": "https://openalex.org/subfields/2000",
+     "display_name": "General Economics, Econometrics and Finance"
+    },
+    "field": {
+     "id": "https://openalex.org/fields/20",
+     "display_name": "Economics, Econometrics and Finance"
+    },
+    "domain": {
+     "id": "https://openalex.org/domains/2",
+     "display_name": "Social Sciences"
+    }
+   }
+  },
+  {
+   "id": "https://openalex.org/W3021522846",
+   "doi": "https://doi.org/10.1016/s0304-3932(03)00036-9",
+   "display_name": "Imperfect credibility and inflation persistence",
+   "publication_year": 2003,
+   "publication_date": "2003-05-01",
+   "cited_by_count": 606,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "http://www.federalreserve.gov/pubs/feds/2001/200145/200145pap.pdf",
+    "any_repository_has_fulltext": true
+   },
+   "primary_location": {
+    "id": "doi:10.1016/s0304-3932(03)00036-9",
+    "doi": "https://doi.org/10.1016/s0304-3932(03)00036-9",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1016/s0304-3932(03)00036-9",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S6711363",
+     "display_name": "Journal of Monetary Economics",
+     "issn_l": "0304-3932",
+     "issn": [
+      "0304-3932",
+      "1873-1295"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "is_suspected_hijacked": false,
+     "listed_in": [
+      "abdc-a-star",
+      "anvur-class-a",
+      "anvur-scientific",
+      "cwts-core",
+      "erih-plus",
+      "jufo-3",
+      "norway-2",
+      "poland-200",
+      "russia-white-list-1",
+      "vabb-shw",
+      "xinrui-top"
+     ],
+     "host_organization": "https://openalex.org/P4310320990",
+     "host_organization_name": "Elsevier BV",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310320990"
+     ],
+     "host_organization_lineage_names": [
+      "Elsevier BV"
+     ],
+     "type": "journal"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Journal of Monetary Economics",
+    "raw_type": "journal-article"
+   },
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5011743476",
+      "display_name": "Christopher J. Erceg",
+      "type": null,
+      "orcid": null,
+      "observed_orcids": []
+     },
+     "acted_on_behalf_of": [],
+     "institutions": [
+      {
+       "id": "https://openalex.org/I2802905149",
+       "display_name": "Federal Reserve Board of Governors",
+       "ror": "https://ror.org/00v448643",
+       "country_code": "US",
+       "type": "government",
+       "lineage": [
+        "https://openalex.org/I1317239608",
+        "https://openalex.org/I2802905149"
+       ]
+      }
+     ],
+     "countries": [
+      "US"
+     ],
+     "is_corresponding": false,
+     "contributor_roles": [],
+     "raw_author_name": "Christopher J. Erceg",
+     "raw_affiliation_strings": [
+      "Federal Reserve Board, 20th and C Streets, N.W., Stop 70, Washington, DC 20551, USA"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Federal Reserve Board, 20th and C Streets, N.W., Stop 70, Washington, DC 20551, USA",
+       "institution_ids": [
+        "https://openalex.org/I2802905149"
+       ]
+      }
+     ]
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5045313082",
+      "display_name": "Andrew Levin",
+      "type": null,
+      "orcid": "https://orcid.org/0000-0002-1136-6900",
+      "observed_orcids": [
+       "https://orcid.org/0000-0002-1136-6900"
+      ]
+     },
+     "acted_on_behalf_of": [],
+     "institutions": [
+      {
+       "id": "https://openalex.org/I2802905149",
+       "display_name": "Federal Reserve Board of Governors",
+       "ror": "https://ror.org/00v448643",
+       "country_code": "US",
+       "type": "government",
+       "lineage": [
+        "https://openalex.org/I1317239608",
+        "https://openalex.org/I2802905149"
+       ]
+      }
+     ],
+     "countries": [
+      "US"
+     ],
+     "is_corresponding": true,
+     "contributor_roles": [],
+     "raw_author_name": "Andrew T. Levin",
+     "raw_affiliation_strings": [
+      "Federal Reserve Board, 20th and C Streets, N.W., Stop 70, Washington, DC 20551, USA"
+     ],
+     "raw_orcid": null,
+     "affiliations": [
+      {
+       "raw_affiliation_string": "Federal Reserve Board, 20th and C Streets, N.W., Stop 70, Washington, DC 20551, USA",
+       "institution_ids": [
+        "https://openalex.org/I2802905149"
+       ]
+      }
+     ]
+    }
+   ],
+   "abstract_inverted_index": null,
+   "primary_topic": {
+    "id": "https://openalex.org/T10007",
+    "display_name": "Monetary Policy and Economic Impact",
+    "score": 0.9932000041007996,
+    "subfield": {
+     "id": "https://openalex.org/subfields/2000",
+     "display_name": "General Economics, Econometrics and Finance"
+    },
+    "field": {
+     "id": "https://openalex.org/fields/20",
+     "display_name": "Economics, Econometrics and Finance"
+    },
+    "domain": {
+     "id": "https://openalex.org/domains/2",
+     "display_name": "Social Sciences"
+    }
+   }
+  }
+ ],
+ "group_by": []
+}

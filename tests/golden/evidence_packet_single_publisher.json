@@ -1,0 +1,90 @@
+{
+  "as_dict": {
+    "created_at": "2026-01-02T14:30:00+00:00",
+    "instructions": [
+      "Use only the evidence items in this packet for current facts.",
+      "Do not invent dates, prices, events, or source claims.",
+      "Separate confirmed facts from interpretation and trading implications.",
+      "Call out low-confidence or single-source claims.",
+      "Include the most relevant source links in the final answer."
+    ],
+    "items": [
+      {
+        "confidence": 0.37,
+        "highlights": [],
+        "raw": {
+          "publisher": "Research Desk",
+          "title": "First",
+          "url": "https://example.com/first",
+          "values": {}
+        },
+        "relevance": 0.0,
+        "source": {
+          "domain": "example.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Research Desk",
+          "source_type": "unknown",
+          "title": "Research Desk",
+          "url": "https://example.com/first"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "First",
+        "topics": [],
+        "validity": "medium",
+        "values": {}
+      },
+      {
+        "confidence": 0.37,
+        "highlights": [],
+        "raw": {
+          "publisher": "Research Desk",
+          "title": "Second",
+          "url": "https://example.com/second",
+          "values": {}
+        },
+        "relevance": 0.0,
+        "source": {
+          "domain": "example.com",
+          "primary": false,
+          "published_at": "",
+          "publisher": "Research Desk",
+          "source_type": "unknown",
+          "title": "Research Desk",
+          "url": "https://example.com/second"
+        },
+        "summary": "",
+        "tickers": [],
+        "title": "Second",
+        "topics": [],
+        "validity": "medium",
+        "values": {}
+      }
+    ],
+    "question": "What evidence supports the outlook?",
+    "symbol": "AAPL",
+    "topic": "earnings",
+    "warnings": [
+      "No primary or official source was included.",
+      "All evidence came from a single publisher/source; cross-checking is limited."
+    ]
+  },
+  "markdown": "# Research Analyst Evidence Packet\n\nQuestion: What evidence supports the outlook?\nSymbol: AAPL\nTopic: earnings\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Validity Warnings\n- No primary or official source was included.\n- All evidence came from a single publisher/source; cross-checking is limited.\n\n## Evidence Items\n1. First - Research Desk; type=unknown; secondary; relevance=0.00; confidence=0.37. [https://example.com/first]\n2. Second - Research Desk; type=unknown; secondary; relevance=0.00; confidence=0.37. [https://example.com/second]\n\n## Source Links\n1. Research Desk - First; type=unknown; url=https://example.com/first\n2. Research Desk - Second; type=unknown; url=https://example.com/second\n",
+  "source_links": [
+    {
+      "published_at": "",
+      "publisher": "Research Desk",
+      "source_type": "unknown",
+      "title": "First",
+      "url": "https://example.com/first"
+    },
+    {
+      "published_at": "",
+      "publisher": "Research Desk",
+      "source_type": "unknown",
+      "title": "Second",
+      "url": "https://example.com/second"
+    }
+  ]
+}

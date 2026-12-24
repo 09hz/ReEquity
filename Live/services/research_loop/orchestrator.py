@@ -99,7 +99,7 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("Auto Lab is the experiment worker. The target architecture is for this loop to call Auto Lab, BackTestEngine, walk-forward validation, and universe testing as worker tools.")
     lines.append("")
-    lines.append("Current v24.9.2 status: deterministic proxy evaluation is still active. This report is useful for testing the orchestration and scoring path, but it is not yet a real historical backtest.")
+    lines.append("Current status: deterministic proxy evaluation is active. This report is useful for testing the orchestration and scoring path, but it is not a real historical backtest.")
     lines.append("")
 
     lines.append("## Research gates")
@@ -200,11 +200,14 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
         lines.append("2. Generate a wider candidate set or revise gates.")
         lines.append("3. Prefer strategies with more trades, lower drawdown, and stronger universe pass rate.")
     lines.append("")
-    lines.append("## Next integration patch")
+    lines.append("## Evaluation approach")
     lines.append("")
-    lines.append("v24.9.3 — Real BackTestEngine Adapter")
-    lines.append("")
-    lines.append("The current loop is still using deterministic proxy scoring. The next integration should call the real BackTestEngine through a safe adapter, then store those real simulated backtest results in Quant Schema.")
+    lines.append(
+        "This evaluation uses deterministic proxy scoring, not the real "
+        "BackTestEngine. Treat the results as screening signals rather than "
+        "backtest performance; validate promising candidates with the real "
+        "simulator and walk-forward analysis before drawing performance conclusions."
+    )
     lines.append("")
     lines.append("## Safety note")
     lines.append("")

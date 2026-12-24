@@ -123,7 +123,74 @@ def _build_results(topic: str, sources: list[str] | None) -> list[dict[str, Any]
                 "fetched_at": datetime.now().isoformat(timespec="seconds"),
             })
 
+    results.extend(_fetched_source_results(topic, sources))
     return results
+
+
+def _fetched_source_results(topic: str, sources: list[str] | None) -> list[dict[str, Any]]:
+    """Cards from every explicitly requested source that has a ``fetch``.
+
+    Fetch-capable sources are opt-in: with no explicit selection nothing is
+    fetched here. A failed fetch becomes one non-selectable warning card.
+    """
+    if not isinstance(sources, (list, tuple)) or not sources:
+        return []
+    from services.research.query_planner import plan_query
+    from services.research.sources import get, normalize
+
+    planned = None
+    cards: list[dict[str, Any]] = []
+    for key in dict.fromkeys(normalize(source) for source in sources if str(source).strip()):
+        descriptor = get(key)
+        if descriptor is None or descriptor.fetch is None:
+            continue
+        if planned is None:
+            planned = plan_query(topic, selected_sources=sources)
+        fetched_at = datetime.now().isoformat(timespec="seconds")
+        try:
+            rows = descriptor.fetch(planned)
+        except Exception as exc:
+            cards.append({
+                "id": f"{key}-warning",
+                "title": f"{descriptor.display_name} evidence unavailable",
+                "source": descriptor.display_name,
+                "url": descriptor.homepage_url,
+                "summary": f"{descriptor.display_name} could not be fetched: {exc}",
+                "topic": topic,
+                "kind": f"{key}-warning",
+                "confidence": "low",
+                "needs_manual_search": False,
+                "selectable": False,
+                "metadata": {"connector": key, "error": str(exc)},
+                "fetched_at": fetched_at,
+            })
+            continue
+        for idx, row in enumerate(rows, start=1):
+            metadata = dict(row.metadata)
+            card = {
+                "id": f"{key}-{idx}",
+                "title": row.title,
+                "source": row.source_family,
+                "url": row.url,
+                "summary": str(metadata.get("abstract") or ""),
+                "published_at": str(metadata.get("published_at") or ""),
+                "topic": topic,
+                "kind": row.evidence_type,
+                "confidence": row.confidence,
+                "needs_manual_search": False,
+                "selectable": True,
+                "metadata": {
+                    **metadata,
+                    "source_family": row.source_family,
+                    "source_quality": row.source_quality,
+                    "row_id": row.row_id,
+                },
+                "fetched_at": row.fetched_at or fetched_at,
+            }
+            if row.values:
+                card["values"] = dict(row.values)
+            cards.append(card)
+    return cards
 
 
 def _confidence_is_low(item: dict[str, Any]) -> bool:
@@ -655,7 +722,7 @@ def _brief_markdown(brief: list[dict[str, Any]]) -> str:
     ]
     markdown = "\n".join(lines)
 
-    # v19.1 experimental router bridge: write structured EvidencePacket diagnostics
+    # v19.1 experimental router bridge: write RouterDiagnosticsPacket diagnostics
     # from selected Research Brief rows without changing current Analyst behavior.
     try:
         from pathlib import Path

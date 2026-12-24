@@ -6,6 +6,9 @@ from typing import Any, Mapping, Sequence
 from urllib.parse import urlparse
 import re
 
+from services.research.evidence_recency import parse_published_at, recency_profile, recency_weight
+from services.research.evidence_row import EvidenceRow
+
 
 OFFICIAL_DOMAINS = {
     "fred.stlouisfed.org", "api.stlouisfed.org", "bea.gov", "apps.bea.gov",
@@ -41,18 +44,24 @@ def _num(value: Any, default: float = 0.0) -> float:
 
 
 def _get(obj: Any, keys: Sequence[str], default: Any = None) -> Any:
+    """First present, non-empty field of ``obj`` among ``keys``.
+
+    A Mapping is read by key only: its attributes are its methods
+    (``dict.values``, ``dict.items``), never its data. Any other object is read
+    by attribute, but a callable is never a field value -- on a ``str`` every
+    attribute (``title``, ``upper``) is a bound method (bd ReEquity-i13).
+    """
+    if obj is None:
+        return default
+    is_mapping = isinstance(obj, Mapping)
     for key in keys:
         try:
-            if isinstance(obj, Mapping) and key in obj and obj.get(key) not in (None, ""):
-                return obj.get(key)
+            value = obj.get(key) if is_mapping else getattr(obj, key, None)
         except Exception:
-            pass
-        try:
-            value = getattr(obj, key)
-            if value not in (None, ""):
-                return value
-        except Exception:
-            pass
+            continue
+        if value in (None, "") or callable(value):
+            continue
+        return value
     return default
 
 
@@ -266,7 +275,20 @@ def _score_confidence(item: EvidenceItem) -> float:
 
 
 def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> EvidenceItem:
+    row: EvidenceRow | None = None
+    if isinstance(raw, EvidenceRow):
+        # A canonical row keeps summary/dates in metadata; look fields up on one
+        # merged mapping so the same key tuples apply as for dict inputs. The
+        # row's string confidence label is a different field from the item's
+        # float confidence score, so it is kept in raw but not looked up.
+        row = raw
+        row_dict = row.to_dict()
+        raw = {**row.metadata, **{k: v for k, v in row_dict.items() if k not in ("metadata", "confidence")}}
+
     source_obj = _get(raw, ("source", "source_info", "provider"), None)
+    # Newsroom cards carry the publisher as a plain string ("Reuters"); a string
+    # has no fields to look up, so it is the publisher name itself.
+    source_name = _text(source_obj) if isinstance(source_obj, str) else ""
     title = _text(_get(raw, ("title", "headline", "name", "series_title", "label"), "Untitled evidence item"))
     summary = _text(_get(raw, ("summary", "snippet", "description", "text", "body", "abstract", "note"), ""))
     url = _text(_get(raw, ("url", "link", "href", "source_url", "article_url"), ""))
@@ -275,7 +297,9 @@ def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> E
 
     publisher = _text(_get(raw, ("publisher", "source_name", "provider_name", "agency"), ""))
     if not publisher:
-        publisher = _text(_get(source_obj, ("name", "source_name", "publisher", "label", "title"), ""))
+        publisher = source_name or _text(_get(source_obj, ("name", "source_name", "publisher", "label", "title"), ""))
+    if not publisher and row is not None:
+        publisher = _text(row.source_family)
 
     published_at = _text(_get(raw, ("published_at", "published", "publication_date", "date", "updated_at", "observation_date", "filing_date"), ""))
     source_type = classify_source_type(publisher, url, _text(_get(raw, ("source_type", "type", "category"), "")))
@@ -338,7 +362,7 @@ def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> E
         highlights=highlights,
         tickers=tickers,
         topics=topics,
-        raw=dict(raw) if isinstance(raw, Mapping) else {},
+        raw=row.to_dict() if row is not None else dict(raw) if isinstance(raw, Mapping) else {},
     )
     item.relevance = max(item.relevance, _score_relevance(item, question, symbol))
     item.confidence = max(item.confidence, _score_confidence(item))
@@ -353,6 +377,44 @@ def normalize_research_item(raw: Any, question: str = "", symbol: str = "") -> E
     return item
 
 
+def _raw_field(item: EvidenceItem, key: str) -> str:
+    """``key`` from the item's raw input, else from its ``metadata`` dict --
+    Newsroom cards keep frequency/series_id/latest_date in metadata."""
+    value = _get(item.raw, (key,), None)
+    if value is None:
+        metadata = item.raw.get("metadata")
+        if isinstance(metadata, Mapping):
+            value = _get(metadata, (key,), None)
+    return _text(value)
+
+
+def _rank_key(item: EvidenceItem, now: datetime) -> tuple:
+    """Relevance scaled by source-aware freshness, then the old tie-breakers.
+
+    An undated item weighs 0, so when every item is undated the rank is
+    relevance * 0.5 and the order is exactly the pre-recency order. Weight and
+    is-dated come last so a dated item never ranks below an undated twin even
+    when its weight underflows to 0 (bd ReEquity-liz.2).
+    """
+    profile = recency_profile(
+        source_type=item.source.source_type,
+        kind=_raw_field(item, "evidence_type") or _raw_field(item, "kind"),
+        frequency=_raw_field(item, "frequency"),
+        series_id=_raw_field(item, "series_id"),
+    )
+    weight = recency_weight(item.source.published_at, profile, now=now)
+    is_dated = 1 if parse_published_at(item.source.published_at) is not None else 0
+    return (
+        item.relevance * (0.5 + 0.5 * weight),
+        item.relevance,
+        item.confidence,
+        1 if item.source.primary else 0,
+        1 if item.source.url else 0,
+        weight,
+        is_dated,
+    )
+
+
 class EvidencePacketBuilder:
     def build(
         self,
@@ -361,7 +423,9 @@ class EvidencePacketBuilder:
         symbol: str = "",
         topic: str = "",
         max_items: int = 12,
+        now: datetime | None = None,
     ) -> EvidencePacket:
+        now = now or datetime.now(timezone.utc)
         question = _text(question, "Summarize the provided market evidence.")
         symbol = _text(symbol).upper()
         topic = _text(topic, "market research")
@@ -378,7 +442,7 @@ class EvidencePacketBuilder:
                     validity="low",
                 ))
 
-        items.sort(key=lambda x: (x.relevance, x.confidence, 1 if x.source.primary else 0, 1 if x.source.url else 0), reverse=True)
+        items.sort(key=lambda x: _rank_key(x, now), reverse=True)
         kept = items[: max(1, int(max_items or 12))]
 
         warnings = []

@@ -2,45 +2,24 @@ from __future__ import annotations
 
 from typing import Any
 from dash import dcc, html
+from services.research.sources import all_sources, default_selected_sources, selector_options
 from ui.structured_evidence_preview_ui import build_structured_evidence_preview_panel
 from ui.research_autolab_ui import build_research_autolab_panel
 
 
-def _safe_get(obj: Any, *names: str, default: str = "") -> str:
-    for name in names:
-        value = obj.get(name) if isinstance(obj, dict) else getattr(obj, name, None)
-        if value is not None and str(value).strip():
-            return str(value)
-    return default
-
-
 def _load_source_cards() -> list[Any]:
-    try:
-        from services.research.source_registry import build_default_source_registry
-        registry = build_default_source_registry()
-        sources = registry.all() if hasattr(registry, "all") else list(registry)
-    except Exception:
-        sources = [
-            {"name": "FRED", "category": "macro", "description": "Federal Reserve economic time-series research.", "url": "https://fred.stlouisfed.org/", "authority": "official"},
-            {"name": "SEC EDGAR", "category": "filings", "description": "Company filings and disclosure research.", "url": "https://www.sec.gov/edgar", "authority": "official"},
-            {"name": "BLS", "category": "labor/inflation", "description": "Labor, CPI, PPI, and employment statistics.", "url": "https://www.bls.gov/data/", "authority": "official"},
-            {"name": "BEA", "category": "macro", "description": "GDP, income, spending, and national accounts.", "url": "https://www.bea.gov/data", "authority": "official"},
-        ]
+    sources = sorted(all_sources(), key=lambda s: (s.priority, s.category, s.display_name))
 
     cards = []
     for source in sources:
-        name = _safe_get(source, "name", "title", "id", default="Research Source")
-        category = _safe_get(source, "category", "source_type", "kind", default="research")
-        authority = _safe_get(source, "authority", "trust_level", "quality", "reliability", default="trusted")
-        description = _safe_get(source, "description", "summary", "notes", default="")
-        url = _safe_get(source, "url", "base_url", "home_url", "docs_url", default="#")
+        authority = source.authority.value
         cards.append(
             html.Div(
                 className="newsroom-source-card",
                 children=[
-                    html.Div([html.Div(name, className="newsroom-source-name"), html.Div([html.Span(category, className="newsroom-badge"), html.Span(authority, className="newsroom-badge newsroom-badge-muted")], className="newsroom-source-badges")], className="newsroom-source-card-top"),
-                    html.Div(description, className="newsroom-source-desc"),
-                    html.A("Open source", href=url, target="_blank", className="newsroom-source-link"),
+                    html.Div([html.Div(source.display_name, className="newsroom-source-name"), html.Div([html.Span(source.category, className="newsroom-badge"), html.Span(authority, className=f"newsroom-badge newsroom-authority-{authority}")], className="newsroom-source-badges")], className="newsroom-source-card-top"),
+                    html.Div(source.description, className="newsroom-source-desc"),
+                    html.A("Open source", href=source.homepage_url, target="_blank", className="newsroom-source-link"),
                 ],
             )
         )
@@ -48,18 +27,7 @@ def _load_source_cards() -> list[Any]:
 
 
 def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
-    source_options = [
-        {"label": "FRED", "value": "fred"},
-        {"label": "SEC EDGAR", "value": "sec"},
-        {"label": "BLS", "value": "bls"},
-        {"label": "BEA", "value": "bea"},
-        {"label": "Federal Reserve", "value": "fed"},
-        {"label": "Treasury", "value": "treasury"},
-        {"label": "IMF", "value": "imf"},
-        {"label": "World Bank", "value": "worldbank"},
-        {"label": "WEF", "value": "wef"},
-        {"label": "General Economic News", "value": "news"},
-    ]
+    source_options = selector_options()
 
     return html.Div(
         className="newsroom-page",
@@ -87,7 +55,7 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                             html.Label("Topic, ticker, or question", className="newsroom-label"),
                             dcc.Input(id="newsroom-topic-input", type="text", value="inflation rates Fed market conditions", debounce=True, className="newsroom-input", placeholder="Example: MSFT inflation rates Fed semiconductors"),
                             html.Label("Sources", className="newsroom-label"),
-                            dcc.Checklist(id="newsroom-source-filter", options=source_options, value=["fred", "sec", "bls", "bea", "fed", "news"], className="newsroom-checklist", inputClassName="newsroom-check-input", labelClassName="newsroom-check-label"),
+                            dcc.Checklist(id="newsroom-source-filter", options=source_options, value=default_selected_sources(), className="newsroom-checklist", inputClassName="newsroom-check-input", labelClassName="newsroom-check-label"),
                             html.Div([html.Button("Fetch Research", id="newsroom-fetch", n_clicks=0, className="newsroom-btn"), html.Button("Add Selected to Brief", id="newsroom-add-selected", n_clicks=0, className="newsroom-btn"), html.Button("Clear Brief", id="newsroom-clear-brief", n_clicks=0, className="newsroom-btn danger")], className="newsroom-button-row"),
                             html.Div(id="newsroom-status", className="newsroom-status"),
                             html.Div(

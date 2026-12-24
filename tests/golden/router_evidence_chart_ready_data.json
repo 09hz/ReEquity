@@ -1,0 +1,22 @@
+[
+  {
+    "date": "2026-01-01",
+    "row_id": "evidence-fixed-1",
+    "series_or_metric": "GDP",
+    "source_family": "FRED",
+    "title": "GDP",
+    "unit": "Percent",
+    "url": "https://fred.stlouisfed.org/series/GDP",
+    "value": 1234.56789
+  },
+  {
+    "date": "2025-12-31",
+    "row_id": "evidence-fixed-2",
+    "series_or_metric": "revenue",
+    "source_family": "Reuters",
+    "title": "Fallback title",
+    "unit": "USD",
+    "url": "",
+    "value": 42
+  }
+]

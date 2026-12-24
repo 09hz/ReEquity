@@ -59,11 +59,18 @@ except Exception:
 from ui.tabs_ui import (
     build_dashboard_tab,
     build_watch_tab,
-    build_quotes_tab,
-    build_charts_tab,
 )
+from ui.newsroom_ui import build_newsroom_tab
+from ui.trends_ui import build_trends_layout
+from ui.settings_ui import build_settings_tab
 from ui.auto_lab_ui import build_auto_lab_tab
 from ui.data_library_ui import build_data_library_layout
+from ui.navigation import (
+    build_navigation_layout,
+    screen_bar_class,
+    screen_tab_class,
+    screens_of,
+)
 from services.quant_dashboard.ui import build_quant_dashboard_layout
 from services.research_loop.ui import build_research_loop_panel
 
@@ -133,15 +140,32 @@ app.layout = html.Div(
                 html.Div(id="quote-strip", className="quote-strip"),
             ],
         ),
+        build_navigation_layout(),
         dcc.Tabs(
             id="main-tabs",
-            value="dashboard",
-            className="main-tabs",
+            value=screens_of("research")[0],
+            className=screen_bar_class("research"),
             children=[
+                dcc.Tab(
+                    label="Newsroom",
+                    value="newsroom",
+                    className=screen_tab_class("newsroom"),
+                    selected_className="main-tab-selected",
+                    children=[
+                        build_newsroom_tab(),
+                    ],
+                ),
+                dcc.Tab(
+                    label="Economic Trends",
+                    value="trends",
+                    className=screen_tab_class("trends"),
+                    selected_className="main-tab-selected",
+                    children=[build_trends_layout()],
+                ),
                 dcc.Tab(
                     label="Dashboard",
                     value="dashboard",
-                    className="main-tab",
+                    className=screen_tab_class("dashboard"),
                     selected_className="main-tab-selected",
                     children=[
                         build_dashboard_tab(
@@ -155,7 +179,7 @@ app.layout = html.Div(
                 dcc.Tab(
                     label="Watch",
                     value="watch",
-                    className="main-tab",
+                    className=screen_tab_class("watch"),
                     selected_className="main-tab-selected",
                     children=[
                         build_watch_tab(
@@ -168,21 +192,9 @@ app.layout = html.Div(
                     ],
                 ),
                 dcc.Tab(
-                    label="Newsroom",
-                    value="quotes",
-                    className="main-tab",
-                    selected_className="main-tab-selected",
-                    children=[
-                        build_quotes_tab(
-                            symbol_options=SYMBOL_OPTIONS,
-                            default_symbol=DEFAULT_SYMBOL,
-                        )
-                    ],
-                ),
-                dcc.Tab(
                     label="AI Auto Lab",
                     value="auto-lab",
-                    className="main-tab",
+                    className=screen_tab_class("auto-lab"),
                     selected_className="main-tab-selected",
                     children=[
                         build_auto_lab_tab(),
@@ -198,16 +210,16 @@ app.layout = html.Div(
                 dcc.Tab(
                     label="Data Library",
                     value="data-library",
-                    className="main-tab",
+                    className=screen_tab_class("data-library"),
                     selected_className="main-tab-selected",
                     children=[
                         build_data_library_layout(),
                     ],
                 ),
                 dcc.Tab(
-                    label="Quant Dashboard",
-                    value="quant-dashboard",
-                    className="main-tab",
+                    label="Experiments",
+                    value="experiments",
+                    className=screen_tab_class("experiments"),
                     selected_className="main-tab-selected",
                     children=[
                         # The Research Loop panel is passed in, not injected.
@@ -223,16 +235,11 @@ app.layout = html.Div(
                 ),
                 dcc.Tab(
                     label="Settings",
-                    value="charts",
-                    className="main-tab",
+                    value="settings",
+                    className=screen_tab_class("settings"),
                     selected_className="main-tab-selected",
                     children=[
-                        build_charts_tab(
-                            symbol_options=SYMBOL_OPTIONS,
-                            timeframe_map=TIMEFRAME_MAP,
-                            default_symbol=DEFAULT_SYMBOL,
-                            default_timeframe=DEFAULT_TIMEFRAME,
-                        )
+                        build_settings_tab(),
                     ],
                 ),
             ],
@@ -347,6 +354,16 @@ with STARTUP_HEALTH.guard("NEWSROOM"):
     from services.research.newsroom_callbacks import register_newsroom_callbacks
 
     register_newsroom_callbacks(app)
+
+with STARTUP_HEALTH.guard("ECONOMIC TRENDS"):
+    from services.research.trends.callbacks import register_trends_callbacks
+
+    register_trends_callbacks(app)
+
+with STARTUP_HEALTH.guard("NAVIGATION"):
+    from ui.navigation import register_navigation_callbacks
+
+    register_navigation_callbacks(app)
 
 with STARTUP_HEALTH.guard("WATCH LIVE GUARD"):
     from services.watch.live_guard_callbacks import register_watch_live_guard_callbacks

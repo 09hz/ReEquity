@@ -22,13 +22,10 @@ intent of the originals is preserved item for item; see each test's docstring.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.smoke
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
@@ -79,7 +76,7 @@ def _ids(layout):
 
 def _quant_tab(layout):
     for component in _walk(layout):
-        if type(component).__name__ == "Tab" and getattr(component, "value", None) == "quant-dashboard":
+        if type(component).__name__ == "Tab" and getattr(component, "value", None) == "experiments":
             return component
     return None
 
@@ -89,8 +86,9 @@ class TestQuantDashboardNativeTab:
 
     def test_native_tab_exists(self, app_module):
         tab = _quant_tab(app_module.app.layout)
-        assert tab is not None, "no Tab with value 'quant-dashboard' in the layout"
-        assert getattr(tab, "label", None) == "Quant Dashboard"
+        assert tab is not None, "no Tab with value 'experiments' in the layout"
+        # Was "Quant Dashboard"; renamed deliberately by bd ReEquity-zna.3.
+        assert getattr(tab, "label", None) == "Experiments"
 
     def test_native_tab_does_not_use_an_iframe(self, app_module):
         """The v24.8.1 integration embedded a standalone app on port 8061 in an
@@ -135,9 +133,8 @@ class TestQuantDashboardNativeTab:
         ]
         values = [v for v in values if isinstance(v, str)]
         assert values, "no tabs found in the main-tabs container"
-        # "charts" is the stale value still carried by the Settings tab
-        # (bd ReEquity-3d0.4); assert on the value the layout actually uses.
-        assert values[-1] == "charts", (
+        # Was the stale value "charts" until bd ReEquity-3d0.4 renamed it.
+        assert values[-1] == "settings", (
             f"Settings is no longer the last tab; order is {values}"
         )
 
@@ -252,7 +249,7 @@ class TestTabsAreDeclaredNotInjected:
         if not isinstance(children, (list, tuple)):
             children = [children]
         values = [getattr(c, "value", None) for c in children]
-        assert "quant-dashboard" in values, (
+        assert "experiments" in values, (
             "the Quant Dashboard tab is not a declared child of main-tabs; it is "
             f"being attached some other way. Direct children: {values}"
         )
@@ -266,7 +263,7 @@ class TestTabsAreDeclaredNotInjected:
         rendered outside the tab entirely.
         """
         tab = _quant_tab(app_module.app.layout)
-        assert tab is not None, "no Tab with value 'quant-dashboard' in the layout"
+        assert tab is not None, "no Tab with value 'experiments' in the layout"
         assert "research-loop-controls-panel" in _ids(tab), (
             "research-loop-controls-panel is not inside the Quant Dashboard tab"
         )
@@ -350,19 +347,26 @@ class TestTabsAreDeclaredNotInjected:
 
 
 class TestStylesheet:
-    """CSS has no behaviour to exercise, so these stay content checks — but
-    they are checks on the stylesheet itself, not on app.py's comments."""
+    """Verify the consolidated main-tab styles are served by Dash."""
 
-    def test_required_css_classes_exist(self):
-        css_files = list((REPO_ROOT / "Live" / "assets").glob("*.css"))
-        assert css_files, "no stylesheets found under Live/assets/"
-        css = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in css_files)
+    def test_main_tab_stylesheet_is_served_and_linked(self, app_module):
+        client = app_module.app.server.test_client()
+        page = client.get("/")
+        assert page.status_code == 200
+        assert b"/assets/style.workstation.css" in page.data
+
+        stylesheet = client.get("/assets/style.workstation.css")
+        assert stylesheet.status_code == 200
+        css = stylesheet.get_data(as_text=True)
 
         required = [
+            ".main-tab",
+            ".main-tab-selected",
+            '[role="tab"]',
             ".quant-native-page",
             ".quant-native-controls",
             ".research-loop-controls-panel",
             ".research-loop-run-button",
         ]
         missing = [cls for cls in required if cls not in css]
-        assert not missing, f"CSS classes missing from Live/assets: {missing}"
+        assert not missing, f"main-tab styles missing from served stylesheet: {missing}"

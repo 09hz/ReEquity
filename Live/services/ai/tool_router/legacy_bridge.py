@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Any
 
 from .context_builder import build_evidence_packet
-from .evidence_schema import EvidencePacket, EvidenceRow
+from services.research.evidence_row import EvidenceRow
+
+from .router_diagnostics_packet import RouterDiagnosticsPacket
 from .research_plan import build_research_plan
 from .source_policy import classify_source
 
@@ -263,7 +265,7 @@ def build_router_packet_from_legacy_brief(
     brief: list[dict[str, Any]],
     question: str = "Legacy Newsroom Research Brief",
     include_bea_placeholder: bool = False,
-) -> EvidencePacket:
+) -> RouterDiagnosticsPacket:
     rows = legacy_brief_to_evidence_rows(brief)
     if include_bea_placeholder and not any(row.source_family == "BEA" for row in rows):
         rows.append(make_bea_placeholder_row())
@@ -276,7 +278,7 @@ def write_router_packet_diagnostics_from_legacy_brief(
     output_dir: str | Path,
     question: str = "Legacy Newsroom Research Brief",
     include_bea_placeholder: bool = False,
-) -> EvidencePacket:
+) -> RouterDiagnosticsPacket:
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 

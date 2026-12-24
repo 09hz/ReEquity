@@ -1,17 +1,11 @@
 from __future__ import annotations
 
-import json
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
-from services.research.http_identity import research_headers
-
-
-FRED_OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
+from services.research.series import fetch_fred_observation_rows
 
 
 @dataclass(frozen=True)
@@ -135,35 +129,17 @@ def _round_value(value: float | None) -> float | None:
         return None
 
 
-def _fetch_fred_observations(series_id: str, *, api_key: str, limit: int = 16, timeout: float = 12.0) -> list[dict[str, Any]]:
-    params = {
-        "series_id": series_id,
-        "api_key": api_key,
-        "file_type": "json",
-        "sort_order": "desc",
-        "limit": str(max(1, min(100, int(limit or 16)))),
-    }
-    url = FRED_OBSERVATIONS_URL + "?" + urlencode(params)
-    # See research_analyst_gap_fill: a bare urlopen(str) cannot carry headers.
-    request = Request(url, headers=research_headers())
-    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - approved FRED endpoint only.
-        payload = json.loads(response.read().decode("utf-8"))
-    observations = payload.get("observations") or []
-    if not isinstance(observations, list):
-        return []
-    parsed: list[dict[str, Any]] = []
-    for obs in observations:
-        if not isinstance(obs, dict):
-            continue
-        value = _parse_float(obs.get("value"))
-        if value is None:
-            continue
-        parsed.append({"date": str(obs.get("date") or ""), "value": value})
-    return parsed
+def _trend_from_observations(observations: list[dict[str, Any]]) -> dict[str, Any]:
+    """Latest/prior/1-3-6-period changes from ASCENDING observations.
 
-
-def _trend_from_observations(observations_desc: list[dict[str, Any]]) -> dict[str, Any]:
-    values = [obs for obs in observations_desc if _parse_float(obs.get("value")) is not None]
+    The parameter used to be named ``observations_desc`` and the function read
+    ``values[0]`` as latest, because the fetch it owned asked FRED for
+    ``sort_order=desc``. Ascending is now the invariant of
+    ``services.research.series`` (bd ReEquity-liz.11), so latest is the last
+    row and an N-period lookback counts BACKWARDS from the end. The returned
+    dict is unchanged.
+    """
+    values = [obs for obs in observations if _parse_float(obs.get("value")) is not None]
     if not values:
         return {
             "latest_date": "",
@@ -176,15 +152,15 @@ def _trend_from_observations(observations_desc: list[dict[str, Any]]) -> dict[st
             "observations_used": 0,
         }
 
-    latest = values[0]
+    latest = values[-1]
     latest_value = _parse_float(latest.get("value"))
-    prior = values[1] if len(values) > 1 else {}
+    prior = values[-2] if len(values) > 1 else {}
     prior_value = _parse_float(prior.get("value"))
 
     def delta(index: int) -> float | None:
         if latest_value is None or len(values) <= index:
             return None
-        older = _parse_float(values[index].get("value"))
+        older = _parse_float(values[-1 - index].get("value"))
         if older is None:
             return None
         return latest_value - older
@@ -362,7 +338,7 @@ def build_macro_anchor_evidence(
 
     for series in series_plan:
         try:
-            observations = _fetch_fred_observations(series.series_id, api_key=api_key)
+            observations = fetch_fred_observation_rows(series.series_id, limit=16)
             trend = _trend_from_observations(observations)
             if trend.get("latest") is None:
                 coverage["series_missing"].append(series.series_id)

@@ -232,23 +232,6 @@ def _coerce_item(raw: Any, *, fallback_index: int) -> dict[str, Any] | None:
         max_len=800,
     )
 
-    published_at = _clean_text(
-        _first_present(
-            item,
-            (
-                "published_at",
-                "published",
-                "date",
-                "observation_date",
-                "release_date",
-                "updated_at",
-                "last_updated",
-            ),
-            "",
-        ),
-        max_len=120,
-    )
-
     if not title and summary:
         title = summary[:90]
 
@@ -278,7 +261,27 @@ def _coerce_item(raw: Any, *, fallback_index: int) -> dict[str, Any] | None:
 
     metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
 
-    return {
+    # FRED cards keep the observation date and series id only in metadata, so
+    # look there when the card itself carries none of the keys (bd
+    # ReEquity-liz.2); otherwise every FRED print reaches the ranker undated.
+    published_keys = (
+        "published_at",
+        "published",
+        "date",
+        "observation_date",
+        "release_date",
+        "updated_at",
+        "last_updated",
+        "latest_date",
+    )
+    published_at = _clean_text(
+        _first_present(item, published_keys, "") or _first_present(metadata, published_keys, ""),
+        max_len=120,
+    )
+    series_keys = ("series_id", "fred_series_id")
+    series_id = _first_present(item, series_keys, "") or _first_present(metadata, series_keys, "")
+
+    coerced = {
         "id": str(_first_present(item, ("id", "uid", "key"), f"item-{fallback_index}")),
         "title": title,
         "summary": summary,
@@ -288,7 +291,7 @@ def _coerce_item(raw: Any, *, fallback_index: int) -> dict[str, Any] | None:
         "source_type": source_type,
         "kind": _clean_text(_first_present(item, ("kind", "type"), ""), max_len=120),
         "evidence_role": _clean_text(_first_present(item, ("evidence_role", "source_role"), ""), max_len=120),
-        "series_id": _clean_text(_first_present(item, ("series_id", "fred_series_id"), ""), max_len=40),
+        "series_id": _clean_text(series_id, max_len=40),
         "validity": validity,
         "relevance": relevance,
         "confidence": confidence,
@@ -297,6 +300,13 @@ def _coerce_item(raw: Any, *, fallback_index: int) -> dict[str, Any] | None:
         "metadata": metadata,
         "raw_keys": sorted(str(k) for k in item.keys()),
     }
+    # Carry real numeric values through to the packet builder. Before bd
+    # ReEquity-i13 they were dropped here, and the builder rendered
+    # ``getattr(item, "values")`` -- the dict method -- in their place.
+    values = item.get("values")
+    if isinstance(values, dict) and values:
+        coerced["values"] = dict(values)
+    return coerced
 
 
 def extract_newsroom_evidence_items(

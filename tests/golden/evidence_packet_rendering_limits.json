@@ -1,0 +1,243 @@
+{
+  "with_symbol": {
+    "as_dict": {
+      "created_at": "2026-01-02T14:30:00+00:00",
+      "instructions": [
+        "Use only the evidence items in this packet for current facts.",
+        "Do not invent dates, prices, events, or source claims.",
+        "Separate confirmed facts from interpretation and trading implications.",
+        "Call out low-confidence or single-source claims.",
+        "Include the most relevant source links in the final answer."
+      ],
+      "items": [
+        {
+          "confidence": 1.0,
+          "highlights": [
+            "highlight-0",
+            "highlight-1",
+            "highlight-2",
+            "highlight-3",
+            "highlight-4",
+            "highlight-5",
+            "highlight-6"
+          ],
+          "raw": {
+            "highlights": [
+              "highlight-0",
+              "highlight-1",
+              "highlight-2",
+              "highlight-3",
+              "highlight-4",
+              "highlight-5",
+              "highlight-6"
+            ],
+            "publisher": "FRED",
+            "summary": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+            "title": "Official high validity",
+            "url": "https://fred.stlouisfed.org/series",
+            "values": {
+              "k0": 0,
+              "k1": 1,
+              "k2": 2,
+              "k3": 3,
+              "k4": 4,
+              "k5": 5,
+              "k6": 6,
+              "k7": 7,
+              "k8": 8,
+              "k9": 9
+            }
+          },
+          "relevance": 0.15,
+          "source": {
+            "domain": "fred.stlouisfed.org",
+            "primary": true,
+            "published_at": "",
+            "publisher": "FRED",
+            "source_type": "official",
+            "title": "FRED",
+            "url": "https://fred.stlouisfed.org/series"
+          },
+          "summary": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+          "tickers": [],
+          "title": "Official high validity",
+          "topics": [],
+          "validity": "high",
+          "values": {
+            "k0": 0,
+            "k1": 1,
+            "k2": 2,
+            "k3": 3,
+            "k4": 4,
+            "k5": 5,
+            "k6": 6,
+            "k7": 7,
+            "k8": 8,
+            "k9": 9
+          }
+        },
+        {
+          "confidence": 0.59,
+          "highlights": [],
+          "raw": {
+            "publisher": "Reuters",
+            "title": "Major news medium-high validity",
+            "url": "https://reuters.com/report",
+            "values": {}
+          },
+          "relevance": 0.06,
+          "source": {
+            "domain": "reuters.com",
+            "primary": false,
+            "published_at": "",
+            "publisher": "Reuters",
+            "source_type": "major_news",
+            "title": "Reuters",
+            "url": "https://reuters.com/report"
+          },
+          "summary": "",
+          "tickers": [],
+          "title": "Major news medium-high validity",
+          "topics": [],
+          "validity": "medium-high",
+          "values": {}
+        },
+        {
+          "confidence": 0.42,
+          "highlights": [],
+          "raw": {
+            "publisher": "Substack",
+            "title": "Blog medium validity",
+            "url": "https://example.substack.com/report",
+            "values": {}
+          },
+          "relevance": 0.0,
+          "source": {
+            "domain": "example.substack.com",
+            "primary": false,
+            "published_at": "",
+            "publisher": "Substack",
+            "source_type": "blog",
+            "title": "Substack",
+            "url": "https://example.substack.com/report"
+          },
+          "summary": "",
+          "tickers": [],
+          "title": "Blog medium validity",
+          "topics": [],
+          "validity": "medium",
+          "values": {}
+        },
+        {
+          "confidence": 0.25,
+          "highlights": [],
+          "raw": {
+            "publisher": "Anonymous",
+            "title": "Unknown low validity",
+            "values": {}
+          },
+          "relevance": 0.0,
+          "source": {
+            "domain": "",
+            "primary": false,
+            "published_at": "",
+            "publisher": "Anonymous",
+            "source_type": "unknown",
+            "title": "Anonymous",
+            "url": ""
+          },
+          "summary": "",
+          "tickers": [],
+          "title": "Unknown low validity",
+          "topics": [],
+          "validity": "low",
+          "values": {}
+        }
+      ],
+      "question": "What evidence supports the outlook?",
+      "symbol": "AAPL",
+      "topic": "earnings",
+      "warnings": []
+    },
+    "markdown": "# Research Analyst Evidence Packet\n\nQuestion: What evidence supports the outlook?\nSymbol: AAPL\nTopic: earnings\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Evidence Items\n1. Official high validity - FRED; type=official; primary; relevance=0.15; confidence=1.00. [https://fred.stlouisfed.org/series]\n   Summary: SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS...\n   Highlight: highlight-0\n   Highlight: highlight-1\n   Highlight: highlight-2\n   Highlight: highlight-3\n   Highlight: highlight-4\n   Values: k0=0, k1=1, k2=2, k3=3, k4=4, k5=5, k6=6, k7=7\n2. Major news medium-high validity - Reuters; type=major_news; secondary; relevance=0.06; confidence=0.59. [https://reuters.com/report]\n3. Blog medium validity - Substack; type=blog; secondary; relevance=0.00; confidence=0.42. [https://example.substack.com/report]\n4. Unknown low validity - Anonymous; type=unknown; secondary; relevance=0.00; confidence=0.25.\n\n## Source Links\n1. FRED - Official high validity; type=official; url=https://fred.stlouisfed.org/series\n2. Reuters - Major news medium-high validity; type=major_news; url=https://reuters.com/report\n3. Substack - Blog medium validity; type=blog; url=https://example.substack.com/report\n",
+    "source_links": [
+      {
+        "published_at": "",
+        "publisher": "FRED",
+        "source_type": "official",
+        "title": "Official high validity",
+        "url": "https://fred.stlouisfed.org/series"
+      },
+      {
+        "published_at": "",
+        "publisher": "Reuters",
+        "source_type": "major_news",
+        "title": "Major news medium-high validity",
+        "url": "https://reuters.com/report"
+      },
+      {
+        "published_at": "",
+        "publisher": "Substack",
+        "source_type": "blog",
+        "title": "Blog medium validity",
+        "url": "https://example.substack.com/report"
+      }
+    ]
+  },
+  "without_symbol": {
+    "as_dict": {
+      "created_at": "2026-01-02T14:30:00+00:00",
+      "instructions": [
+        "Use only the evidence items in this packet for current facts.",
+        "Do not invent dates, prices, events, or source claims.",
+        "Separate confirmed facts from interpretation and trading implications.",
+        "Call out low-confidence or single-source claims.",
+        "Include the most relevant source links in the final answer."
+      ],
+      "items": [
+        {
+          "confidence": 1.0,
+          "highlights": [],
+          "raw": {
+            "publisher": "FRED",
+            "title": "No symbol item",
+            "url": "https://fred.stlouisfed.org/no-symbol",
+            "values": {}
+          },
+          "relevance": 0.1,
+          "source": {
+            "domain": "fred.stlouisfed.org",
+            "primary": true,
+            "published_at": "",
+            "publisher": "FRED",
+            "source_type": "official",
+            "title": "FRED",
+            "url": "https://fred.stlouisfed.org/no-symbol"
+          },
+          "summary": "",
+          "tickers": [],
+          "title": "No symbol item",
+          "topics": [],
+          "validity": "high",
+          "values": {}
+        }
+      ],
+      "question": "What evidence supports the outlook?",
+      "symbol": "",
+      "topic": "earnings",
+      "warnings": [
+        "All evidence came from a single publisher/source; cross-checking is limited."
+      ]
+    },
+    "markdown": "# Research Analyst Evidence Packet\n\nQuestion: What evidence supports the outlook?\nTopic: earnings\nCreated: 2026-01-02T14:30:00+00:00\n\n## Answering Rules\n- Use only the evidence items in this packet for current facts.\n- Do not invent dates, prices, events, or source claims.\n- Separate confirmed facts from interpretation and trading implications.\n- Call out low-confidence or single-source claims.\n- Include the most relevant source links in the final answer.\n\n## Validity Warnings\n- All evidence came from a single publisher/source; cross-checking is limited.\n\n## Evidence Items\n1. No symbol item - FRED; type=official; primary; relevance=0.10; confidence=1.00. [https://fred.stlouisfed.org/no-symbol]\n\n## Source Links\n1. FRED - No symbol item; type=official; url=https://fred.stlouisfed.org/no-symbol\n",
+    "source_links": [
+      {
+        "published_at": "",
+        "publisher": "FRED",
+        "source_type": "official",
+        "title": "No symbol item",
+        "url": "https://fred.stlouisfed.org/no-symbol"
+      }
+    ]
+  }
+}

@@ -1,17 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-import csv
-import io
 import re
 from typing import Any
-from urllib.parse import quote
-from urllib.request import Request, urlopen
 
-from services.research.http_identity import research_headers
-
-
-FRED_GRAPH_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
+from services.research.series import fetch_fred_observation_rows
 
 _SERIES_RE = re.compile(r"/series/([A-Za-z0-9_]+)")
 _TITLE_RE = re.compile(r"\bFRED\s+([A-Za-z][A-Za-z0-9_]{1,24})\b")
@@ -84,38 +77,6 @@ def is_fred_recommendation(item: dict[str, Any] | None) -> bool:
         or "fred" in kind
         or "fred.stlouisfed.org/series/" in url
     ) and bool(extract_fred_series_id(item))
-
-
-def _fetch_fred_csv_observations(series_id: str, *, timeout_seconds: float = 10.0) -> list[dict[str, Any]]:
-    series_id = _clean(series_id).upper()
-    if not series_id:
-        raise ValueError("Missing FRED series id.")
-
-    url = FRED_GRAPH_CSV_URL.format(series_id=quote(series_id, safe=""))
-    request = Request(
-        url,
-        headers=research_headers(accept="text/csv,*/*"),
-    )
-    with urlopen(request, timeout=timeout_seconds) as response:
-        payload = response.read().decode("utf-8", errors="replace")
-
-    rows: list[dict[str, Any]] = []
-    reader = csv.DictReader(io.StringIO(payload))
-    for row in reader:
-        date = _clean(row.get("observation_date") or row.get("DATE") or row.get("date"))
-        raw_value = row.get(series_id)
-        if raw_value is None:
-            for key, value in row.items():
-                if key and key.lower() not in {"observation_date", "date"}:
-                    raw_value = value
-                    break
-        value = _float_or_none(raw_value)
-        if date and value is not None:
-            rows.append({"date": date, "value": value})
-
-    if not rows:
-        raise RuntimeError(f"No numeric FRED observations returned for {series_id}.")
-    return rows
 
 
 def _trend_from_ascending_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -337,7 +298,7 @@ def hydrate_approved_recommendation(
         return item, {"hydrated": False, "discovery_only": True, "series_id": series_id, "error": "network disabled"}
 
     try:
-        observations = _fetch_fred_csv_observations(series_id, timeout_seconds=timeout_seconds)
+        observations = fetch_fred_observation_rows(series_id, timeout_seconds=timeout_seconds)
         item = build_hydrated_fred_evidence_item(
             recommendation,
             observations=observations,
