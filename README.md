@@ -104,7 +104,14 @@ The Newsroom offers **ten selectable sources**. The checklist is defined in
 | IMF | `imf` | Search over IMF global macro and financial stability publications. | None. |
 | World Bank | `worldbank` | Search over World Bank indicators and country/macro data. | None. |
 | World Economic Forum | `wef` | Search over WEF thematic and policy reports. Treated as context, not primary data. | None. |
-| General Economic News | `news` | Google News discovery for the query, plus three official RSS feeds — Federal Reserve press releases, SEC press releases and BLS Latest Numbers — fetched by `news_feeds.py`. | None. |
+| General Economic News | `news` | Nothing on its own. It is the publisher bucket for a feed you add in `REEQUITY_NEWS_FEEDS` whose publisher is not in the catalog, and it is marked `aggregator` because such an item is unattributed. It has no search link and is neither routed nor preselected — the Google News route was removed in bd ReEquity-liz.4. | None. |
+
+News itself arrives through the publishers' own feeds, declared as `FeedSpec`
+rows on their descriptors and fetched by `news_feeds.py`: Federal Reserve press
+releases (`fed`), SEC press releases (`sec`) and BLS Latest Numbers (`bls`). An
+item therefore carries the authority of the publisher that issued it rather
+than `aggregator`. Candidate publisher feeds measured but not yet registered are
+recorded in [docs/news-feed-verification.md](docs/news-feed-verification.md).
 
 Two further details worth knowing:
 

@@ -32,13 +32,22 @@ from services.research.sources.descriptor import SourceDescriptor
 # The source sets as they stand with the series slot added. Exact sets, not
 # subsets: the point is that nothing MOVED, so a new arrival should make a
 # person look at this list.
+#
+# DELIBERATE CHANGE, bd ReEquity-liz.4: "news" left all three sets. It was the
+# aggregator route (news.google.com) in an otherwise primary/official design,
+# and it was offered, enabled and preselected. Its link_builder and route are
+# gone, so it is no longer offered, routed or preselected -- which is the
+# behaviour change that bead exists to make, not a test bent to fit the code.
+# The descriptor itself remains as the publisher bucket for user-configured
+# feeds; tests/test_news_comes_from_publishers_not_aggregators.py pins that.
+# AGENTS.md rule 5: stated here rather than edited silently.
 OFFERED_IN_SELECTOR = frozenset(
-    {"fred", "sec", "bls", "bea", "fed", "treasury", "imf", "worldbank", "wef", "news", "openalex"}
+    {"fred", "sec", "bls", "bea", "fed", "treasury", "imf", "worldbank", "wef", "openalex"}
 )
 ENABLED_BY_DEFAULT = frozenset(
-    {"fred", "sec", "bls", "bea", "fed", "treasury", "imf", "worldbank", "wef", "news"}
+    {"fred", "sec", "bls", "bea", "fed", "treasury", "imf", "worldbank", "wef"}
 )
-SELECTED_BY_DEFAULT = frozenset({"fred", "sec", "bls", "bea", "fed", "news"})
+SELECTED_BY_DEFAULT = frozenset({"fred", "sec", "bls", "bea", "fed"})
 CAN_SUPPLY_EVIDENCE = frozenset({"openalex"})
 
 #: Sources with a series fetcher. FRED landed in slice A; BLS, BEA, Treasury

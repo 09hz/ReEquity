@@ -80,7 +80,13 @@ BUCKETS: tuple[dict[str, Any], ...] = (
         "tokens": ("DCOILWTICO", "oil", "crude", "XLE", "geopolitical", "shipping", "sanctions", "energy risk"),
         "recommendations": (
             EvidenceRecommendation("rec-fred-dcoilwtico", "energy_geo", "FRED DCOILWTICO - WTI Crude Oil Price", "FRED", "official-data-recommendation", "high", "https://fred.stlouisfed.org/series/DCOILWTICO", "Official FRED source candidate for oil risk-premium proxy.", "DCOILWTICO WTI crude oil price"),
-            EvidenceRecommendation("rec-news-oil-geo", "energy_geo", "News search - oil geopolitical shipping sanctions risk", "News", "news-search-recommendation", "medium", "https://news.google.com/search?q=oil%20geopolitical%20shipping%20sanctions%20risk%20markets", "Review current news candidates for geopolitical/oil risk. Approve only sources that contain useful confirmed facts.", "oil geopolitical shipping sanctions market risk current quarter", "news"),
+            # A second row here recommended a news.google.com search for "oil
+            # geopolitical shipping sanctions risk" (bd ReEquity-liz.4). An
+            # aggregator search URL baked into source code recommends no
+            # publisher at all, and no registered publisher feed covers oil or
+            # geopolitics, so there is nothing honest to repoint it at. Removed
+            # rather than aimed at the nearest unrelated feed; the FRED oil
+            # series above still answers this bucket.
         ),
     },
     {
@@ -91,7 +97,12 @@ BUCKETS: tuple[dict[str, Any], ...] = (
             EvidenceRecommendation("rec-sec-nvda-guidance", "sector_guidance", "SEC / filings search - NVDA current-quarter guidance", "SEC EDGAR", "filing-search-recommendation", "medium", "https://www.sec.gov/edgar/search/#/q=NVDA%2520guidance", "Review filings/source candidates for NVDA current-quarter guidance.", "NVDA current quarter earnings guidance SEC filing", "filing"),
             EvidenceRecommendation("rec-sec-amd-guidance", "sector_guidance", "SEC / filings search - AMD current-quarter guidance", "SEC EDGAR", "filing-search-recommendation", "medium", "https://www.sec.gov/edgar/search/#/q=AMD%2520guidance", "Review filings/source candidates for AMD current-quarter guidance.", "AMD current quarter earnings guidance SEC filing", "filing"),
             EvidenceRecommendation("rec-sec-msft-guidance", "sector_guidance", "SEC / filings search - MSFT current-quarter guidance", "SEC EDGAR", "filing-search-recommendation", "medium", "https://www.sec.gov/edgar/search/#/q=MSFT%2520guidance", "Review filings/source candidates for MSFT current-quarter guidance.", "MSFT current quarter earnings guidance SEC filing", "filing"),
-            EvidenceRecommendation("rec-news-semiconductor-guidance", "sector_guidance", "News search - semiconductors AI demand current-quarter guidance", "News", "news-search-recommendation", "medium", "https://news.google.com/search?q=semiconductors%20AI%20demand%20current-quarter%20guidance%20NVDA%20AMD%20MSFT", "Review current news candidates for semiconductor/AI current-quarter guidance.", "semiconductors AI demand current quarter guidance NVDA AMD MSFT", "news"),
+            # A fourth row here recommended a news.google.com search for
+            # semiconductor guidance (bd ReEquity-liz.4). Company guidance is
+            # disclosed in filings, which the three SEC EDGAR rows above already
+            # recommend; the aggregator row added a URL with no publisher behind
+            # it. Removed rather than repointed.
+            EvidenceRecommendation("rec-sec-press-guidance", "sector_guidance", "SEC Press Releases feed - disclosure and enforcement items", "SEC EDGAR", "publisher-feed-recommendation", "medium", "https://www.sec.gov/news/pressreleases.rss", "The SEC's own press feed, a registered publisher feed in the catalog. Use for disclosure context around current-quarter guidance.", "SEC press releases current quarter guidance disclosure", "filing"),
         ),
     },
 )
