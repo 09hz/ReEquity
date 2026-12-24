@@ -1,4 +1,4 @@
-"""The Economic Trends figure and the one callback that fills the screen."""
+"""The Economic Trends screen's callbacks: the explorer chart and the key series cards."""
 
 from __future__ import annotations
 
@@ -7,7 +7,8 @@ from dash import Input, Output, State, html
 
 from services.research.series import EconomicSeries
 
-from .explorer import TrendRequest, TrendResult, load_trend
+from .explorer import Fetch, TrendRequest, TrendResult, load_trend
+from .key_series import WINDOW_YEARS, KeySeriesCard, build_key_series
 from .registry import KNOWN_SERIES
 
 #: Fixed hue order, dark-surface steps. Never cycled: it also caps the chart.
@@ -114,7 +115,75 @@ def render_trend(values, transform, window, *, fetch=None):
     )
 
 
+def render_key_series(*, fetch: Fetch | None = None) -> list:
+    """One block per group, one card per curated series."""
+    groups: dict[str, list] = {}
+    for card in build_key_series(fetch=fetch):
+        groups.setdefault(card.group, []).append(_key_card(card))
+    return [
+        html.Div(
+            [html.Div(group, className="newsroom-label"),
+             html.Div(cards, className="newsroom-source-grid")]
+        )
+        for group, cards in groups.items()
+    ]
+
+
+def _key_card(card: KeySeriesCard) -> html.Div:
+    lines = [html.Div(html.Strong(card.label))]
+    if card.error:
+        lines.append(html.Div(f"ERROR: {card.error}", style={"color": "var(--negative)"}))
+        return html.Div(lines, className="newsroom-source-card")
+
+    warning = {"color": "var(--warning)"}
+    # Monthly job changes are whole thousands; everything else is a rate.
+    signed = card.measure == "change"
+    digits = 0 if signed else 2
+    if card.value is None:
+        lines.append(html.Div(f"UNKNOWN: {card.value_unknown}.", style=warning))
+    else:
+        number = f"{card.value:+,.0f}" if signed else f"{card.value:,.2f}"
+        lines.append(html.Div(f"{number} {card.unit}", className="newsroom-panel-title"))
+    lines.append(html.Div(f"As of {card.as_of}"))
+
+    if card.change is None:
+        lines.append(html.Div("Change: UNKNOWN", style=warning))
+    else:
+        lines.append(
+            html.Div(f"Change: {card.change:+,.{digits}f} {card.change_unit} since {card.change_from}")
+        )
+
+    if card.percentile is None:
+        lines.append(
+            html.Div(f"{WINDOW_YEARS}-year percentile: UNKNOWN ({card.range_unknown}).", style=warning)
+        )
+    else:
+        lines.append(
+            html.Div(
+                f"Percentile {card.percentile:.0f} of {card.window_count} values, "
+                f"{card.window_start} to {card.window_end}; "
+                f"range {card.low:,.{digits}f} to {card.high:,.{digits}f}"
+            )
+        )
+    lines.extend(html.Div(note, className="newsroom-source-desc") for note in card.notes)
+    lines.append(
+        html.A(
+            f"{card.source_key.upper()} {card.series_id} (revised-latest, fetched {card.retrieved_at})",
+            href=card.source_url, target="_blank", className="newsroom-source-link",
+        )
+    )
+    return html.Div(lines, className="newsroom-source-card")
+
+
 def register_trends_callbacks(app) -> None:
+    @app.callback(
+        Output("trends-key-cards", "children"),
+        Input("trends-key-load", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def show_key_series(_clicks):
+        return render_key_series()
+
     @app.callback(
         Output("trends-chart", "figure"),
         Output("trends-series-list", "children"),
