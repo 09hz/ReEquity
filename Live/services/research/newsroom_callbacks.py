@@ -367,28 +367,12 @@ def _assign_brief_selection_ids(results: list[dict[str, Any]]) -> list[dict[str,
     return out
 
 
-def _dedupe_brief_items(brief: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    # Preserve brief order while removing true duplicate source entries.
-    deduped: list[dict[str, Any]] = []
-    seen: set[str] = set()
-
-    for item in brief or []:
-        if not isinstance(item, dict):
-            continue
-
-        row = dict(item)
-        key = _stable_brief_key(row)
-        if not key:
-            key = f"fallback:{len(deduped)}:{row.get('id', '')}:{row.get('title', '')}"
-
-        if key in seen:
-            continue
-
-        row["brief_dedupe_key"] = key
-        seen.add(key)
-        deduped.append(row)
-
-    return deduped
+# _dedupe_brief_items used to live here: an exact-match dedupe on
+# brief_dedupe_key, running after evidence_coverage had already counted items,
+# and called by nothing. Deduplication now has one implementation,
+# services.research.dedupe.collapse_duplicate_items, and it runs in front of the
+# counting — see analyze_evidence_coverage, which this module's recommendation
+# callback calls. bd ReEquity-liz.5.
 
 
 def _brief_stable_key(item: dict[str, Any]) -> str:
