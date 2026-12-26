@@ -193,7 +193,7 @@ def test_sec_newsroom_adapter_uses_the_shared_client(shared, monkeypatch):
     assert len(session.calls) == 2
 
 
-@pytest.mark.parametrize("module_name", ["sec_companyfacts_parser", "official_source_resolvers"])
+@pytest.mark.parametrize("module_name", ["sec_companyfacts_parser"])
 def test_sec_json_helpers_use_the_shared_client(shared, module_name):
     import importlib
 

@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from services.research.sources import all_sources
+
 from .source_policy import classify_source
 from .tool_registry import get_tool_registry_diagnostics
 
@@ -67,6 +69,16 @@ class ResearchPlan:
         return "\n".join(lines)
 
 
+_TOPIC_TERMS: dict[str, set[str]] = {
+    "company": {"amd", "nvidia", "intel", "ticker", "revenue", "eps", "net income", "operating income", "cash", "shares", "10-q", "10-k", "filing", "companyfacts"},
+    "inflation": {"cpi", "core cpi", "pce", "core pce", "inflation", "ppi", "price index", "prices"},
+    "labor": {"unemployment", "payrolls", "jobs", "wages", "earnings", "labor"},
+    "growth": {"gdp", "real gdp", "growth", "recession", "income", "spending", "consumption"},
+    "rates": {"fed", "rates", "fed funds", "treasury", "yield", "10y", "2y"},
+}
+_CONTEXT_TERMS = {"news", "headline", "third-party", "reuters", "bloomberg", "market reaction", "narrative"}
+
+
 def _contains_any(text: str, words: set[str]) -> bool:
     return any(word in text for word in words)
 
@@ -107,34 +119,15 @@ def build_research_plan(question: str, third_party_context_allowed: bool = True)
                 context_only=context_only,
             )
 
-    company_terms = {"amd", "nvidia", "intel", "ticker", "revenue", "eps", "net income", "operating income", "cash", "shares", "10-q", "10-k", "filing", "companyfacts"}
-    inflation_terms = {"cpi", "core cpi", "pce", "core pce", "inflation", "ppi", "price index", "prices"}
-    labor_terms = {"unemployment", "payrolls", "jobs", "wages", "earnings", "labor"}
-    growth_terms = {"gdp", "real gdp", "growth", "recession", "income", "spending", "consumption"}
-    rates_terms = {"fed", "rates", "fed funds", "treasury", "yield", "10y", "2y"}
-    context_terms = {"news", "headline", "third-party", "reuters", "bloomberg", "market reaction", "narrative"}
+    topics = {topic for topic, terms in _TOPIC_TERMS.items() if _contains_any(q, terms)}
+    # Which sources each topic plans is descriptor data (PlanRule), so the plan
+    # names every source by its policy label and never keeps a table of its own.
+    for source in all_sources():
+        for rule in source.plan_rules:
+            if rule.topic in topics:
+                add(source.policy_label, rule.reason, rule.evidence_goal, rule.priority)
 
-    if _contains_any(q, company_terms):
-        add("SEC", "question includes company fundamentals or filing terms", "official company financial facts", 10)
-
-    if _contains_any(q, inflation_terms):
-        add("FRED", "question includes inflation/price-level terms", "official macro time-series observations", 20)
-        add("BLS", "question includes CPI/PPI/inflation terms", "official CPI/PPI/labor observations", 21)
-        add("BEA", "question includes PCE/inflation terms", "official PCE and national accounts data", 30)
-
-    if _contains_any(q, labor_terms):
-        add("BLS", "question includes labor/wage terms", "official labor market observations", 20)
-        add("FRED", "question includes labor/wage terms", "official macro/labor series mirrors", 32)
-
-    if _contains_any(q, growth_terms):
-        add("BEA", "question includes GDP/income/spending/growth terms", "official national accounts data", 20)
-        add("FRED", "question includes growth/recession terms", "official macro series and recession indicators", 35)
-
-    if _contains_any(q, rates_terms):
-        add("FRED", "question includes rate/yield/policy terms", "official rate/yield time series", 22)
-        add("Federal Reserve", "question includes monetary-policy terms", "official policy context", 40)
-
-    if third_party_context_allowed and _contains_any(q, context_terms):
+    if third_party_context_allowed and _contains_any(q, _CONTEXT_TERMS):
         add(
             "third_party_news",
             "question asks for current narrative or news context",
@@ -144,8 +137,10 @@ def build_research_plan(question: str, third_party_context_allowed: bool = True)
         )
 
     if not planned:
-        add("FRED", "default official macro source for broad economic questions", "official macro evidence", 50)
-        add("SEC", "default official company source if a ticker appears later", "official company facts when applicable", 60)
+        for source in all_sources():
+            for rule in source.plan_rules:
+                if rule.topic == "default":
+                    add(source.policy_label, rule.reason, rule.evidence_goal, rule.priority)
 
     plan.steps = sorted(planned.values(), key=lambda step: step.priority)
     return plan

@@ -96,9 +96,9 @@ The Newsroom offers **ten selectable sources**. The checklist is defined in
 | Source | id | Provides | API key |
 | --- | --- | --- | --- |
 | FRED (St. Louis Fed) | `fred` | Macro time series — CPI, core CPI, PCE, fed funds, unemployment, payrolls, real GDP — as direct series cards plus a series search. Live series values are fetched by `fred_newsroom_adapter.py` / `fred_connector.py`. | `FRED_API_KEY` required for live values; without it only curated official series links are returned. |
-| SEC EDGAR | `sec` | Company filing search, and live XBRL company facts fetched via `sec_newsroom_adapter.py` / `sec_companyfacts_parser.py`. Submissions and companyfacts endpoints are resolved per ticker in `official_source_resolvers.py`. | None. All outbound research requests already declare `ReEquity/1.0 (+<project URL>)`; override with `REEQUITY_USER_AGENT` if you want your own contact. |
+| SEC EDGAR | `sec` | Company filing search, and live XBRL company facts fetched via `sec_newsroom_adapter.py` / `sec_companyfacts_parser.py`. | None. All outbound research requests already declare `ReEquity/1.0 (+<project URL>)`; override with `REEQUITY_USER_AGENT` if you want your own contact. |
 | BLS | `bls` | CPI, core CPI, PPI, unemployment and nonfarm payroll series fetched live from the BLS v2 timeseries API by `bls_newsroom_adapter.py`, plus CPI/CPS topic pages and site search. | Optional `BLS_API_KEY` (the public API works without one). |
-| BEA | `bea` | GDP, PCE price index, personal consumption and corporate profits — topic pages and site search; `official_source_resolvers.py` builds NIPA table API URLs. | `BEA_API_KEY` needed for live API retrieval; link building works without it. |
+| BEA | `bea` | GDP, PCE price index, personal consumption and corporate profits — topic pages and site search; NIPA tables are fetched by `series/bea_series.py`. | `BEA_API_KEY` needed for live API retrieval; link building works without it. |
 | Federal Reserve | `fed` | Board search, plus specific FOMC calendar, H.15 rates and G.17 industrial production pages. | None. |
 | U.S. Treasury Fiscal Data | `treasury` | Debt to the Penny and Monthly Treasury Statement datasets; average interest rate and debt API endpoints. | None. |
 | IMF | `imf` | Search over IMF global macro and financial stability publications. | None. |

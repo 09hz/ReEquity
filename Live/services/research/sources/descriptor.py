@@ -82,6 +82,36 @@ class FeedSpec:
 
 
 @dataclass(frozen=True)
+class DiagnosticsSpec:
+    """How a source reports itself in the AI tool-router diagnostics.
+
+    Only what the catalog cannot already say. The env var comes from the
+    descriptor's ``health_check`` and "official" from the policy layer, so
+    neither is repeated here.
+    """
+
+    name: str  # the tool's label in the diagnostics report
+    auto_fetch_allowed: bool = False
+    config_hint: str = ""
+    notes: tuple[str, ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True)
+class PlanRule:
+    """One step the AI research plan adds for this source.
+
+    ``topic`` names a term set owned by the research plan
+    (``services.ai.tool_router.research_plan``); the special topic
+    ``"default"`` applies only when no other rule matched.
+    """
+
+    topic: str
+    reason: str
+    evidence_goal: str
+    priority: int
+
+
+@dataclass(frozen=True)
 class SourceDescriptor:
     """One research source.
 
@@ -133,6 +163,13 @@ class SourceDescriptor:
     priority: int = 50
     selector_label: str | None = None
     route_name: str | None = None
+    # The name the AI tool router's policy layer stamps on decisions and
+    # evidence rows ("SEC", "Federal Reserve"). Explicit so that renaming a UI
+    # label cannot rename the router's source family; None falls back to the
+    # selector's own order, selector_label then display_name.
+    policy_name: str | None = None
+    diagnostics: DiagnosticsSpec | None = None
+    plan_rules: tuple[PlanRule, ...] = field(default_factory=tuple)
     selected_by_default: bool = False
     route_builder: RouteBuilder = _default_route
     hint_matcher: HintMatcher = _no_hint
@@ -148,6 +185,10 @@ class SourceDescriptor:
                 "one, or set enabled_by_default=False and selected_by_default="
                 "False until its adapter lands"
             )
+
+    @property
+    def policy_label(self) -> str:
+        return self.policy_name or self.selector_label or self.display_name
 
     @property
     def has_adapter(self) -> bool:

@@ -30,7 +30,7 @@ class QueryProfile:
     expanded_terms: tuple[str, ...]
 
 
-_STOP_TICKERS = {"CPI", "PCE", "GDP", "FOMC", "FED", "BLS", "BEA", "API", "USA", "USD", "SEC", "IMF", "WEF", "NEWS", "RATE", "RATES", "DEBT", "TIPS"}
+_STOP_TICKERS = {"CPI", "PCE", "GDP", "FOMC", "API", "USA", "USD", "RATE", "RATES", "DEBT", "TIPS"}
 
 
 def normalize_source_id(source: str) -> str:
@@ -43,11 +43,13 @@ def normalize_query(query: str) -> str:
 
 def extract_tickers(query: str) -> tuple[str, ...]:
     words = re.findall(r"\$?[A-Za-z]{1,8}", str(query or ""))
+    # A source's own key ("SEC", "FED") is not a ticker; the catalog says which.
+    stop = _STOP_TICKERS | {source.key.upper() for source in all_sources()}
     tickers: list[str] = []
     for word in words:
         raw = word.strip("$")
         clean = raw.upper()
-        if 1 <= len(clean) <= 5 and clean.isalpha() and raw == clean and clean not in _STOP_TICKERS:
+        if 1 <= len(clean) <= 5 and clean.isalpha() and raw == clean and clean not in stop:
             tickers.append(clean)
     return tuple(dict.fromkeys(tickers))
 

@@ -3,19 +3,32 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from services.research.sources import SourceAuthority, all_sources
 from services.research.sources import get as catalog_source
 
+# Every catalog source is classified from its descriptor: its name is the
+# descriptor's policy label and its tier follows from its authority, so a key,
+# an alias and a display name are one source (bd ReEquity-oqq). The sets below
+# hold ONLY names the catalog does not own -- source types, outside publishers
+# and Census, which has no descriptor. A catalog source must never be listed
+# here; give its descriptor the right authority instead.
+
+OFFICIAL_AUTHORITATIVE = "official_authoritative"
+COMPANY_OFFICIAL = "company_official"
+THIRD_PARTY_CONTEXT_ONLY = "third_party_context_only"
+BLOCKED_OR_LOW_TRUST = "blocked_or_low_trust"
+UNCLASSIFIED_CONTEXT_ONLY = "unclassified_context_only"
+
+_TIER_BY_AUTHORITY = {
+    SourceAuthority.PRIMARY: OFFICIAL_AUTHORITATIVE,
+    SourceAuthority.OFFICIAL: OFFICIAL_AUTHORITATIVE,
+    SourceAuthority.ESTABLISHED: THIRD_PARTY_CONTEXT_ONLY,
+    SourceAuthority.AGGREGATOR: THIRD_PARTY_CONTEXT_ONLY,
+    SourceAuthority.UNRATED: UNCLASSIFIED_CONTEXT_ONLY,
+}
 
 OFFICIAL_AUTHORITATIVE_SOURCES = {
-    "SEC",
-    "FRED",
-    "BLS",
-    "BEA",
-    "Federal Reserve",
-    "Treasury",
     "Census",
-    "IMF",
-    "World Bank",
 }
 
 COMPANY_OFFICIAL_SOURCES = {
@@ -33,10 +46,6 @@ THIRD_PARTY_CONTEXT_ONLY_SOURCES = {
     "news_api",
     "market_news",
     "analyst_article",
-    # Scholarly index: high quality, but a paper's finding is mechanism
-    # evidence, not a current value, so it must never supply or override a
-    # numeric fact. The academic rubric is bd ReEquity-6bk.3's to build.
-    "OpenAlex",
 }
 
 BLOCKED_OR_LOW_TRUST_SOURCES = {
@@ -45,6 +54,20 @@ BLOCKED_OR_LOW_TRUST_SOURCES = {
     "seo_scraper",
     "unknown_blog",
     "unverified_site",
+}
+
+# Spellings of the names above, matched without case.
+_NON_CATALOG_ALIASES = {
+    "census": "Census",
+    "newsapi": "news_api",
+}
+
+_DECISIONS = {
+    OFFICIAL_AUTHORITATIVE: (True, True, True, "official facts are authoritative for their covered domain"),
+    COMPANY_OFFICIAL: (True, False, True, "company-provided context; verify numeric filing facts against SEC when possible"),
+    THIRD_PARTY_CONTEXT_ONLY: (True, False, False, "context only; cannot override official data"),
+    BLOCKED_OR_LOW_TRUST: (False, False, False, "blocked or requires explicit user approval and verification"),
+    UNCLASSIFIED_CONTEXT_ONLY: (True, False, False, "unclassified source; context only until verified"),
 }
 
 
@@ -68,88 +91,39 @@ class SourcePolicyDecision:
         }
 
 
-def normalize_source_name(source_name: str | None) -> str:
-    value = str(source_name or "").strip()
-    if not value:
-        return "unknown"
-    # A catalog source is named by its catalog label, so the canonical key
-    # ("sec", "openalex") and the display name classify identically. Without
-    # this, lowercase keys fell through to unclassified and lost numeric
-    # authority. Normalizer consolidation is bd ReEquity-oqq.
-    descriptor = catalog_source(value)
-    if descriptor is not None:
-        value = descriptor.selector_label or descriptor.display_name
-    lowered = value.lower()
+def _decision(source_name: str, source_quality: str) -> SourcePolicyDecision:
+    allowed, can_override, numeric, note = _DECISIONS[source_quality]
+    return SourcePolicyDecision(
+        source_name=source_name,
+        source_quality=source_quality,
+        allowed=allowed,
+        can_override_official=can_override,
+        can_supply_numeric_facts=numeric,
+        notes=(note,),
+    )
 
-    aliases = {
-        "sec edgar": "SEC",
-        "sec companyfacts": "SEC",
-        "sec edgar companyfacts": "SEC",
-        "federal reserve economic data": "FRED",
-        "st louis fed": "FRED",
-        "bureau of labor statistics": "BLS",
-        "bureau of economic analysis": "BEA",
-        "bea.gov": "BEA",
-        "federal reserve": "Federal Reserve",
-        "us treasury": "Treasury",
-        "census": "Census",
-        "world bank": "World Bank",
-        "newsapi": "news_api",
-    }
-    return aliases.get(lowered, value)
+
+def _non_catalog_tier(name: str) -> str:
+    if name in OFFICIAL_AUTHORITATIVE_SOURCES:
+        return OFFICIAL_AUTHORITATIVE
+    if name in COMPANY_OFFICIAL_SOURCES:
+        return COMPANY_OFFICIAL
+    if name in THIRD_PARTY_CONTEXT_ONLY_SOURCES:
+        return THIRD_PARTY_CONTEXT_ONLY
+    if name in BLOCKED_OR_LOW_TRUST_SOURCES or name == "unknown":
+        return BLOCKED_OR_LOW_TRUST
+    return UNCLASSIFIED_CONTEXT_ONLY
 
 
 def classify_source(source_name: str | None) -> SourcePolicyDecision:
-    normalized = normalize_source_name(source_name)
-
-    if normalized in OFFICIAL_AUTHORITATIVE_SOURCES:
-        return SourcePolicyDecision(
-            source_name=normalized,
-            source_quality="official_authoritative",
-            allowed=True,
-            can_override_official=True,
-            can_supply_numeric_facts=True,
-            notes=("official facts are authoritative for their covered domain",),
-        )
-
-    if normalized in COMPANY_OFFICIAL_SOURCES:
-        return SourcePolicyDecision(
-            source_name=normalized,
-            source_quality="company_official",
-            allowed=True,
-            can_override_official=False,
-            can_supply_numeric_facts=True,
-            notes=("company-provided context; verify numeric filing facts against SEC when possible",),
-        )
-
-    if normalized in THIRD_PARTY_CONTEXT_ONLY_SOURCES:
-        return SourcePolicyDecision(
-            source_name=normalized,
-            source_quality="third_party_context_only",
-            allowed=True,
-            can_override_official=False,
-            can_supply_numeric_facts=False,
-            notes=("context only; cannot override official data",),
-        )
-
-    if normalized in BLOCKED_OR_LOW_TRUST_SOURCES or normalized == "unknown":
-        return SourcePolicyDecision(
-            source_name=normalized,
-            source_quality="blocked_or_low_trust",
-            allowed=False,
-            can_override_official=False,
-            can_supply_numeric_facts=False,
-            notes=("blocked or requires explicit user approval and verification",),
-        )
-
-    return SourcePolicyDecision(
-        source_name=normalized,
-        source_quality="unclassified_context_only",
-        allowed=True,
-        can_override_official=False,
-        can_supply_numeric_facts=False,
-        notes=("unclassified source; context only until verified",),
-    )
+    value = str(source_name or "").strip()
+    if not value:
+        return _decision("unknown", BLOCKED_OR_LOW_TRUST)
+    descriptor = catalog_source(value)
+    if descriptor is not None:
+        return _decision(descriptor.policy_label, _TIER_BY_AUTHORITY[descriptor.authority])
+    name = _NON_CATALOG_ALIASES.get(value.lower(), value)
+    return _decision(name, _non_catalog_tier(name))
 
 
 def guardrail_summary() -> str:
@@ -166,11 +140,19 @@ def guardrail_summary() -> str:
     )
 
 
+def _catalog_names(tier: str) -> set[str]:
+    return {
+        source.policy_label
+        for source in all_sources()
+        if _TIER_BY_AUTHORITY[source.authority] == tier
+    }
+
+
 def source_policy_snapshot() -> dict[str, Any]:
     return {
-        "official_authoritative": sorted(OFFICIAL_AUTHORITATIVE_SOURCES),
+        "official_authoritative": sorted(OFFICIAL_AUTHORITATIVE_SOURCES | _catalog_names(OFFICIAL_AUTHORITATIVE)),
         "company_official": sorted(COMPANY_OFFICIAL_SOURCES),
-        "third_party_context_only": sorted(THIRD_PARTY_CONTEXT_ONLY_SOURCES),
+        "third_party_context_only": sorted(THIRD_PARTY_CONTEXT_ONLY_SOURCES | _catalog_names(THIRD_PARTY_CONTEXT_ONLY)),
         "blocked_or_low_trust": sorted(BLOCKED_OR_LOW_TRUST_SOURCES),
         "guardrails": guardrail_summary().splitlines(),
     }

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Iterable
 
-from .source_quality import PREFERRED_SOURCE_HINTS, grade_url
+from .source_quality import grade_url
 
 
 URL_RE = re.compile(r"https?://[^\s'\"<>),]+")
@@ -89,14 +89,6 @@ def write_audit(root: Path, rows: list[dict[str, str]]) -> tuple[Path, Path]:
             f"| {row['score']} | {row['grade']} | `{row['file']}` | {row['line']} | {row['flags']} | {row['url']} |"
         )
 
-    lines.append("")
-    lines.append("## Preferred source guidance")
-    lines.append("")
-    for name, hints in PREFERRED_SOURCE_HINTS.items():
-        lines.append(f"### {name}")
-        for hint in hints:
-            lines.append(f"- {hint}")
-        lines.append("")
 
     md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return csv_path, md_path
