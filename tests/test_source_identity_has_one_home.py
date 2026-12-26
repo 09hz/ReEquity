@@ -21,10 +21,6 @@ from services.research.sources import catalog
 # This allowlist may only ever SHRINK.
 ALLOWLIST = frozenset({
     "services/research/sources/catalog.py",
-    "services/research/evidence_packet.py",
-    "services/research/evidence_coverage.py",
-    "services/ai/tool_router/legacy_bridge.py",
-    "scripts/clean_sec_newsroom_brief_pipeline.py",
 })
 
 LIVE_ROOT = Path(__file__).resolve().parents[1] / "Live"

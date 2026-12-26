@@ -17,6 +17,8 @@ from services.ai.tool_router.legacy_bridge import (
 )
 from services.research.evidence_coverage import analyze_evidence_coverage
 from services.research.evidence_packet import classify_source_type, normalize_research_item
+from services.research.sources import SourceAuthority, SourceDescriptor, catalog, register
+from services.research.sources.descriptor import DiagnosticsSpec
 
 
 def _packet(publisher: str, url: str = "") -> tuple[str, bool]:
@@ -181,3 +183,73 @@ def test_legacy_timeseries_row_parses_latest_and_prior_values():
 ])
 def test_legacy_bridge_recognizes_a_source_anywhere_in_the_row_text(item, family):
     assert detect_legacy_source_family(item) == family
+
+
+# --- one owner: the catalog decides, not the consumers ----------------------
+#
+# The pins above are what each consumer answered before. What follows is what
+# changed on purpose when the three lists became descriptor fields: a source is
+# recognized by every name the catalog gives it, and a source registered later
+# is recognized with no consumer edited.
+
+
+def _spellings(source: SourceDescriptor) -> set[str]:
+    names = (source.key, source.display_name, source.selector_label,
+             source.policy_name, source.route_name, *source.aliases)
+    return {name for name in names if name}
+
+
+@pytest.mark.parametrize("source", catalog.all_sources(), ids=lambda source: source.key)
+def test_every_name_of_a_source_counts_the_same_in_coverage(source):
+    assert {_counted(name) for name in _spellings(source)} == {bool(source.newsroom_markers)}
+
+
+def test_an_sec_alias_in_a_publisher_string_is_a_filing():
+    # Was "unknown": the packet matched only "sec" while the bridge also knew
+    # "edgar". One marker set now serves both.
+    assert _packet("edgar") == ("filing", True)
+
+
+def test_a_newly_registered_source_reaches_all_three_consumers(monkeypatch):
+    monkeypatch.setattr(catalog, "_SOURCES", dict(catalog._SOURCES))
+    register(SourceDescriptor(
+        key="tomorrow_stats",
+        display_name="Tomorrow Statistics Office",
+        policy_name="TSO",
+        category="macro_data",
+        homepage_url="https://example.test/",
+        description="A statistics office registered after these consumers were written.",
+        ai_use="Test-only source.",
+        authority=SourceAuthority.PRIMARY,
+        enabled_by_default=False,
+        newsroom_markers=("tomorrow statistics",),
+        diagnostics=DiagnosticsSpec("TSO data", auto_fetch_allowed=True, evidence_shape="timeseries"),
+    ))
+
+    assert _packet("Tomorrow Statistics Office release") == ("official", True)
+    assert _counted("Tomorrow Statistics Office")
+    row = legacy_newsroom_item_to_evidence_row({"source": "Tomorrow Statistics Office", "title": "Row"})
+    assert row.source_family == "TSO"
+    # The timeseries branch, read off the descriptor's evidence_shape.
+    assert row.evidence_type == "metadata_only_source_link"
+    assert row.metadata["evidence_status"].startswith("metadata-only TSO source link")
+    assert row.notes[1:] == RECOGNIZED
+
+
+def test_an_unofficial_source_with_markers_is_not_a_primary_record(monkeypatch):
+    monkeypatch.setattr(catalog, "_SOURCES", dict(catalog._SOURCES))
+    register(SourceDescriptor(
+        key="tomorrow_wire",
+        display_name="Tomorrow Wire",
+        category="news",
+        homepage_url="https://example.test/",
+        description="An aggregator registered after these consumers were written.",
+        ai_use="Test-only source.",
+        authority=SourceAuthority.AGGREGATOR,
+        enabled_by_default=False,
+        newsroom_markers=("tomorrow wire",),
+    ))
+
+    assert _packet("Tomorrow Wire") == ("unknown", False)
+    assert _counted("Tomorrow Wire")
+    assert detect_legacy_source_family({"source": "Tomorrow Wire"}) == "Tomorrow Wire"

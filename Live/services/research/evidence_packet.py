@@ -8,6 +8,7 @@ import re
 
 from services.research.evidence_recency import parse_published_at, recency_profile, recency_weight
 from services.research.evidence_row import EvidenceRow
+from services.research.sources import SourceDescriptor, named_in
 
 
 OFFICIAL_DOMAINS = {
@@ -77,6 +78,15 @@ def _tokens(text: str) -> set[str]:
     return {w for w in re.findall(r"[A-Za-z0-9$_.-]{2,}", _text(text).lower()) if w not in stop}
 
 
+def _official_sources_named(publisher: str) -> list[SourceDescriptor]:
+    """Official catalog sources a publisher string names (bd ReEquity-8ce)."""
+    return [source for source in named_in(publisher) if source.is_official]
+
+
+def _is_filer(source: SourceDescriptor) -> bool:
+    return source.category == "company_filings"
+
+
 def classify_source_type(publisher: str = "", url: str = "", explicit: str = "") -> str:
     explicit = _text(explicit).lower()
     if explicit in {"official", "filing", "major_news", "research", "blog", "social", "unknown"}:
@@ -86,9 +96,10 @@ def classify_source_type(publisher: str = "", url: str = "", explicit: str = "")
 
     host = _domain(url)
     publisher_l = publisher.lower()
-    if host in OFFICIAL_DOMAINS or any(x in publisher_l for x in ("fred", "bea", "bls", "federal reserve", "treasury")):
+    named = _official_sources_named(publisher)
+    if host in OFFICIAL_DOMAINS or any(not _is_filer(source) for source in named):
         return "official"
-    if "sec" in publisher_l or "sec.gov" in host:
+    if any(_is_filer(source) for source in named) or "sec.gov" in host:
         return "filing"
     if host in MAJOR_NEWS_DOMAINS or any(x in publisher_l for x in ("reuters", "bloomberg", "cnbc", "ap news")):
         return "major_news"
@@ -238,9 +249,10 @@ def _primary(source_type: str, publisher: str, url: str, explicit: Any = None) -
     if isinstance(explicit, bool):
         return explicit
     host = _domain(url)
-    text = publisher.lower()
-    return source_type in {"official", "filing"} or host in OFFICIAL_DOMAINS or any(
-        x in text for x in ("fred", "bea", "bls", "federal reserve", "sec", "treasury")
+    return (
+        source_type in {"official", "filing"}
+        or host in OFFICIAL_DOMAINS
+        or bool(_official_sources_named(publisher))
     )
 
 

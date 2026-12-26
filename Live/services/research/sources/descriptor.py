@@ -94,6 +94,10 @@ class DiagnosticsSpec:
     auto_fetch_allowed: bool = False
     config_hint: str = ""
     notes: tuple[str, ...] = field(default_factory=tuple)
+    # What one row from this tool holds, so the router's legacy bridge knows
+    # which fields to lift: "company_facts" (one XBRL fact) or "timeseries"
+    # (latest/prior observations). "" means nothing beyond the generic fields.
+    evidence_shape: str = ""
 
 
 @dataclass(frozen=True)
@@ -170,6 +174,13 @@ class SourceDescriptor:
     policy_name: str | None = None
     diagnostics: DiagnosticsSpec | None = None
     plan_rules: tuple[PlanRule, ...] = field(default_factory=tuple)
+    # Lowercase substrings by which a Newsroom row's free text (its source,
+    # publisher, title or url) names this source. A row whose source is one of
+    # these sources counts as evidence even without a link; for an official
+    # source a publisher string naming it marks a primary record. Empty means
+    # the Newsroom never names the source in free text, so it is recognized
+    # only by an exact name through ``catalog.get``.
+    newsroom_markers: tuple[str, ...] = field(default_factory=tuple)
     selected_by_default: bool = False
     route_builder: RouteBuilder = _default_route
     hint_matcher: HintMatcher = _no_hint
@@ -189,6 +200,11 @@ class SourceDescriptor:
     @property
     def policy_label(self) -> str:
         return self.policy_name or self.selector_label or self.display_name
+
+    @property
+    def is_official(self) -> bool:
+        """The publisher is an issuer, regulator or official statistics body."""
+        return self.authority in (SourceAuthority.PRIMARY, SourceAuthority.OFFICIAL)
 
     @property
     def has_adapter(self) -> bool:
