@@ -120,7 +120,6 @@ if PaperTradingService and PaperBroker and RiskGuard:
             allowed_symbols=None,
             max_quantity=1_000,
             max_notional=25_000,
-            allow_short=False,
             live_trading_enabled=False,
         ),
     )

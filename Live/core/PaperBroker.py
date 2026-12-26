@@ -84,7 +84,14 @@ class PaperBroker:
         self.fills.clear()
         self.positions.clear()
 
-    def set_starting_cash(self, value: float, *, reset_account: bool = True) -> float:
+    def set_starting_cash(self, value: float) -> float:
+        """Set a new baseline and reset the account to it.
+
+        starting_cash and cash are coupled: every return metric reads
+        (equity - starting_cash) / starting_cash, so changing one without the
+        other fabricates a gain or loss no trade explains. There is no
+        keep-the-balance mode for that reason.
+        """
         try:
             starting_cash = float(value)
         except Exception as exc:
@@ -94,8 +101,7 @@ class PaperBroker:
             raise ValueError("Starting cash must be greater than zero.")
 
         self.starting_cash = starting_cash
-        if reset_account:
-            self.reset()
+        self.reset()
         return self.starting_cash
 
     def get_position_quantity(self, symbol: str) -> float:
@@ -359,12 +365,17 @@ class PaperBroker:
             new_short_value = quantity * price
             new_short_qty = old_short_qty + quantity
 
-            short_reserve_needed = quantity * price + commission
+            # Same split as the long entry above: the collateral (like a long's
+            # cost basis) is quantity * price; the commission is a separate cash
+            # outflow that is checked for but never reserved. Reserving it would
+            # hand the commission back on cover and make shorts free to trade.
+            short_reserve = quantity * price
+            cash_needed = short_reserve + commission
 
-            if short_reserve_needed > self.cash:
+            if cash_needed > self.cash:
                 raise ValueError(
                     f"Insufficient paper cash to reserve short collateral. "
-                    f"Needed ${short_reserve_needed:,.2f}, available ${self.cash:,.2f}."
+                    f"Needed ${cash_needed:,.2f}, available ${self.cash:,.2f}."
                 )
 
             position.quantity = -new_short_qty
@@ -373,14 +384,17 @@ class PaperBroker:
                 if new_short_qty
                 else 0.0
             )
-            position.short_margin_reserved += quantity * price
-            self.cash -= short_reserve_needed
+            position.short_margin_reserved += short_reserve
+            self.cash -= cash_needed
             return realized_pnl
 
         raise ValueError(f"Unsupported side: {side}")
 
     def mark_to_market_value(self, prices: dict[str, float]) -> float:
         total = float(self.cash)
+        # Position keys are upper+stripped on the way in; price keys must be too,
+        # or {"aapl": 150.0} silently marks AAPL at its average cost.
+        prices = {str(key or "").upper().strip(): value for key, value in (prices or {}).items()}
 
         for symbol, position in self.positions.items():
             price = prices.get(symbol)
