@@ -20,10 +20,10 @@ save_csv(
 )
 
 save_markdown(
-    module="market_memory",
-    artifact_type="research_packet",
+    module="research",
+    artifact_type="research_note",
     theme="AI infrastructure semiconductors",
-    markdown="# Research Packet\n\nResearch only.",
+    markdown="# Research Note\n\nResearch only.",
 )
 ```
 

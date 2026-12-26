@@ -100,10 +100,6 @@ the runtime coverage walk before any verdict:
 - `services.ai.auto_lab_orchestrator.universe_reporter`
 - `services.ai.auto_lab_orchestrator.universe_runner`
 - `services.ai.auto_lab_orchestrator.walk_forward_runner`
-- `services.ai.market_memory.build_research_packet`
-- `services.ai.market_memory.hypothesis_engine`
-- `services.ai.market_memory.relationship_engine`
-- `services.ai.market_memory.reports`
 - `services.ai.research_autolab.runner_stub`
 - `services.ai.research_aware_advisor`
 - `services.ai.strategy_context`
@@ -230,6 +226,8 @@ Zero lines executed, not a tool, not an empty file. **Candidate, not a verdict.*
       -> resolves a standing UNVERIFIED question: market_memory is NOT reachable
          from the UI by any action in an 11,882-interaction walk. Largest single
          block of unexecuted code in the repo. Needs an owner decision.
+      -> DECIDED 2026-12-26: owner removed Market Memory entirely (bd ReEquity-kku).
+         The package, the Auto Lab packet panel and its callbacks are deleted.
 
     auto_lab_orchestrator (8 modules)          mutator (152), strategy_trace (249),
                                                execution_quality (176), data_adapters (124),

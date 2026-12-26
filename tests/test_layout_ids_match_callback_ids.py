@@ -43,7 +43,6 @@ LAYOUT_IDS_WITHOUT_CALLBACKS: frozenset[str] = frozenset(
     {
         "data-library-postgres-status-panel",
         "data-library-root",
-        "main-autolab-memory-packet-panel",
         "replay-range-job-panel",
         "research-analyst-panel",
         "research-loop-controls-panel",
