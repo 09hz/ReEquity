@@ -2421,7 +2421,12 @@ def register_callbacks(
         has not created the loaded state yet.
         """
         if active_tab != "dashboard":
-            return no_update, no_update, no_update, no_update
+            # The quote strip quotes the Markets screen and nothing refreshes
+            # it anywhere else, so clear it on leaving rather than leave a
+            # frozen "LIVE" quote in the top bar (bd ReEquity-5yb). Only on
+            # the screen change: ticks elsewhere send nothing.
+            strip = "" if ctx.triggered_id == "main-tabs" else no_update
+            return strip, no_update, no_update, no_update
 
         try:
             trigger_id = ctx.triggered_id
