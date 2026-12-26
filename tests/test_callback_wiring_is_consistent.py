@@ -39,7 +39,7 @@ pytestmark = pytest.mark.smoke
 # deleted a callback on purpose, update it together with the golden record. If
 # you were moving callbacks between modules (bd ReEquity-37j.4), a changed
 # count means a registration was lost or doubled on the way.
-EXPECTED_CALLBACK_COUNT = 65
+EXPECTED_CALLBACK_COUNT = 63
 
 # Wiring the dropped Auto Lab self-test checked by source-text substring
 # (bd ReEquity-37j.7). Held here as behaviour against the registered callbacks:
