@@ -382,6 +382,20 @@ def _replay_job_snapshot_to_store(snapshot):
     return data
 
 
+def _replay_job_cancel_pending_view(snapshot) -> tuple[str, bool]:
+    """(status text, cancel disabled) for a running job whose Cancel was pressed.
+
+    The worker only stops between trading days, so the job stays "running" for
+    up to one provider request. Saying so, and disabling the button, keeps the
+    Watch tab from looking stuck (bd ReEquity-7zv).
+    """
+    return (
+        f"Cancelling replay load · stopping after the day in flight "
+        f"({snapshot.request.symbol} {snapshot.request.timeframe}).",
+        True,
+    )
+
+
 def _replay_job_display_percent(snapshot) -> float | None:
     """Percent of a replay range job the loader has actually completed.
 
@@ -1207,6 +1221,19 @@ def register_callbacks(
 
         progress_children = _replay_job_progress_children(snapshot)
         store = _replay_job_snapshot_to_store(snapshot)
+
+        if snapshot.status == "running" and getattr(snapshot, "cancel_requested", False):
+            label, cancel_disabled = _replay_job_cancel_pending_view(snapshot)
+            return (
+                label,
+                "watch-loading-overlay",
+                no_update,
+                no_update,
+                no_update,
+                store,
+                progress_children,
+                cancel_disabled,
+            )
 
         if snapshot.status in {"queued", "running"}:
             percent = _replay_job_display_percent(snapshot)
@@ -3393,10 +3420,7 @@ def register_callbacks(
 
         try:
             if trigger == "paper-apply-cash":
-                applied_cash = paper_trading_service.set_starting_cash(
-                    starting_cash,
-                    reset_account=True,
-                )
+                applied_cash = paper_trading_service.set_starting_cash(starting_cash)
 
                 try:
                     if paper_state_cache is not None:

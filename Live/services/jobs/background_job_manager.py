@@ -87,6 +87,9 @@ class JobSnapshot:
     message: str
     error: str | None = None
     result_summary: dict[str, Any] = field(default_factory=dict)
+    # Cancel was pressed but the worker has not reached a checkpoint yet; the
+    # status stays "running" until it does.
+    cancel_requested: bool = False
 
     @property
     def done(self) -> bool:
@@ -198,7 +201,9 @@ class _Job:
                 self.progress_current = max(0, int(current))
             if self.progress_current > self.progress_total:
                 self.progress_total = self.progress_current
-            if message:
+            # Once cancel is requested, the worker's progress must not paint
+            # over "Cancellation requested" and make the job look unaffected.
+            if message and not self.cancel_event.is_set():
                 self.message = str(message)
 
     def snapshot(self, snapshot_class: type[JobSnapshot] = JobSnapshot) -> JobSnapshot:
@@ -221,6 +226,7 @@ class _Job:
                 message=self.message,
                 error=self.error,
                 result_summary=dict(self.result_summary or {}),
+                cancel_requested=self.cancel_event.is_set() and self.status not in TERMINAL_STATUSES,
             )
 
 
