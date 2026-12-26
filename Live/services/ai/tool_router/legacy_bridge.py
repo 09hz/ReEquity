@@ -7,6 +7,7 @@ from typing import Any
 
 from .context_builder import build_evidence_packet
 from services.research.evidence_row import EvidenceRow
+from services.research.sources import SourceDescriptor, named_in
 
 from .router_diagnostics_packet import RouterDiagnosticsPacket
 from .research_plan import build_research_plan
@@ -115,28 +116,40 @@ def _pick_from_pools(item: dict[str, Any], *names: str) -> Any:
     return ""
 
 
+def _legacy_official_source(item: dict[str, Any]) -> SourceDescriptor | None:
+    """The official catalog source a legacy row's text names, if any.
+
+    Which sources, and by which substrings, is the descriptors'
+    ``newsroom_markers`` (bd ReEquity-8ce). Catalog order breaks a tie.
+    """
+    named = [source for source in named_in(_lower_blob(item)) if source.is_official]
+    return named[0] if named else None
+
+
 def detect_legacy_source_family(item: dict[str, Any]) -> str:
-    blob = _lower_blob(item)
-    if "companyfacts" in blob or "sec" in blob or "edgar" in blob:
-        return "SEC"
-    if "fred" in blob or "stlouisfed.org" in blob:
-        return "FRED"
-    if "bls" in blob or "data.bls.gov" in blob or "timeseries/" in blob:
-        return "BLS"
-    if "bea" in blob or "apps.bea.gov" in blob or "bea.gov" in blob:
-        return "BEA"
-    if "federal reserve" in blob:
-        return "Federal Reserve"
-    if "treasury" in blob:
-        return "Treasury"
+    source = _legacy_official_source(item)
+    if source is not None:
+        return source.policy_label
     return _as_text(item.get("source") or item.get("provider") or "unknown")
+
+
+def _evidence_shape(source: SourceDescriptor | None) -> str:
+    if source is None or source.diagnostics is None:
+        return ""
+    return source.diagnostics.evidence_shape
+
+
+def _has_router_tool(source: SourceDescriptor | None) -> bool:
+    return bool(source and source.diagnostics and source.diagnostics.auto_fetch_allowed)
 
 
 def legacy_newsroom_item_to_evidence_row(item: dict[str, Any], index: int | None = None) -> EvidenceRow:
     if not isinstance(item, dict):
         raise TypeError("legacy_newsroom_item_to_evidence_row expected a dict")
 
+    descriptor = _legacy_official_source(item)
     source_family = detect_legacy_source_family(item)
+    shape = _evidence_shape(descriptor)
     policy = classify_source(source_family)
     kind = _as_text(item.get("kind") or item.get("type") or "research_link")
     title = _as_text(item.get("title") or item.get("headline") or f"{source_family} evidence row")
@@ -151,7 +164,7 @@ def legacy_newsroom_item_to_evidence_row(item: dict[str, Any], index: int | None
         "legacy_kind": kind,
     }
 
-    if source_family == "SEC":
+    if shape == "company_facts":
         values.update(
             {
                 "ticker": _pick_from_pools(item, "ticker", "symbol"),
@@ -170,7 +183,7 @@ def legacy_newsroom_item_to_evidence_row(item: dict[str, Any], index: int | None
         evidence_type = "sec_companyfacts"
         row_title = f"{values.get('ticker') or 'SEC'} {values.get('metric') or title}".strip()
 
-    elif source_family in {"FRED", "BLS"}:
+    elif shape == "timeseries":
         values.update(_parse_latest_prior_from_summary(summary))
         series_id = _parse_series_id_from_item(item)
         if series_id and not values.get("series_id"):
@@ -207,7 +220,7 @@ def legacy_newsroom_item_to_evidence_row(item: dict[str, Any], index: int | None
     notes: list[str] = ["Converted from selected legacy Newsroom/Research Brief row."]
     if policy.source_quality in {"third_party_context_only", "unclassified_context_only"}:
         notes.append("Context-only source; cannot override official facts.")
-    if source_family in {"SEC", "FRED", "BLS", "BEA"}:
+    if _has_router_tool(descriptor):
         notes.append("Official-source family recognized by router bridge.")
 
     return EvidenceRow(

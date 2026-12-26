@@ -205,7 +205,9 @@ _SOURCES: dict[str, SourceDescriptor] = {
             "FRED observations", auto_fetch_allowed=True,
             config_hint="Set FRED_API_KEY to enable higher-reliability FRED historical tools.",
             notes=("official macro time-series source",),
+            evidence_shape="timeseries",
         ),
+        newsroom_markers=("fred", "stlouisfed.org"),
         plan_rules=(
             PlanRule("inflation", "question includes inflation/price-level terms", "official macro time-series observations", 20),
             PlanRule("labor", "question includes labor/wage terms", "official macro/labor series mirrors", 32),
@@ -255,7 +257,9 @@ _SOURCES: dict[str, SourceDescriptor] = {
         diagnostics=DiagnosticsSpec(
             "SEC companyfacts", auto_fetch_allowed=True,
             notes=("public official SEC data; no shared key embedded",),
+            evidence_shape="company_facts",
         ),
+        newsroom_markers=("sec", "edgar", "companyfacts"),
         plan_rules=(
             PlanRule("company", "question includes company fundamentals or filing terms", "official company financial facts", 10),
             PlanRule("default", "default official company source if a ticker appears later", "official company facts when applicable", 60),
@@ -274,7 +278,10 @@ _SOURCES: dict[str, SourceDescriptor] = {
             "BLS public data", auto_fetch_allowed=True,
             config_hint="Set BLS_API_KEY to enable BLS API-key mode; public no-key mode can be supported separately.",
             notes=("official labor/inflation time-series source",),
+            evidence_shape="timeseries",
         ),
+        # "timeseries/" is the BLS data-viewer path in a row's url.
+        newsroom_markers=("bls", "timeseries/"),
         plan_rules=(
             PlanRule("inflation", "question includes CPI/PPI/inflation terms", "official CPI/PPI/labor observations", 21),
             PlanRule("labor", "question includes labor/wage terms", "official labor market observations", 20),
@@ -310,6 +317,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
             config_hint="Set BEA_API_KEY to enable BEA national accounts tools.",
             notes=("official GDP/PCE/income/spending source",),
         ),
+        newsroom_markers=("bea",),
         plan_rules=(
             PlanRule("inflation", "question includes PCE/inflation terms", "official PCE and national accounts data", 30),
             PlanRule("growth", "question includes GDP/income/spending/growth terms", "official national accounts data", 20),
@@ -346,6 +354,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         ai_use="Use for policy-rate backdrop, central-bank communications and risk framing.",
         aliases=("federalreserve", "frb", "federal_reserve"), priority=25,
         policy_name="Federal Reserve",
+        newsroom_markers=("federal reserve",),
         plan_rules=(
             PlanRule("rates", "question includes monetary-policy terms", "official policy context", 40),
         ),
@@ -364,6 +373,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         ai_use="Use for rates/fiscal/debt context when discussing macro conditions.",
         aliases=("treasury_fiscal_data", "fiscal_data", "fiscaldata", "us_treasury"), priority=30,
         policy_name="Treasury",
+        newsroom_markers=("treasury",),
         link_builder=_treasury_links, route_builder=_route_treasury, route_priority=50,
         # Fiscal Data only, never the yield-curve XML -- see treasury_series
         # for why one of the two was picked rather than both half-wired.
@@ -441,6 +451,8 @@ _SOURCES: dict[str, SourceDescriptor] = {
         ai_use="Treat anything under this bucket as unattributed context and confirm it against a primary or official source.",
         aliases=("google", "google_news", "general_news"), priority=70,
         selector_label="General Economic News",
+        # Rows the Newsroom stamped "Google News" before liz.4 still name it.
+        newsroom_markers=("google news",),
         enabled_by_default=False, selected_by_default=False,
         route_priority=70,
     ),
@@ -509,6 +521,16 @@ def normalize(key: str) -> str:
         for spelling in filter(None, spellings):
             names.setdefault(_fold(spelling), source.key)
     return names.get(normalized, normalized)
+
+
+def named_in(text: str) -> list[SourceDescriptor]:
+    """Sources whose ``newsroom_markers`` occur in ``text``, in catalog order."""
+    lowered = str(text or "").lower()
+    return [
+        source
+        for source in all_sources()
+        if any(marker in lowered for marker in source.newsroom_markers)
+    ]
 
 
 def evidence_sources() -> list[SourceDescriptor]:

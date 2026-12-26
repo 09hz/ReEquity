@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from services.research.dedupe import collapse_duplicate_items
+from services.research.sources import get as get_source
 
 
 @dataclass(frozen=True)
@@ -169,6 +170,13 @@ def _is_approved_recommendation(item: dict[str, Any]) -> bool:
     return bool(item.get("approved_recommendation") or item.get("recommendation_approved_at"))
 
 
+def _names_a_newsroom_source(source: str) -> bool:
+    """A source the Newsroom names in its own rows, so a link-less row from it
+    is still evidence (bd ReEquity-8ce: the catalog descriptor says which)."""
+    descriptor = get_source(source) if source else None
+    return descriptor is not None and bool(descriptor.newsroom_markers)
+
+
 def _is_source_like(item: dict[str, Any]) -> bool:
     if not isinstance(item, dict):
         return False
@@ -194,7 +202,7 @@ def _is_source_like(item: dict[str, Any]) -> bool:
         if source in AI_OR_GAP_SOURCES or "playbook" in kind or "analyst" in kind:
             return False
 
-    if source in {"fred", "bls", "bea", "federal reserve", "sec edgar", "treasury", "news", "google news"}:
+    if _names_a_newsroom_source(source):
         return True
 
     url = _clean(item.get("url")).lower()

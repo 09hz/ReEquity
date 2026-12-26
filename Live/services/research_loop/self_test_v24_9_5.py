@@ -31,12 +31,12 @@ def main() -> int:
         repo = Path(tmp) / "AlgoTrader"
         live = repo / "Live"
         core = live / "core"
-        data_dir = live / "data" / "catalog"
+        data_dir = live / "data" / "market_bars"
         core.mkdir(parents=True, exist_ok=True)
         data_dir.mkdir(parents=True, exist_ok=True)
         (live / "app.py").write_text("# temp app\n", encoding="utf-8")
         (core / "BackTestEngine.py").write_text(FAKE_BACKTEST_ENGINE, encoding="utf-8")
-        (data_dir / "AMD_1d_bars.csv").write_text(
+        (data_dir / "AMD_1d.csv").write_text(
             "date,open,high,low,close,volume,symbol\n"
             "2024-01-01,100,102,99,101,1000000,AMD\n"
             "2024-01-02,101,103,100,102,1100000,AMD\n"
