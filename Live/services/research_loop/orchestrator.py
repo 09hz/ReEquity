@@ -216,6 +216,19 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def _data_quality_dataset_name(evaluation_source: Any) -> str:
+    """``data_quality_events.dataset_name`` for one candidate, from its provenance.
+
+    The name is ``research_loop_<evaluation_source>``, so proxy kinds
+    (``proxy``, ``proxy_fallback_after_real_adapter`` ...) still start with
+    ``research_loop_proxy`` while a real-engine candidate is recorded as
+    ``research_loop_real_backtest_engine_adapter``. A candidate with no recorded
+    source is ``research_loop_unknown`` rather than being guessed into either.
+    """
+    source = _slug(str(evaluation_source)) if evaluation_source else "unknown"
+    return f"research_loop_{source}"
+
+
 def _db_imports():
     from services.database.config import load_database_config
     try:
@@ -392,12 +405,13 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
                 inserted += 1
 
                 if evaluation.warnings or evaluation.rejection_reasons:
+                    evaluation_source = evaluation.aggregate_metrics.get("evaluation_source")
                     insert_data_quality_event(
                         db,
                         event_id=f"dq_{candidate.candidate_id}",
                         artifact_id=artifact_id,
                         symbol=",".join(candidate.symbols),
-                        dataset_name="research_loop_proxy",
+                        dataset_name=_data_quality_dataset_name(evaluation_source),
                         severity="warn" if evaluation.status == "PASS" else "info",
                         event_type="research_loop_filter",
                         message="; ".join(
@@ -406,6 +420,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
                         details={
                             "warnings": evaluation.warnings,
                             "rejection_reasons": evaluation.rejection_reasons,
+                            "evaluation_source": evaluation_source,
                             "simulation_only": True,
                         },
                         commit=False,
