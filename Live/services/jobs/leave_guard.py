@@ -64,7 +64,6 @@ def build_leave_guard_layout():
     from dash import dcc, html
 
     return html.Div(
-        id="leave-guard-root",
         style={"display": "none"},
         children=[
             dcc.Store(id=ARMED_STORE_ID, data=False),

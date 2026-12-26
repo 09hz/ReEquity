@@ -238,6 +238,7 @@ def test_startup_health_covers_the_known_subsystems(app_module):
         "DATA LIBRARY",
         "QUANT DASHBOARD",
         "RESEARCH LOOP CONTROLS",
+        "LEAVE GUARD",
     }
 
     missing = expected - recorded
