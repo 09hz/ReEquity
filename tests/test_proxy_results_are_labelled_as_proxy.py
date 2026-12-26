@@ -1,0 +1,188 @@
+"""A proxy-scored result must never render like a real backtest.
+
+bd ReEquity-7ti.4. The Research Loop records ``evaluation_source`` for every
+candidate - ``real_backtest_engine_adapter`` when the real engine produced the
+numbers, ``proxy`` / ``proxy_fallback*`` / ``proxy_walk_forward_*`` when the
+proxy did. But it is stored only inside ``metrics_json``, and the Experiments
+tables cap at 10 columns, so in practice a proxy row and a real row looked
+identical.
+
+These tests go through the real path end to end: persist a loop through the
+orchestrator into a throwaway SQLite catalog, read it back with
+``load_quant_dashboard``, and render the tables the tab renders.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from dash import html
+
+from services.quant_dashboard.queries import load_quant_dashboard
+from services.quant_dashboard.ui import MAX_SECTION_COLUMNS, render_section_table
+from services.research_loop.models import (
+    CandidateEvaluation,
+    ResearchLoopConfig,
+    ResearchLoopResult,
+    StrategyCandidate,
+    SymbolBacktestResult,
+)
+from services.research_loop.orchestrator import _persist_to_quant_schema
+from services.research_loop.ui_callbacks import top_candidate_row
+
+REAL = "real_backtest_engine_adapter"
+PROXY = "proxy_fallback_after_real_adapter"
+
+
+def _evaluation(cid: str, *, source: str, walk_forward_source: str) -> CandidateEvaluation:
+    candidate = StrategyCandidate(
+        candidate_id=cid,
+        strategy_name=f"Strategy {cid}",
+        strategy_family="momentum_breakout",
+        hypothesis="h",
+        symbols=["AMD"],
+        timeframe="1d",
+        parameters={"lookback": 20},
+    )
+    return CandidateEvaluation(
+        candidate=candidate,
+        symbol_results=[
+            SymbolBacktestResult(
+                symbol="AMD",
+                total_return=0.12,
+                sharpe=0.9,
+                max_drawdown=-0.15,
+                win_rate=0.55,
+                trade_count=11,
+                profit_factor=1.3,
+                data_quality="PASS",
+                warnings=[],
+            )
+        ],
+        aggregate_metrics={"evaluation_source": source, "avg_sharpe": 0.9, "worst_drawdown": -0.15},
+        walk_forward_metrics={
+            "window_count": 3,
+            "avg_sharpe": 0.7,
+            "pass_rate": 0.6,
+            "stability_score": 0.5,
+            "evaluation_source": walk_forward_source,
+        },
+        universe_metrics={},
+        score=61.5,
+        status="PASS",
+        rejection_reasons=[],
+        warnings=[],
+    )
+
+
+@pytest.fixture
+def evaluations() -> dict[str, CandidateEvaluation]:
+    return {
+        "real": _evaluation("cand_real", source=REAL, walk_forward_source=REAL),
+        "proxy": _evaluation("cand_proxy", source=PROXY, walk_forward_source="proxy_fallback"),
+    }
+
+
+@pytest.fixture
+def sections(tmp_path: Path, evaluations) -> dict:
+    (tmp_path / "Live" / "data" / "catalog").mkdir(parents=True)
+    evs = list(evaluations.values())
+    result = ResearchLoopResult(
+        loop_id="research_loop_provenance",
+        config=ResearchLoopConfig(symbols=["AMD"], repo_root=str(tmp_path), backend="sqlite"),
+        candidates=[ev.candidate for ev in evs],
+        evaluations=evs,
+        survivors=evs,
+        report_paths={},
+        quant_persist_status="PENDING",
+        feedback_path="",
+        started_at="2026-12-26T10:00:00+00:00",
+        finished_at="2026-12-26T10:05:00+00:00",
+        status="PASS",
+        errors=[],
+    )
+    status = _persist_to_quant_schema(tmp_path, result)
+    assert status.startswith("PASS"), status
+    payload = load_quant_dashboard(repo_root=tmp_path, backend="sqlite", limit=50).to_dict()
+    return payload["sections"]
+
+
+def _walk(component):
+    yield component
+    children = getattr(component, "children", None)
+    if children is None:
+        return
+    if not isinstance(children, (list, tuple)):
+        children = [children]
+    for child in children:
+        yield from _walk(child)
+
+
+def _headers(table_card) -> list[str]:
+    return [node.children for node in _walk(table_card) if isinstance(node, html.Th)]
+
+
+def _body_rows(table_card) -> list[html.Tr]:
+    tbody = next(node for node in _walk(table_card) if isinstance(node, html.Tbody))
+    return list(tbody.children)
+
+
+def _badge_classes(row: html.Tr) -> list[str]:
+    return [
+        node.className
+        for node in _walk(row)
+        if isinstance(node, html.Span) and "quant-native-eval-badge" in (node.className or "")
+    ]
+
+
+def _row_for(table_card, id_column: str, needle: str) -> html.Tr:
+    headers = _headers(table_card)
+    index = headers.index(id_column)
+    for row in _body_rows(table_card):
+        if needle in str(row.children[index].children):
+            return row
+    raise AssertionError(f"no row whose {id_column} contains {needle!r}")
+
+
+@pytest.mark.parametrize("section", ["best_backtests", "walk_forward_runs"])
+def test_evaluation_source_survives_the_column_cap(sections, section):
+    rows = sections[section]
+    assert rows and all(row.get("evaluation_source") for row in rows), rows
+    # The table really is wider than the cap, so the cap is doing work here.
+    assert len(rows[0]) > MAX_SECTION_COLUMNS
+    headers = _headers(render_section_table(section, rows))
+    assert len(headers) == MAX_SECTION_COLUMNS
+    assert "evaluation_source" in headers
+
+
+@pytest.mark.parametrize(
+    "section, id_column",
+    [("best_backtests", "backtest_run_id"), ("walk_forward_runs", "walk_forward_run_id")],
+)
+def test_proxy_and_real_rows_render_distinguishably(sections, section, id_column):
+    card = render_section_table(section, sections[section])
+    proxy_row = _row_for(card, id_column, "cand_proxy")
+    real_row = _row_for(card, id_column, "cand_real")
+
+    assert _badge_classes(proxy_row) == ["quant-native-eval-badge quant-native-eval-proxy"]
+    assert _badge_classes(real_row) == ["quant-native-eval-badge quant-native-eval-real"]
+    assert proxy_row.className == "quant-native-row-proxy"
+    assert not real_row.className
+
+    proxy_text = [n.children for n in _walk(proxy_row) if isinstance(n, html.Span)]
+    assert proxy_text and proxy_text[0].startswith("PROXY")
+
+
+def test_tables_without_provenance_do_not_grow_an_empty_column(sections):
+    headers = _headers(render_section_table("recent_experiments", sections["recent_experiments"]))
+    assert "evaluation_source" not in headers
+
+
+def test_research_loop_report_badges_the_proxy_candidate(evaluations):
+    proxy_row = top_candidate_row(evaluations["proxy"])
+    real_row = top_candidate_row(evaluations["real"])
+
+    assert _badge_classes(proxy_row) == ["quant-native-eval-badge quant-native-eval-proxy"]
+    assert _badge_classes(real_row) == ["quant-native-eval-badge quant-native-eval-real"]
+    assert proxy_row.className == "quant-native-row-proxy"
+    assert not real_row.className

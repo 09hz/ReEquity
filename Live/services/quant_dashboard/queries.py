@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
+import json
 import os
 import traceback
 
@@ -99,8 +100,31 @@ def _rows_to_dicts(cursor: Any) -> list[dict[str, Any]]:
                 data = dict(row)
         else:
             data = {cols[i]: value for i, value in enumerate(row)} if cols else {"value": row}
+        _lift_evaluation_source(data)
         out.append({str(k): (v if isinstance(v, (str, int, float, bool)) or v is None else str(v)) for k, v in data.items()})
     return out
+
+
+def _lift_evaluation_source(row: dict[str, Any]) -> None:
+    """Copy ``evaluation_source`` out of ``metrics_json`` onto the row itself.
+
+    bd ReEquity-7ti.4: the Research Loop records whether a backtest or
+    walk-forward row came from the real engine or from the proxy, but only
+    inside the ``metrics_json`` blob, which the dashboard shows (if at all) as
+    truncated text. Lifting it to a real column is what lets the table show it
+    and badge the proxy rows. Rows without it are left untouched, so tables
+    that never carry provenance do not grow an empty column.
+    """
+    if row.get("evaluation_source"):
+        return
+    metrics = row.get("metrics_json")
+    if isinstance(metrics, (str, bytes)):  # SQLite returns text; PostgreSQL JSONB a dict
+        try:
+            metrics = json.loads(metrics)
+        except ValueError:
+            return
+    if isinstance(metrics, dict) and metrics.get("evaluation_source"):
+        row["evaluation_source"] = str(metrics["evaluation_source"])
 
 #: Count reported for a table that does not exist, as distinct from an
 #: existing-but-empty table (which is a real 0). bd ReEquity-e9s.1.

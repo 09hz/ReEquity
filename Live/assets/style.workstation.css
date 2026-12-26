@@ -298,6 +298,12 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 
 /* Quant */
 .quant-native-page { min-height: 70vh; padding: var(--s3); }
+/* Evaluation provenance (bd ReEquity-7ti.4): a proxy-scored row must never look like a real backtest. */
+.quant-native-eval-badge { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 3px; font-family: var(--mono); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.quant-native-eval-proxy { color: var(--warning); border-color: var(--warning); }
+.quant-native-eval-real { color: var(--positive); border-color: var(--positive); }
+.quant-native-eval-other { color: var(--muted); }
+.quant-native-row-proxy > td:first-child { box-shadow: inset 3px 0 0 var(--warning); }
 .quant-native-header { color: var(--ink); display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
 .quant-native-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--field-min), 1fr)); gap: var(--s2); align-items: end; }
 .quant-native-page > .quant-native-controls { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
