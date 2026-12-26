@@ -48,46 +48,6 @@ BAD_URL_SUBSTRINGS = {
     "search-results",
 }
 
-PREFERRED_SOURCE_HINTS = {
-    "SEC EDGAR": [
-        "Prefer company filing pages, accession-number filing detail pages, or SEC companyfacts/submissions endpoints.",
-        "Avoid generic sec.gov/search or sec.gov/edgar landing pages as evidence URLs.",
-    ],
-    "BLS": [
-        "Prefer BLS series/data endpoint URLs, BLS API-backed series IDs, or specific release pages.",
-        "Avoid generic bls.gov home/search pages.",
-    ],
-    "BEA": [
-        "Prefer BEA API requests, dataset/table-specific pages, or release pages with table IDs.",
-        "Avoid generic bea.gov data landing pages.",
-    ],
-    "Federal Reserve": [
-        "Prefer FRED series pages, FRED graph CSV URLs, FOMC statement pages, or H.15/H.4.1 specific releases.",
-        "Avoid generic federalreserve.gov search pages.",
-    ],
-    "Treasury": [
-        "Prefer Treasury FiscalData API endpoints, auction pages, or yield curve data endpoints.",
-        "Avoid generic treasury.gov landing/search pages.",
-    ],
-    "IMF": [
-        "Prefer specific IMF data portal datasets, WEO table links, or article/report pages.",
-        "Avoid generic IMF search pages.",
-    ],
-    "World Bank": [
-        "Prefer World Bank indicator, country, or API URLs with indicator IDs.",
-        "Avoid generic worldbank.org search results.",
-    ],
-    "WEF": [
-        "Prefer specific WEF report/article pages with dates and titles.",
-        "Avoid generic topic landing pages.",
-    ],
-    "General Economic News": [
-        "Prefer specific article URLs with publisher/date/title.",
-        "Avoid news homepages, tag pages, and search result pages.",
-    ],
-}
-
-
 @dataclass(frozen=True)
 class SourceQualityResult:
     url: str
@@ -182,6 +142,3 @@ def grade_url(url: str) -> SourceQualityResult:
 def should_send_to_ai_evidence(url: str, *, min_score: int = 70) -> bool:
     return grade_url(url).score >= min_score
 
-
-def source_guidance(source_name: str) -> list[str]:
-    return PREFERRED_SOURCE_HINTS.get(source_name, ["Prefer specific evidence URLs over landing or search pages."])
