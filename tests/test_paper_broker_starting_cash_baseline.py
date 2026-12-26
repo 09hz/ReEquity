@@ -38,16 +38,18 @@ def test_broker_has_no_mode_that_changes_the_baseline_alone():
         PaperBroker().set_starting_cash(50_000.0, reset_account=False)
 
 
-def test_service_refuses_to_rebaseline_without_a_reset_and_changes_nothing():
+def test_service_has_no_mode_that_changes_the_baseline_alone_and_changes_nothing():
+    # Replaced the ValueError assertion deliberately (bd ReEquity-37j.22): the
+    # reset_account keyword it guarded no longer exists.
     service = PaperTradingService(broker=_traded_broker())
     before = (service.broker.starting_cash, service.broker.cash, len(service.broker.fills))
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         service.set_starting_cash(1_000_000.0, reset_account=False)
     assert (service.broker.starting_cash, service.broker.cash, len(service.broker.fills)) == before
 
 
 def test_service_resets_the_account_to_the_new_baseline():
     service = PaperTradingService(broker=_traded_broker())
-    assert service.set_starting_cash(25_000.0, reset_account=True) == 25_000.0
+    assert service.set_starting_cash(25_000.0) == 25_000.0
     assert service.broker.cash == 25_000.0
     assert service.broker.get_position_quantity("AAPL") == 0.0

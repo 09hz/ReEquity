@@ -41,12 +41,9 @@ class PaperTradingService:
         self.broker.reset()
         self._reset_review_baselines()
 
-    def set_starting_cash(self, value: float, *, reset_account: bool = True) -> float:
-        # Changing the baseline always resets the account (PaperBroker has no
-        # other mode). The keyword survives only because callbacks.py still
-        # passes reset_account=True; False is refused rather than ignored.
-        if reset_account is not True:
-            raise ValueError("Changing starting cash always resets the paper account.")
+    def set_starting_cash(self, value: float) -> float:
+        # Changing the baseline always resets the account; PaperBroker has no
+        # other mode (bd ReEquity-37j.16, 37j.22).
         starting_cash = self.broker.set_starting_cash(value)
         self._reset_review_baselines()
         return starting_cash
