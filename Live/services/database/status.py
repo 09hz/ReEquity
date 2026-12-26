@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import sqlite3
 
 from .backend import connect_database
 from .config import load_database_config, masked_database_config
@@ -43,7 +44,18 @@ def main() -> int:
     for key, value in masked_database_config(config).items():
         print(f"- {key}: {value}")
 
-    with connect_database(config) as db:
+    # Without --migrate this is a probe, and a probe must not create the
+    # database it reports on: the writing default would plant an empty
+    # data_catalog.sqlite on a fresh install (bd ReEquity-888, ReEquity-bx7).
+    try:
+        db = connect_database(config, read_only=not args.migrate)
+    except sqlite3.OperationalError as exc:
+        print(f"database: cannot open {config.sqlite_path} read-only ({exc}); nothing was created.")
+        print("Run with --migrate to create the database.")
+        print("database status: FAIL")
+        return 1
+
+    with db:
         if args.migrate:
             migrate_database(db)
             print("migration: PASS")

@@ -19,11 +19,9 @@ def _repo_root(start: Path) -> Path:
 
 
 def _db_imports():
+    from services.database.backend import connect_database
     from services.database.config import load_database_config
-    try:
-        from services.database.backend import connect_database
-    except Exception:
-        from services.database.connections import connect_database  # type: ignore
+
     return load_database_config, connect_database
 
 
@@ -35,7 +33,6 @@ def main() -> int:
     args = parser.parse_args()
 
     repo = _repo_root(args.repo_root or Path.cwd())
-    (repo / "Live" / "data" / "catalog").mkdir(parents=True, exist_ok=True)
 
     load_database_config, connect_database = _db_imports()
     config = load_database_config(repo_root=str(repo), backend=args.backend)
@@ -49,7 +46,10 @@ def main() -> int:
     }
 
     try:
-        with connect_database(config) as db:
+        # Without --migrate this is a probe and must not create the database
+        # it reports on (bd ReEquity-888). The --migrate writer creates the
+        # catalog directory itself.
+        with connect_database(config, read_only=not args.migrate) as db:
             if args.migrate:
                 migrate_quant_schema(db)
                 out["migrated"] = True
