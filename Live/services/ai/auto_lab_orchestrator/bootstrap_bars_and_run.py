@@ -17,6 +17,17 @@ def _bootstrap_import_path() -> Path:
 
 
 def main() -> int:
+    try:
+        return _run_bootstrap_cli()
+    finally:
+        # The runner's own IBKR connection (if a symbol needed one) must not
+        # outlive the run; see runner_bars.py.
+        from services.ai.auto_lab_orchestrator.runner_bars import close_runner_history_provider
+
+        close_runner_history_provider()
+
+
+def _run_bootstrap_cli() -> int:
     live_root = _bootstrap_import_path()
 
     parser = argparse.ArgumentParser(description="Bootstrap bars CSV then run Auto Lab sized CSV mutation/retest.")
@@ -24,8 +35,8 @@ def main() -> int:
     parser.add_argument("--start", default="2020-01-01")
     parser.add_argument("--end", default="")
     parser.add_argument("--timeframe", default="1d")
-    parser.add_argument("--local-only", action="store_true", help="Disable yfinance fallback.")
-    parser.add_argument("--yfinance-first", action="store_true", help="Try yfinance before local cache.")
+    parser.add_argument("--local-only", action="store_true", help="Use local bars only: no IBKR, no yfinance.")
+    parser.add_argument("--yfinance-first", action="store_true", help="Go straight to yfinance, skipping the local cache and IBKR.")
     parser.add_argument("--allow-chained-mutations", action="store_true")
     parser.add_argument("--max-parent-strategies", type=int, default=999)
     parser.add_argument("--max-mutations-per-parent", type=int, default=4)
@@ -37,19 +48,17 @@ def main() -> int:
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
 
-    from services.ai.auto_lab_orchestrator.bars_bootstrapper import bootstrap_bars_csv
+    from services.ai.auto_lab_orchestrator.runner_bars import load_runner_bars
     from services.ai.auto_lab_orchestrator.generation_control import find_latest_parent_run_id
 
     symbol = args.symbol.upper().strip() or "AMD"
     try:
-        result = bootstrap_bars_csv(
+        result = load_runner_bars(
             live_root=live_root,
             symbol=symbol,
             start=args.start,
             end=args.end,
-            timeframe=args.timeframe,
-            prefer_local=not args.yfinance_first,
-            allow_yfinance=not args.local_only,
+            args=args,
         )
     except Exception as exc:
         print("BAR BOOTSTRAP FAILED")

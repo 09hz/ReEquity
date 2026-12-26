@@ -62,9 +62,11 @@ class RealTimeIB:
         host: str = "127.0.0.1",
         port: int = 4001,
         client_id: Optional[int] = None,
+        connect_timeout: float = 30,
     ):
         self.host = host
         self.port = port
+        self.connect_timeout = connect_timeout
         self.client_id = (
             client_id if client_id is not None else random.randint(1000, 999999)
         )
@@ -182,7 +184,7 @@ class RealTimeIB:
                 self.host,
                 self.port,
                 clientId=self.client_id,
-                timeout=30,
+                timeout=self.connect_timeout,
             )
 
     def disconnect(self) -> None:
