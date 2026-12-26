@@ -14,7 +14,11 @@ from __future__ import annotations
 
 from dash import Input, Output, State, html
 
-from services.quant_dashboard.ui import find_repo_root
+from services.quant_dashboard.ui import (
+    find_repo_root,
+    is_proxy_evaluation_source,
+    render_evaluation_source,
+)
 from services.research_loop.models import ResearchLoopConfig
 from services.research_loop.orchestrator import run_research_loop
 from services.research_loop.ui import (
@@ -37,6 +41,29 @@ def _repo_root_from_store(value) -> str:
     if value:
         return str(value)
     return str(find_repo_root())
+
+
+def top_candidate_row(item) -> html.Tr:
+    """One row of the run report's top-candidates table.
+
+    The Source column carries the same PROXY / REAL badge the Experiments
+    tables use, so a proxy-scored candidate can never read as a real backtest
+    (bd ReEquity-7ti.4).
+    """
+    source = item.aggregate_metrics.get("evaluation_source")
+    return html.Tr(
+        [
+            html.Td(item.candidate.strategy_name),
+            html.Td(item.candidate.strategy_family),
+            html.Td(render_evaluation_source(source)),
+            html.Td(item.status),
+            html.Td(str(item.score)),
+            html.Td(str(item.aggregate_metrics.get("avg_sharpe"))),
+            html.Td(str(item.aggregate_metrics.get("worst_drawdown"))),
+            html.Td(", ".join(item.rejection_reasons[:3])),
+        ],
+        className="quant-native-row-proxy" if is_proxy_evaluation_source(source) else None,
+    )
 
 
 def register_research_loop_callbacks(app) -> None:
@@ -106,18 +133,7 @@ def register_research_loop_callbacks(app) -> None:
             return status, html.Pre(status), current_refresh_clicks or 0
 
         ranked = sorted(result.evaluations, key=lambda item: item.score, reverse=True)
-        top_rows = [
-            html.Tr([
-                html.Td(item.candidate.strategy_name),
-                html.Td(item.candidate.strategy_family),
-                html.Td(item.status),
-                html.Td(str(item.score)),
-                html.Td(str(item.aggregate_metrics.get("avg_sharpe"))),
-                html.Td(str(item.aggregate_metrics.get("worst_drawdown"))),
-                html.Td(", ".join(item.rejection_reasons[:3])),
-            ])
-            for item in ranked[:5]
-        ]
+        top_rows = [top_candidate_row(item) for item in ranked[:5]]
 
         report_children = [
             html.Div(
@@ -145,6 +161,7 @@ def register_research_loop_callbacks(app) -> None:
                         html.Tr([
                             html.Th("Strategy"),
                             html.Th("Family"),
+                            html.Th("Source"),
                             html.Th("Status"),
                             html.Th("Score"),
                             html.Th("Avg Sharpe"),

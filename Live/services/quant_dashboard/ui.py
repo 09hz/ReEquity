@@ -37,7 +37,9 @@ __all__ = [
     "coerce_payload",
     "find_repo_root",
     "format_cell",
+    "is_proxy_evaluation_source",
     "render_counts",
+    "render_evaluation_source",
     "render_section_table",
     "render_status",
 ]
@@ -54,11 +56,11 @@ SECTION_TITLES: Mapping[str, str] = {
 # Columns shown first, when the rows actually carry them. Anything else in the
 # rows is appended after these, and the result is capped at 10 columns.
 #
-# NOTE (bd ReEquity-7ti.4): a column missing from this map is not dropped, but
-# it can fall outside the 10-column cap and so become invisible. That is how
-# ``evaluation_source`` - which says whether a row came from the real engine or
-# the proxy - is written by the pipeline yet never shown. Fix that in 7ti.4,
-# not by quietly reordering this map.
+# ``evaluation_source`` is deliberately not in this map: it is placed ahead of
+# every section's preferred columns by ``render_section_table`` so the cap can
+# never push it out (bd ReEquity-7ti.4). A column missing from this map is not
+# dropped, but it can fall outside the cap - which is exactly how provenance
+# used to be written by the pipeline yet never shown.
 SECTION_PREFERRED_COLUMNS: Mapping[str, Sequence[str]] = {
     "recent_experiments": ["created_at", "experiment_id", "module", "experiment_name", "status"],
     "recent_strategies": ["created_at", "strategy_run_id", "strategy_name", "strategy_family", "symbol", "status"],
@@ -69,6 +71,15 @@ SECTION_PREFERRED_COLUMNS: Mapping[str, Sequence[str]] = {
 }
 
 MAX_SECTION_COLUMNS = 10
+
+#: Says whether a Research Loop row was scored by the real backtest engine or
+#: by the proxy. ``queries`` lifts it out of ``metrics_json``.
+EVALUATION_SOURCE_COLUMN = "evaluation_source"
+
+#: The only value that means "the real engine produced this number". Every
+#: ``proxy*`` value is proxy-derived; anything else (``not_run``,
+#: ``real_required_failed``) is neither and is labelled as such.
+REAL_EVALUATION_SOURCE = "real_backtest_engine_adapter"
 
 
 def find_repo_root() -> Path:
@@ -96,6 +107,34 @@ def format_cell(value: Any) -> str:
         return f"{value:.4f}"
     text = str(value)
     return text if len(text) <= 140 else text[:137] + "..."
+
+
+def is_proxy_evaluation_source(value: Any) -> bool:
+    """True for every proxy-derived provenance value (``proxy``, ``proxy_fallback`` ...)."""
+    return str(value or "").strip().lower().startswith("proxy")
+
+
+def render_evaluation_source(value: Any) -> Any:
+    """Badge for one ``evaluation_source`` value.
+
+    Proxy-derived rows get a loud ``PROXY`` badge, real-engine rows a ``REAL``
+    one, and anything else (``not_run``, failures) a neutral one, so the three
+    can never look alike. An empty value renders as an empty cell.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if is_proxy_evaluation_source(text):
+        label, kind = "PROXY", "proxy"
+    elif text == REAL_EVALUATION_SOURCE:
+        label, kind = "REAL", "real"
+    else:
+        label, kind = "NOT EVALUATED", "other"
+    return html.Span(
+        f"{label} · {text}",
+        title=text,
+        className=f"quant-native-eval-badge quant-native-eval-{kind}",
+    )
 
 
 def coerce_payload(payload: Any) -> dict:
@@ -190,7 +229,7 @@ def render_section_table(section_key: str, rows: Sequence[Mapping[str, Any]] | N
             ],
         )
     preferred = [
-        col for col in SECTION_PREFERRED_COLUMNS.get(section_key, [])
+        col for col in [EVALUATION_SOURCE_COLUMN, *SECTION_PREFERRED_COLUMNS.get(section_key, [])]
         if any(col in row for row in rows)
     ]
     extras: list[str] = []
@@ -206,7 +245,21 @@ def render_section_table(section_key: str, rows: Sequence[Mapping[str, Any]] | N
             html.Table([
                 html.Thead(html.Tr([html.Th(col) for col in columns])),
                 html.Tbody([
-                    html.Tr([html.Td(format_cell(row.get(col))) for col in columns])
+                    html.Tr(
+                        [
+                            html.Td(
+                                render_evaluation_source(row.get(col))
+                                if col == EVALUATION_SOURCE_COLUMN
+                                else format_cell(row.get(col))
+                            )
+                            for col in columns
+                        ],
+                        className=(
+                            "quant-native-row-proxy"
+                            if is_proxy_evaluation_source(row.get(EVALUATION_SOURCE_COLUMN))
+                            else None
+                        ),
+                    )
                     for row in rows
                 ]),
             ]),
