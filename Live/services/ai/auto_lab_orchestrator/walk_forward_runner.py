@@ -668,7 +668,7 @@ def _run_symbol_walk_forward_uncached(*, live_root: Path, symbol: str, args, pro
     from services.ai.auto_lab_orchestrator.models import ExperimentGoal
     from services.ai.auto_lab_orchestrator.orchestrator import AutoLabOrchestrator
     from services.ai.auto_lab_orchestrator.adapters import CoreStrategyBacktestAdapter
-    from services.ai.auto_lab_orchestrator.bars_bootstrapper import bootstrap_bars_csv
+    from services.ai.auto_lab_orchestrator.runner_bars import load_runner_bars
     from services.ai.auto_lab_orchestrator.data_adapters import load_csv_bars
     from services.ai.auto_lab_orchestrator.seed_library import discover_strategy_seed_candidates
     from services.ai.auto_lab_orchestrator.sizing import SizingConfig, apply_simulation_sizing
@@ -677,14 +677,12 @@ def _run_symbol_walk_forward_uncached(*, live_root: Path, symbol: str, args, pro
     from services.ai.auto_lab_orchestrator.report_builder import write_run_bundle
 
     _report_symbol_progress(progress_callback, 4, "data", f"Loading train and test bars for {symbol}")
-    boot = bootstrap_bars_csv(
+    boot = load_runner_bars(
         live_root=live_root,
         symbol=symbol,
         start=args.train_start,
         end=args.test_end,
-        timeframe=args.timeframe,
-        prefer_local=not args.yfinance_first,
-        allow_yfinance=not args.local_only,
+        args=args,
     )
 
     train_bars, train_profile = load_csv_bars(
@@ -1032,21 +1030,19 @@ def _run_symbol_walk_forward_uncached(*, live_root: Path, symbol: str, args, pro
 
 
 def run_symbol_walk_forward(*, live_root: Path, symbol: str, args, progress_callback=None) -> dict:
-    from services.ai.auto_lab_orchestrator.bars_bootstrapper import bootstrap_bars_csv
+    from services.ai.auto_lab_orchestrator.runner_bars import load_runner_bars
     from services.ai.auto_lab_orchestrator.orchestrator import (
         build_exact_result_cache_key,
         load_exact_symbol_result,
         save_exact_symbol_result,
     )
 
-    boot = bootstrap_bars_csv(
+    boot = load_runner_bars(
         live_root=live_root,
         symbol=symbol,
         start=args.train_start,
         end=args.test_end,
-        timeframe=args.timeframe,
-        prefer_local=not args.yfinance_first,
-        allow_yfinance=not args.local_only,
+        args=args,
     )
     settings = {
         key: value
@@ -1139,6 +1135,17 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    try:
+        return _run_walk_forward_cli()
+    finally:
+        # The runner's own IBKR connection (if a symbol needed one) must not
+        # outlive the run; see runner_bars.py.
+        from services.ai.auto_lab_orchestrator.runner_bars import close_runner_history_provider
+
+        close_runner_history_provider()
+
+
+def _run_walk_forward_cli() -> int:
     live_root = _bootstrap_import_path()
     args = build_argument_parser().parse_args()
 
@@ -1234,18 +1241,20 @@ def main() -> int:
     _emit_progress(2, "starting", f"Preparing walk-forward validation for {len(symbols)} symbols")
     worker_count = min(max(1, int(args.workers or 1)), 4, len(symbols))
     if worker_count > 1:
-        from services.ai.auto_lab_orchestrator.bars_bootstrapper import bootstrap_bars_csv
+        from services.ai.auto_lab_orchestrator.runner_bars import close_runner_history_provider, load_runner_bars
 
         for symbol in symbols:
-            bootstrap_bars_csv(
+            load_runner_bars(
                 live_root=live_root,
                 symbol=symbol,
                 start=args.train_start,
                 end=args.test_end,
-                timeframe=args.timeframe,
-                prefer_local=not args.yfinance_first,
-                allow_yfinance=not args.local_only,
+                args=args,
             )
+        # Every symbol is now cached locally. Drop this process's IBKR
+        # connection before forking workers so none inherits its socket; a
+        # worker that still needs IBKR opens its own (distinct client id).
+        close_runner_history_provider()
         worker_args = dict(vars(args))
         worker_args["yfinance_first"] = False
         by_symbol = {}

@@ -279,6 +279,14 @@ def copy_local_bars_to_market_dir(
     )
 
 
+class ProviderBarsUnavailable(RuntimeError):
+    """The market-data provider could not supply usable bars for the window."""
+
+
+def _provider_name(provider: Any) -> str:
+    return str(getattr(provider, "name", provider.__class__.__name__) or "unknown")
+
+
 def fetch_provider_to_csv(
     live_root: Path,
     provider: Any,
@@ -287,24 +295,51 @@ def fetch_provider_to_csv(
     end: str,
     timeframe: str = "1d",
 ) -> BootstrapResult:
+    """Fetch bars from ``provider`` and cache them, or raise ProviderBarsUnavailable.
+
+    The bars are written to a staging file and only replace the cached CSV once
+    they pass the coverage and quality checks, so a provider that returns a
+    partial window cannot overwrite local bars the caller may still need.
+    """
     from services.market_data.base import normalize_ohlcv
 
-    bars = normalize_ohlcv(
-        provider.get_history(
-            symbol=symbol,
-            timeframe=timeframe,
-            start=start or None,
-            end=end or None,
+    provider_name = _provider_name(provider)
+    # Auto Lab passes an empty end to mean "through today". A provider asked
+    # for an open-ended window returns only its default lookback (IBKR: one
+    # year), which can never cover a multi-year start, so close the window.
+    history_end = end or (datetime.now().strftime("%Y-%m-%d") if start else "")
+    try:
+        bars = normalize_ohlcv(
+            provider.get_history(
+                symbol=symbol,
+                timeframe=timeframe,
+                start=start or None,
+                end=history_end or None,
+            )
         )
-    )
+    except Exception as exc:
+        raise ProviderBarsUnavailable(
+            f"{provider_name} could not supply bars for {symbol}: {exc.__class__.__name__}: {exc}"
+        ) from exc
     if bars.empty:
-        raise RuntimeError(f"MarketDataProvider returned no bars for {symbol}.")
+        raise ProviderBarsUnavailable(f"{provider_name} returned no bars for {symbol}.")
 
     dest = output_csv_path(live_root, symbol=symbol, timeframe=timeframe)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    output = bars.rename(columns={"time": "date"}).copy()
-    output.to_csv(dest, index=False)
-    provider_name = str(getattr(provider, "name", provider.__class__.__name__) or "unknown")
+    staging = dest.with_name(dest.stem + ".provider-staging.tmp")
+    try:
+        bars.rename(columns={"time": "date"}).to_csv(staging, index=False)
+        profile = _analyze_csv(staging, start=start, end=end, timeframe=timeframe)
+        if not (profile["coverage_ok"] and profile["data_quality_ok"]):
+            raise ProviderBarsUnavailable(
+                f"{provider_name} bars for {symbol} failed coverage or quality checks: "
+                f"coverage_ok={profile['coverage_ok']}, data_quality_ok={profile['data_quality_ok']}, "
+                f"warnings={profile['warnings']}"
+            )
+        staging.replace(dest)
+    finally:
+        staging.unlink(missing_ok=True)
+
     return _build_result(
         path=dest,
         symbol=symbol,
@@ -433,31 +468,43 @@ def bootstrap_bars_csv(
             if local_result.coverage_ok and local_result.data_quality_ok:
                 return local_result
 
+    # Order (owner decision, bd ReEquity-ul4): local bars -> provider (IBKR)
+    # -> yfinance. A provider that errors, is unreachable, returns nothing or
+    # fails coverage/quality is "the provider does not have it": yfinance takes
+    # over and the reason is carried in the result's warnings.
+    provider_skipped: list[str] = []
     if provider is not None:
-        provider_result = fetch_provider_to_csv(
-            live_root,
-            provider=provider,
-            symbol=symbol,
-            start=start,
-            end=end,
-            timeframe=timeframe,
-        )
-        if provider_result.coverage_ok and provider_result.data_quality_ok:
-            return provider_result
-        raise ValueError(
-            f"Provider bars failed coverage or quality checks for {symbol}: "
-            f"coverage_ok={provider_result.coverage_ok}, data_quality_ok={provider_result.data_quality_ok}, "
-            f"warnings={provider_result.warnings}"
-        )
+        try:
+            return fetch_provider_to_csv(
+                live_root,
+                provider=provider,
+                symbol=symbol,
+                start=start,
+                end=end,
+                timeframe=timeframe,
+            )
+        except ProviderBarsUnavailable as exc:
+            provider_skipped.append(f"Skipped {_provider_name(provider)}: {exc}")
 
     if allow_yfinance:
         downloaded = download_yfinance_to_csv(live_root, symbol=symbol, start=start, end=end, timeframe=timeframe)
+        downloaded.warnings = provider_skipped + list(downloaded.warnings or [])
         if downloaded.coverage_ok and downloaded.data_quality_ok:
             return downloaded
         raise ValueError(
             f"Downloaded bars failed coverage or quality checks for {symbol}: "
             f"coverage_ok={downloaded.coverage_ok}, data_quality_ok={downloaded.data_quality_ok}, "
             f"warnings={downloaded.warnings}"
+        )
+
+    if provider_skipped:
+        raise ValueError(
+            f"No usable bars for {symbol}: {'; '.join(provider_skipped)}; yfinance fallback is disabled."
+            + (
+                f" Local bars failed coverage or quality checks: warnings={local_result.warnings}"
+                if local_result is not None
+                else ""
+            )
         )
 
     if local_result is not None:

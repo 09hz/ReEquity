@@ -5,7 +5,10 @@ from typing import Any
 
 from services.market_data.base import MarketDataProvider
 from services.market_data.csv_provider import CSVMarketDataProvider
-from services.market_data.ibkr_provider import IBKRMarketDataProvider
+from services.market_data.ibkr_provider import (
+    IBKRMarketDataProvider,
+    OnDemandIBKRHistoryProvider,
+)
 
 
 IBKR_PROVIDER_NAMES = {"ibkr", "ib", "interactive_brokers", "interactive-brokers"}
@@ -16,6 +19,14 @@ CSV_PROVIDER_NAMES = {"csv", "local", "file", "files"}
 # real local gateway - they are not placeholders to be softened.
 DEFAULT_IBKR_HOST = "127.0.0.1"
 DEFAULT_IBKR_PORT = 4001
+
+# Auto Lab runners are subprocesses with their own IBKR connection. Their client
+# ids start above RealTimeIB's random range (1000-999999) so they can never take
+# the Dash app's id, and are offset by pid so concurrent runners differ too.
+AUTO_LAB_IBKR_CLIENT_ID_BASE = 1_000_000
+# A runner only asks IBKR for bars it lacks locally; when no gateway answers it
+# moves on to yfinance, so it must not sit through RealTimeIB's 30s default.
+AUTO_LAB_IBKR_CONNECT_TIMEOUT_SECONDS = 5.0
 
 
 class IBKRSettingsError(ValueError):
@@ -137,6 +148,37 @@ def build_market_data_provider(
     raise ValueError(
         f"Unsupported MARKET_DATA_PROVIDER={provider!r}. "
         "Supported providers: ibkr, csv."
+    )
+
+
+def auto_lab_ibkr_client_id(app_client_id: int | None, pid: int) -> int:
+    """Return an IBKR client id for an Auto Lab runner process.
+
+    Distinct from the app's id (IBKR_CLIENT_ID, or RealTimeIB's random pick)
+    because IB Gateway rejects a second connection that reuses a client id.
+    """
+    client_id = AUTO_LAB_IBKR_CLIENT_ID_BASE + (int(pid) % AUTO_LAB_IBKR_CLIENT_ID_BASE)
+    if app_client_id is not None and client_id == app_client_id:
+        client_id += 1
+    return client_id
+
+
+def build_auto_lab_history_provider() -> MarketDataProvider | None:
+    """Build the IBKR bars source for an Auto Lab runner subprocess.
+
+    Returns None when MARKET_DATA_PROVIDER is not IBKR (csv mode is for tests
+    and offline work and must never reach a gateway). Otherwise returns a
+    historical-bars-only provider that connects on first use with a short
+    timeout; see OnDemandIBKRHistoryProvider.
+    """
+    if not should_start_ibkr():
+        return None
+    host, port, app_client_id = get_ibkr_connection_settings()
+    return OnDemandIBKRHistoryProvider(
+        host=host,
+        port=port,
+        client_id=auto_lab_ibkr_client_id(app_client_id, os.getpid()),
+        connect_timeout=AUTO_LAB_IBKR_CONNECT_TIMEOUT_SECONDS,
     )
 
 
