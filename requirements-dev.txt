@@ -6,3 +6,9 @@
 
 pytest==9.2.0
 coverage==7.17.5
+
+# Lint / format / type-check ratchet (scripts/lint_ratchet.py, bd ReEquity-37j.6).
+# Not used by pytest. Keep in step with .pre-commit-config.yaml.
+ruff==0.17.8
+mypy==2.5.0
+pre-commit==4.7.0

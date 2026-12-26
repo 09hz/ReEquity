@@ -148,8 +148,8 @@ def _load_backtest_engine_module(repo_root: str | Path):
         return None, f"BackTestEngine import failed: {type(exc).__name__}: {exc}"
 
 #: Parameter names that mean "the bar frame". The generic path can now supply
-#: these, which is what ``self_test_v24_9_5``'s fake engine needs — its
-#: ``run(bars, symbol, ...)`` takes bars as a plain first argument.
+#: these, which an engine whose ``run(bars, symbol, ...)`` takes bars as a
+#: plain first argument needs (tests/test_research_loop_two_stage.py).
 BARS_PARAM_NAMES = {"bars", "data", "df", "prices", "price_data", "ohlcv"}
 
 
