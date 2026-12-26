@@ -45,7 +45,6 @@ def register_data_library_callbacks(app) -> None:
 
     @app.callback(
         Output("data-library-status", "children"),
-        Output("data-library-artifacts-store", "data"),
         Output("data-library-artifact-select", "options"),
         Output("data-library-artifact-select", "value"),
         Output("data-library-artifact-type-filter", "options"),
@@ -89,7 +88,6 @@ def register_data_library_callbacks(app) -> None:
             filters = result.get("filter_options", {})
             return (
                 status,
-                artifacts,
                 result.get("artifact_options", []),
                 selected,
                 filters.get("artifact_types", []),
@@ -99,7 +97,6 @@ def register_data_library_callbacks(app) -> None:
         except Exception as exc:
             return (
                 f"Data Library refresh failed: {exc}",
-                no_update,
                 no_update,
                 no_update,
                 no_update,
@@ -219,11 +216,10 @@ def register_data_library_callbacks(app) -> None:
     @app.callback(
         Output("data-library-preview", "children"),
         Input("data-library-artifact-select", "value"),
-        State("data-library-artifacts-store", "data"),
         State("main-tabs", "value"),
         prevent_initial_call=False,
     )
-    def _preview_artifact(artifact_id, artifacts, _main_tab):
+    def _preview_artifact(artifact_id, _main_tab):
         if not artifact_id:
             return (
                 "Select an artifact to preview Markdown, JSON, or CSV catalog data.\n\n"

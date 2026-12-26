@@ -41,5 +41,56 @@ extraPaths = ["Live"]
 include = ["Live", "tests"]
 exclude = ["**/.venv", "**/__pycache__", "Live/cache"]
 
+# --- Lint, format and type check (bd ReEquity-37j.6) -------------------------
+# These are gated by a RATCHET, not a clean run: scripts/lint_ratchet.py compares
+# per-file, per-rule counts against scripts/lint_baseline.json and fails only
+# when a count rises. See docs/lint-and-type-check.md. Not part of pytest.
+
+[tool.ruff]
+target-version = "py313"   # README: Python 3.13 is the only tested version
+line-length = 100
+extend-exclude = ["Live/cache", "docs/patches", "Live/docs/patches"]
+
+[tool.ruff.lint]
+# Explicit selection so a ruff upgrade cannot silently widen the gate (recent
+# ruff defaults enable far more). pycodestyle + pyflakes + bugbear: rules that
+# find defects, not taste. Widen deliberately, re-baselining in the same change.
+select = ["E", "W", "F", "B"]
+ignore = [
+    "E501",  # line length is the formatter's job
+]
+
+[tool.ruff.format]
+# Defaults (black-compatible). The ratchet holds every file that is formatted
+# today, and every new file, to this.
+
 [tool.mypy]
 mypy_path = "Live"
+files = ["Live", "tests", "scripts"]
+exclude = ["^Live/cache/", "/patches/"]
+explicit_package_bases = true
+python_version = "3.13"
+# Lenient start. Untyped function bodies are not checked (mypy default) and
+# third-party packages are NOT read: no_site_packages makes every third-party
+# import Any regardless of what the running environment has installed, so the
+# error count is identical in the dev venv and the pre-commit hook's env.
+no_site_packages = true
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = false
+
+# Per-module strictness ratchet: packages that were already clean with untyped
+# bodies checked keep that stricter bar. Add a package here once it is clean;
+# never remove one to make an error go away.
+[[tool.mypy.overrides]]
+module = [
+    "services.safety.*",
+    "services.platform_health.*",
+    "services.market_calendar.*",
+    "services.llm.*",
+    "services.watch.*",
+    "models.*",
+    "renderers.*",
+    "utils.*",
+]
+check_untyped_defs = true

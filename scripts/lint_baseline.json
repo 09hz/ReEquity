@@ -1,0 +1,1379 @@
+{
+ "_totals": {
+  "ruff": 133,
+  "ruff-format": 309,
+  "mypy": 233
+ },
+ "ruff": {
+  "Live/app.py": {
+   "W292": 1
+  },
+  "Live/callbacks.py": {
+   "F821": 1,
+   "F841": 1,
+   "W293": 1
+  },
+  "Live/core/IndicatorEngine.py": {
+   "W292": 1
+  },
+  "Live/core/RealTime.py": {
+   "F401": 1
+  },
+  "Live/core/RiskGuard.py": {
+   "W292": 1
+  },
+  "Live/core/StrategyEngine.py": {
+   "B905": 1
+  },
+  "Live/core/StrategyFunctionRegistry.py": {
+   "W292": 1
+  },
+  "Live/services/ai/__init__.py": {
+   "F401": 6
+  },
+  "Live/services/ai/advisor_callbacks.py": {
+   "E402": 4
+  },
+  "Live/services/ai/auto_lab_orchestrator/adapters.py": {
+   "B009": 2
+  },
+  "Live/services/ai/auto_lab_orchestrator/auto_lab_main_callbacks.py": {
+   "F401": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/auto_lab_ui_launcher.py": {
+   "E402": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/bars_bootstrapper.py": {
+   "B905": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/market_memory_packet_callbacks.py": {
+   "B010": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/strategy_trace.py": {
+   "B905": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/universe_runner.py": {
+   "B023": 1,
+   "F401": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/walk_forward_reporter.py": {
+   "E731": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/walk_forward_runner.py": {
+   "B023": 1,
+   "B905": 1
+  },
+  "Live/services/ai/market_memory/__init__.py": {
+   "F401": 5
+  },
+  "Live/services/ai/market_memory/relationship_engine.py": {
+   "F401": 1
+  },
+  "Live/services/ai/research_analyst.py": {
+   "W292": 1
+  },
+  "Live/services/ai/research_analyst_callbacks.py": {
+   "B018": 1,
+   "F401": 1,
+   "F841": 1
+  },
+  "Live/services/ai/research_autolab/cli.py": {
+   "F401": 1
+  },
+  "Live/services/ai/strategy_grammar_guard.py": {
+   "B023": 2
+  },
+  "Live/services/artifacts/__init__.py": {
+   "F401": 6
+  },
+  "Live/services/artifacts/artifact_writer.py": {
+   "E401": 1
+  },
+  "Live/services/artifacts/output_router.py": {
+   "F401": 1
+  },
+  "Live/services/chart_viewport_service.py": {
+   "W292": 1
+  },
+  "Live/services/data_catalog/data_library_callbacks.py": {
+   "B010": 1
+  },
+  "Live/services/data_catalog/data_library_self_test.py": {
+   "F401": 1
+  },
+  "Live/services/data_catalog/postgres_setup_service.py": {
+   "F401": 1
+  },
+  "Live/services/data_catalog/postgres_status_callbacks.py": {
+   "F401": 1
+  },
+  "Live/services/jobs/leave_guard.py": {
+   "B010": 1
+  },
+  "Live/services/market_calendar/live_trading_day.py": {
+   "E741": 1
+  },
+  "Live/services/platform_health/startup_health.py": {
+   "F401": 1
+  },
+  "Live/services/quant_schema/__init__.py": {
+   "F401": 8
+  },
+  "Live/services/quant_schema/repository.py": {
+   "W292": 1
+  },
+  "Live/services/quant_schema/result_capture.py": {
+   "F401": 1
+  },
+  "Live/services/quant_schema/status.py": {
+   "F401": 1
+  },
+  "Live/services/research/__init__.py": {
+   "F401": 20
+  },
+  "Live/services/research/dedupe.py": {
+   "B905": 1
+  },
+  "Live/services/research/fred_newsroom_adapter.py": {
+   "F401": 1
+  },
+  "Live/services/research/newsroom_callbacks.py": {
+   "F821": 1,
+   "F841": 1
+  },
+  "Live/services/research/newsroom_evidence_bridge.py": {
+   "F401": 2
+  },
+  "Live/services/research/sec_newsroom_adapter.py": {
+   "F401": 1
+  },
+  "Live/services/research/series/ordering.py": {
+   "B905": 2
+  },
+  "Live/services/research/trends/callbacks.py": {
+   "B905": 1
+  },
+  "Live/services/research_loop/orchestrator.py": {
+   "F401": 1,
+   "W292": 1
+  },
+  "Live/ui/auto_lab_memory_packet_ui.py": {
+   "F401": 1
+  },
+  "Live/ui/tabs_ui.py": {
+   "F401": 4
+  },
+  "scripts/shrink_catalog_json_previews.py": {
+   "F401": 1
+  },
+  "tests/test_bea_series_fetch.py": {
+   "F401": 1
+  },
+  "tests/test_bls_series_fetch.py": {
+   "F401": 1
+  },
+  "tests/test_capture_api.py": {
+   "F401": 2
+  },
+  "tests/test_class_names_have_no_stray_spaces.py": {
+   "B905": 1
+  },
+  "tests/test_data_catalog_json_preview_is_bounded.py": {
+   "E402": 1,
+   "F401": 1
+  },
+  "tests/test_economic_series_transforms.py": {
+   "B905": 1
+  },
+  "tests/test_economic_trends_key_series.py": {
+   "B905": 1
+  },
+  "tests/test_navigation_groups.py": {
+   "E741": 1,
+   "F401": 1
+  },
+  "tests/test_news_feed_configuration.py": {
+   "E731": 1
+  },
+  "tests/test_paper_broker_limit_fill_pricing.py": {
+   "W292": 1
+  },
+  "tests/test_replay_range_progress.py": {
+   "B905": 1
+  },
+  "tests/test_research_loop_real_engine.py": {
+   "W292": 1
+  },
+  "tests/test_research_loop_sizing.py": {
+   "F401": 1
+  },
+  "tests/test_smoke_boot.py": {
+   "F401": 1
+  },
+  "tests/test_source_identity_has_one_home.py": {
+   "F401": 1
+  },
+  "tests/test_strategy_script_builder.py": {
+   "F401": 1
+  },
+  "tests/test_treasury_series_fetch.py": {
+   "F401": 2
+  },
+  "tests/test_watch_replay_controls.py": {
+   "F401": 1
+  },
+  "tests/test_worldbank_series_fetch.py": {
+   "F401": 2
+  }
+ },
+ "ruff-format": {
+  "Live/app.py": {
+   "unformatted": 1
+  },
+  "Live/callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/core/BackTestEngine.py": {
+   "unformatted": 1
+  },
+  "Live/core/IndicatorEngine.py": {
+   "unformatted": 1
+  },
+  "Live/core/PaperBroker.py": {
+   "unformatted": 1
+  },
+  "Live/core/RealTime.py": {
+   "unformatted": 1
+  },
+  "Live/core/ReplayModule.py": {
+   "unformatted": 1
+  },
+  "Live/core/RiskGuard.py": {
+   "unformatted": 1
+  },
+  "Live/core/StrategyEngine.py": {
+   "unformatted": 1
+  },
+  "Live/core/StrategyFunctionRegistry.py": {
+   "unformatted": 1
+  },
+  "Live/docs/architecture/2026-06-18_REFACTOR_FILE_PREVIEWS.md": {
+   "unformatted": 1
+  },
+  "Live/docs/architecture/2026-06-18_STRATEGY_LANGUAGE_LLM_ARCHITECTURE_PLAN.md": {
+   "unformatted": 1
+  },
+  "Live/renderers/strategy_overlay_renderer.py": {
+   "unformatted": 1
+  },
+  "Live/renderers/watch_chart_renderer.py": {
+   "unformatted": 1
+  },
+  "Live/scripts/diagnose_auto_lab_capital_callback_v22_2_3.py": {
+   "unformatted": 1
+  },
+  "Live/scripts/diagnose_auto_lab_ui_overlap_v22_1.py": {
+   "unformatted": 1
+  },
+  "Live/scripts/v22_0_auto_lab_ui_launcher.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/__init__.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/advisor.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/advisor_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/adapters.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/auto_lab_main_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/auto_lab_ui_launcher.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/bars_bootstrapper.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/bootstrap_bars_and_run.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/capital_controls.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/csv_mutation_retest.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/csv_mutation_retest_sized.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/data_adapters.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/execution_quality.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/execution_quality_from_run.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/generation_control.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/market_memory_packet_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/market_memory_packet_loader.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/mutation_reporter.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/mutation_retest_loop.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/mutator.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/orchestrator.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/real_data_reporter.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/report_builder.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/runner_bars.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/safety.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/scorecard.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/script_viewer.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/seed_library.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/sizing.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/strategy_trace.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/strategy_trace_from_run.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/symbol_discovery.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/symbol_discovery_reporter.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/templates.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/ui_report_loader.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/universe_reporter.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/universe_runner.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/walk_forward_reporter.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/walk_forward_runner.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/context_packet.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/current_strategy_context.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/build_research_packet.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/hypothesis_engine.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/ingest.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/ingest_latest.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/reindex_memory.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/relationship_engine.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/reports.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/research_packet.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/storage.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/symbol_hygiene.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/market_memory/theme_ranking.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/quant_research_playbook.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_analyst.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_analyst_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_autolab/cli.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_autolab/csv_runner.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_autolab/download_fred_macro.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_autolab/reporter.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_autolab/safety.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_autolab/sim_guard.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_autolab/strategy_journal.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_autolab/ui_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/research_aware_advisor.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/strategy_context_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/strategy_grammar_guard.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/strategy_language_reference.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/tool_router/__init__.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/tool_router/context_builder.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/tool_router/legacy_bridge.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/tool_router/research_plan.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/tool_router/source_policy.py": {
+   "unformatted": 1
+  },
+  "Live/services/ai/tool_router/tool_registry.py": {
+   "unformatted": 1
+  },
+  "Live/services/artifacts/__init__.py": {
+   "unformatted": 1
+  },
+  "Live/services/artifacts/artifact_writer.py": {
+   "unformatted": 1
+  },
+  "Live/services/artifacts/output_router.py": {
+   "unformatted": 1
+  },
+  "Live/services/artifacts/pending_ingestion.py": {
+   "unformatted": 1
+  },
+  "Live/services/artifacts/retry_pending_ingestion.py": {
+   "unformatted": 1
+  },
+  "Live/services/bar_store.py": {
+   "unformatted": 1
+  },
+  "Live/services/bar_view_service.py": {
+   "unformatted": 1
+  },
+  "Live/services/chart_viewport_service.py": {
+   "unformatted": 1
+  },
+  "Live/services/config/env_loader.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/data_library_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/data_library_queries.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/database_ingestion.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/ingest_to_database.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/migrations.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/postgres_provision.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/postgres_setup_service.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/postgres_status_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/postgres_status_service.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/postgres_status_ui.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/scan_job_manager.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/scanner.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/self_test.py": {
+   "unformatted": 1
+  },
+  "Live/services/data_catalog/storage.py": {
+   "unformatted": 1
+  },
+  "Live/services/database/__init__.py": {
+   "unformatted": 1
+  },
+  "Live/services/database/backend.py": {
+   "unformatted": 1
+  },
+  "Live/services/database/config.py": {
+   "unformatted": 1
+  },
+  "Live/services/database/migrations.py": {
+   "unformatted": 1
+  },
+  "Live/services/database/status.py": {
+   "unformatted": 1
+  },
+  "Live/services/exports_service/export_manager.py": {
+   "unformatted": 1
+  },
+  "Live/services/exports_service/report_writer.py": {
+   "unformatted": 1
+  },
+  "Live/services/jobs/background_job_manager.py": {
+   "unformatted": 1
+  },
+  "Live/services/jobs/leave_guard.py": {
+   "unformatted": 1
+  },
+  "Live/services/market_data/base.py": {
+   "unformatted": 1
+  },
+  "Live/services/market_data/csv_provider.py": {
+   "unformatted": 1
+  },
+  "Live/services/market_data/provider_factory.py": {
+   "unformatted": 1
+  },
+  "Live/services/net/http_client.py": {
+   "unformatted": 1
+  },
+  "Live/services/paper_cache.py": {
+   "unformatted": 1
+  },
+  "Live/services/paper_trading_service.py": {
+   "unformatted": 1
+  },
+  "Live/services/platform_health/__init__.py": {
+   "unformatted": 1
+  },
+  "Live/services/platform_health/health_ui.py": {
+   "unformatted": 1
+  },
+  "Live/services/platform_health/startup_health.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_dashboard/queries.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_dashboard/ui.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_schema/__init__.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_schema/capture_api.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_schema/migrations.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_schema/promote_artifacts.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_schema/repository.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_schema/result_capture.py": {
+   "unformatted": 1
+  },
+  "Live/services/quant_schema/symbol_reference.py": {
+   "unformatted": 1
+  },
+  "Live/services/replay/range_job_manager.py": {
+   "unformatted": 1
+  },
+  "Live/services/replay/range_safety.py": {
+   "unformatted": 1
+  },
+  "Live/services/replay_service.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/__init__.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/bls_newsroom_adapter.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/brief_ai_handoff.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/dedupe.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/evidence_coverage.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/evidence_hydration.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/evidence_packet.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/evidence_recency.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/fred_connector.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/fred_newsroom_adapter.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/http_identity.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/news_feeds.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/newsroom_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/newsroom_evidence_bridge.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/newsroom_source_audit.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/openalex_adapter.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/query_planner.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/research_analyst_gap_fill.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/research_analyst_macro_anchors.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/research_analyst_scope.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/research_brief.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/research_context.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/result_hygiene.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/result_validator.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/search_links.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/sec_companyfacts_parser.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/sec_newsroom_adapter.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/series/bea_series.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/series/bls_series.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/series/fred_series.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/series/models.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/series/transforms.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/series/treasury_series.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/series/worldbank_series.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/source_health.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/source_health_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/source_quality.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/source_relevance.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/sources/__init__.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/sources/catalog.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/structured_evidence_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/trends/callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/trends/explorer.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/trends/key_series.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/adapters.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/backtest_engine_adapter.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/bars_adapter.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/evaluation_pipeline.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/memory_feedback.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/orchestrator.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/scoring.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/strategy_candidate_generator.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/strategy_script_builder.py": {
+   "unformatted": 1
+  },
+  "Live/services/research_loop/ui_callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/services/safety/ai_policy.py": {
+   "unformatted": 1
+  },
+  "Live/services/strategy_overlay_service.py": {
+   "unformatted": 1
+  },
+  "Live/services/watch/symbol_load_guard.py": {
+   "unformatted": 1
+  },
+  "Live/services/watch_chart_state.py": {
+   "unformatted": 1
+  },
+  "Live/ui/auto_lab_memory_packet_ui.py": {
+   "unformatted": 1
+  },
+  "Live/ui/auto_lab_ui.py": {
+   "unformatted": 1
+  },
+  "Live/ui/data_library_ui.py": {
+   "unformatted": 1
+  },
+  "Live/ui/navigation.py": {
+   "unformatted": 1
+  },
+  "Live/ui/newsroom_ui.py": {
+   "unformatted": 1
+  },
+  "Live/ui/settings_ui.py": {
+   "unformatted": 1
+  },
+  "Live/ui/source_health_ui.py": {
+   "unformatted": 1
+  },
+  "Live/ui/tabs_ui.py": {
+   "unformatted": 1
+  },
+  "Live/ui/trends_ui.py": {
+   "unformatted": 1
+  },
+  "Live/utils/chart_utils.py": {
+   "unformatted": 1
+  },
+  "scripts/shrink_catalog_json_previews.py": {
+   "unformatted": 1
+  },
+  "tests/conftest.py": {
+   "unformatted": 1
+  },
+  "tests/fake_http.py": {
+   "unformatted": 1
+  },
+  "tests/test_a_new_source_reaches_its_consumers.py": {
+   "unformatted": 1
+  },
+  "tests/test_app_main_guard_is_last.py": {
+   "unformatted": 1
+  },
+  "tests/test_artifact_classification_is_unified.py": {
+   "unformatted": 1
+  },
+  "tests/test_artifact_id_space.py": {
+   "unformatted": 1
+  },
+  "tests/test_artifact_identity_is_path_addressed.py": {
+   "unformatted": 1
+  },
+  "tests/test_artifact_ingestion.py": {
+   "unformatted": 1
+  },
+  "tests/test_auto_lab_bars_fall_back_from_ibkr_to_yfinance.py": {
+   "unformatted": 1
+  },
+  "tests/test_background_job_manager.py": {
+   "unformatted": 1
+  },
+  "tests/test_background_jobs_survive_a_closed_tab.py": {
+   "unformatted": 1
+  },
+  "tests/test_bars_are_located_only_at_the_canonical_market_bars_path.py": {
+   "unformatted": 1
+  },
+  "tests/test_bea_series_fetch.py": {
+   "unformatted": 1
+  },
+  "tests/test_bls_newsroom_cards_use_the_series_layer.py": {
+   "unformatted": 1
+  },
+  "tests/test_bls_series_fetch.py": {
+   "unformatted": 1
+  },
+  "tests/test_cached_bars_remember_their_source.py": {
+   "unformatted": 1
+  },
+  "tests/test_canonical_row_reaches_research_analyst.py": {
+   "unformatted": 1
+  },
+  "tests/test_capture_api.py": {
+   "unformatted": 1
+  },
+  "tests/test_catalog_scan_runs_off_the_callback_thread.py": {
+   "unformatted": 1
+  },
+  "tests/test_class_names_have_no_stray_spaces.py": {
+   "unformatted": 1
+  },
+  "tests/test_core_characterization.py": {
+   "unformatted": 1
+  },
+  "tests/test_core_purity.py": {
+   "unformatted": 1
+  },
+  "tests/test_data_catalog_json_preview_is_bounded.py": {
+   "unformatted": 1
+  },
+  "tests/test_data_catalog_scan_skips_unchanged_files.py": {
+   "unformatted": 1
+  },
+  "tests/test_data_catalog_scan_uses_one_connection.py": {
+   "unformatted": 1
+  },
+  "tests/test_data_catalog_scanner.py": {
+   "unformatted": 1
+  },
+  "tests/test_data_catalog_self_tests_are_safe.py": {
+   "unformatted": 1
+  },
+  "tests/test_data_library_panel_is_declared.py": {
+   "unformatted": 1
+  },
+  "tests/test_database_status_probes_do_not_create_database.py": {
+   "unformatted": 1
+  },
+  "tests/test_economic_series_alignment.py": {
+   "unformatted": 1
+  },
+  "tests/test_economic_series_model.py": {
+   "unformatted": 1
+  },
+  "tests/test_economic_series_transforms.py": {
+   "unformatted": 1
+  },
+  "tests/test_economic_trends_contract.py": {
+   "unformatted": 1
+  },
+  "tests/test_economic_trends_explorer.py": {
+   "unformatted": 1
+  },
+  "tests/test_economic_trends_key_series.py": {
+   "unformatted": 1
+  },
+  "tests/test_every_source_classifies_the_same_by_every_name.py": {
+   "unformatted": 1
+  },
+  "tests/test_evidence_packet_characterization.py": {
+   "unformatted": 1
+  },
+  "tests/test_evidence_prompt_has_no_method_reprs.py": {
+   "unformatted": 1
+  },
+  "tests/test_evidence_recency.py": {
+   "unformatted": 1
+  },
+  "tests/test_fred_evidence_shape_is_stable.py": {
+   "unformatted": 1
+  },
+  "tests/test_fred_series_fetch.py": {
+   "unformatted": 1
+  },
+  "tests/test_http_client.py": {
+   "unformatted": 1
+  },
+  "tests/test_ib_history_requests_only_the_window_needed.py": {
+   "unformatted": 1
+  },
+  "tests/test_key_series_loads_concurrently.py": {
+   "unformatted": 1
+  },
+  "tests/test_layout_ids_match_callback_ids.py": {
+   "unformatted": 1
+  },
+  "tests/test_navigation_groups.py": {
+   "unformatted": 1
+  },
+  "tests/test_news_comes_from_publishers_not_aggregators.py": {
+   "unformatted": 1
+  },
+  "tests/test_news_feed_configuration.py": {
+   "unformatted": 1
+  },
+  "tests/test_news_feed_errors.py": {
+   "unformatted": 1
+  },
+  "tests/test_news_items_are_deduplicated.py": {
+   "unformatted": 1
+  },
+  "tests/test_newsroom_primary_action.py": {
+   "unformatted": 1
+  },
+  "tests/test_newsroom_rows_recognize_catalog_sources.py": {
+   "unformatted": 1
+  },
+  "tests/test_one_economic_series_fetch_path.py": {
+   "unformatted": 1
+  },
+  "tests/test_one_fred_fetch_path.py": {
+   "unformatted": 1
+  },
+  "tests/test_openalex_reaches_the_research_analyst.py": {
+   "unformatted": 1
+  },
+  "tests/test_openalex_registration.py": {
+   "unformatted": 1
+  },
+  "tests/test_outbound_http_identity.py": {
+   "unformatted": 1
+  },
+  "tests/test_paper_broker_and_risk_guard_characterization.py": {
+   "unformatted": 1
+  },
+  "tests/test_paper_broker_commission_accounting.py": {
+   "unformatted": 1
+  },
+  "tests/test_paper_broker_limit_fill_pricing.py": {
+   "unformatted": 1
+  },
+  "tests/test_paper_broker_mark_to_market_symbol_case.py": {
+   "unformatted": 1
+  },
+  "tests/test_paper_broker_starting_cash_baseline.py": {
+   "unformatted": 1
+  },
+  "tests/test_postgres_credential_handling.py": {
+   "unformatted": 1
+  },
+  "tests/test_quant_dashboard_and_research_loop_controls.py": {
+   "unformatted": 1
+  },
+  "tests/test_quant_dashboard_read_path_does_not_create_database.py": {
+   "unformatted": 1
+  },
+  "tests/test_quant_schema_producers.py": {
+   "unformatted": 1
+  },
+  "tests/test_quote_strip_belongs_to_markets.py": {
+   "unformatted": 1
+  },
+  "tests/test_replay_range_cancel_takes_effect.py": {
+   "unformatted": 1
+  },
+  "tests/test_replay_range_progress.py": {
+   "unformatted": 1
+  },
+  "tests/test_research_fetch_failures.py": {
+   "unformatted": 1
+  },
+  "tests/test_research_loop_bars_adapter.py": {
+   "unformatted": 1
+  },
+  "tests/test_research_loop_open_position.py": {
+   "unformatted": 1
+  },
+  "tests/test_research_loop_persistence.py": {
+   "unformatted": 1
+  },
+  "tests/test_research_loop_real_engine.py": {
+   "unformatted": 1
+  },
+  "tests/test_research_loop_sizing.py": {
+   "unformatted": 1
+  },
+  "tests/test_research_loop_two_stage.py": {
+   "unformatted": 1
+  },
+  "tests/test_risk_guard_notional_cap.py": {
+   "unformatted": 1
+  },
+  "tests/test_router_evidence_builders_characterization.py": {
+   "unformatted": 1
+  },
+  "tests/test_series_ordering_and_cache.py": {
+   "unformatted": 1
+  },
+  "tests/test_short_selling_is_decided_by_the_paper_service.py": {
+   "unformatted": 1
+  },
+  "tests/test_smoke_boot.py": {
+   "unformatted": 1
+  },
+  "tests/test_source_authority_badge.py": {
+   "unformatted": 1
+  },
+  "tests/test_source_fetch_slot.py": {
+   "unformatted": 1
+  },
+  "tests/test_source_health.py": {
+   "unformatted": 1
+  },
+  "tests/test_source_identity_has_one_home.py": {
+   "unformatted": 1
+  },
+  "tests/test_source_keys_are_not_tickers.py": {
+   "unformatted": 1
+  },
+  "tests/test_source_series_slot.py": {
+   "unformatted": 1
+  },
+  "tests/test_startup_health.py": {
+   "unformatted": 1
+  },
+  "tests/test_strategy_family_defaults.py": {
+   "unformatted": 1
+  },
+  "tests/test_strategy_script_builder.py": {
+   "unformatted": 1
+  },
+  "tests/test_symbols_producer.py": {
+   "unformatted": 1
+  },
+  "tests/test_tab_names_are_consistent.py": {
+   "unformatted": 1
+  },
+  "tests/test_tool_router_plans_and_bridges_official_sources.py": {
+   "unformatted": 1
+  },
+  "tests/test_tracked_files_have_no_home_paths.py": {
+   "unformatted": 1
+  },
+  "tests/test_treasury_series_fetch.py": {
+   "unformatted": 1
+  },
+  "tests/test_watch_replay_controls.py": {
+   "unformatted": 1
+  },
+  "tests/test_worldbank_series_fetch.py": {
+   "unformatted": 1
+  }
+ },
+ "mypy": {
+  "Live/app.py": {
+   "assignment": 4,
+   "misc": 3,
+   "truthy-function": 3
+  },
+  "Live/callbacks.py": {
+   "assignment": 1
+  },
+  "Live/core/RealTime.py": {
+   "attr-defined": 2
+  },
+  "Live/core/StrategyEngine.py": {
+   "arg-type": 2,
+   "operator": 2
+  },
+  "Live/scripts/diagnose_auto_lab_capital_callback_v22_2_3.py": {
+   "type-var": 1
+  },
+  "Live/scripts/diagnose_auto_lab_ui_overlap_v22_1.py": {
+   "var-annotated": 1
+  },
+  "Live/services/ai/__init__.py": {
+   "assignment": 3,
+   "misc": 1
+  },
+  "Live/services/ai/advisor_callbacks.py": {
+   "assignment": 1,
+   "misc": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/adapters.py": {
+   "arg-type": 2,
+   "operator": 2
+  },
+  "Live/services/ai/auto_lab_orchestrator/data_adapters.py": {
+   "arg-type": 2,
+   "operator": 4
+  },
+  "Live/services/ai/auto_lab_orchestrator/execution_quality.py": {
+   "arg-type": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/models.py": {
+   "arg-type": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/mutation_reporter.py": {
+   "assignment": 2,
+   "call-overload": 2
+  },
+  "Live/services/ai/auto_lab_orchestrator/mutator.py": {
+   "union-attr": 3
+  },
+  "Live/services/ai/auto_lab_orchestrator/orchestrator.py": {
+   "arg-type": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/strategy_trace.py": {
+   "arg-type": 2
+  },
+  "Live/services/ai/auto_lab_orchestrator/templates.py": {
+   "var-annotated": 1
+  },
+  "Live/services/ai/auto_lab_orchestrator/walk_forward_runner.py": {
+   "arg-type": 1,
+   "var-annotated": 2
+  },
+  "Live/services/ai/research_analyst_callbacks.py": {
+   "arg-type": 3,
+   "no-redef": 2,
+   "var-annotated": 1
+  },
+  "Live/services/ai/research_aware_advisor.py": {
+   "attr-defined": 1
+  },
+  "Live/services/ai/strategy_context_callbacks.py": {
+   "assignment": 1,
+   "call-arg": 1
+  },
+  "Live/services/artifacts/artifact_writer.py": {
+   "var-annotated": 1
+  },
+  "Live/services/artifacts/output_router.py": {
+   "union-attr": 4
+  },
+  "Live/services/artifacts/pending_ingestion.py": {
+   "assignment": 1
+  },
+  "Live/services/artifacts/retry_pending_ingestion.py": {
+   "operator": 6,
+   "union-attr": 2,
+   "var-annotated": 1
+  },
+  "Live/services/bar_view_service.py": {
+   "arg-type": 1
+  },
+  "Live/services/config/env_loader.py": {
+   "arg-type": 1
+  },
+  "Live/services/data_catalog/postgres_status_callbacks.py": {
+   "assignment": 1
+  },
+  "Live/services/data_catalog/scanner.py": {
+   "arg-type": 3,
+   "assignment": 2,
+   "attr-defined": 4,
+   "index": 1,
+   "operator": 4,
+   "var-annotated": 2
+  },
+  "Live/services/exports_service/export_manager.py": {
+   "arg-type": 1
+  },
+  "Live/services/jobs/background_job_manager.py": {
+   "arg-type": 1
+  },
+  "Live/services/market_data/csv_provider.py": {
+   "override": 1
+  },
+  "Live/services/net/http_client.py": {
+   "arg-type": 8
+  },
+  "Live/services/paper_trading_service.py": {
+   "arg-type": 1,
+   "assignment": 3
+  },
+  "Live/services/quant_dashboard/queries.py": {
+   "var-annotated": 1
+  },
+  "Live/services/quant_schema/promote_artifacts.py": {
+   "arg-type": 2,
+   "attr-defined": 3,
+   "operator": 4
+  },
+  "Live/services/quant_schema/result_capture.py": {
+   "arg-type": 3
+  },
+  "Live/services/replay/range_job_manager.py": {
+   "arg-type": 1,
+   "return-value": 1
+  },
+  "Live/services/research/__init__.py": {
+   "assignment": 4
+  },
+  "Live/services/research/newsroom_callbacks.py": {
+   "assignment": 6,
+   "misc": 2,
+   "name-defined": 1,
+   "no-redef": 2
+  },
+  "Live/services/research/newsroom_evidence_bridge.py": {
+   "arg-type": 2
+  },
+  "Live/services/research/research_analyst_macro_anchors.py": {
+   "call-arg": 2
+  },
+  "Live/services/research/sec_companyfacts_parser.py": {
+   "arg-type": 1
+  },
+  "Live/services/research/series/align.py": {
+   "arg-type": 1
+  },
+  "Live/services/research/sources/catalog.py": {
+   "arg-type": 5,
+   "attr-defined": 1
+  },
+  "Live/services/research/trends/explorer.py": {
+   "misc": 1
+  },
+  "Live/services/research/trends/key_series.py": {
+   "arg-type": 14
+  },
+  "Live/services/research_loop/backtest_engine_adapter.py": {
+   "assignment": 6,
+   "attr-defined": 2
+  },
+  "Live/services/research_loop/orchestrator.py": {
+   "call-arg": 6
+  },
+  "Live/services/research_loop/strategy_candidate_generator.py": {
+   "arg-type": 4
+  },
+  "tests/test_app_main_guard_is_last.py": {
+   "arg-type": 1
+  },
+  "tests/test_class_names_have_no_stray_spaces.py": {
+   "arg-type": 1
+  },
+  "tests/test_economic_series_model.py": {
+   "arg-type": 2
+  },
+  "tests/test_news_comes_from_publishers_not_aggregators.py": {
+   "union-attr": 4
+  },
+  "tests/test_paper_broker_and_risk_guard_characterization.py": {
+   "arg-type": 2
+  },
+  "tests/test_replay_range_progress.py": {
+   "method-assign": 1
+  },
+  "tests/test_research_loop_open_position.py": {
+   "arg-type": 3
+  },
+  "tests/test_research_loop_sizing.py": {
+   "arg-type": 5
+  },
+  "tests/test_series_ordering_and_cache.py": {
+   "arg-type": 2,
+   "attr-defined": 1
+  },
+  "tests/test_source_fetch_slot.py": {
+   "arg-type": 14
+  },
+  "tests/test_source_health.py": {
+   "union-attr": 1
+  },
+  "tests/test_source_identity_has_one_home.py": {
+   "misc": 1
+  },
+  "tests/test_source_series_slot.py": {
+   "arg-type": 2,
+   "union-attr": 9
+  }
+ }
+}

@@ -113,10 +113,8 @@ the runtime coverage walk before any verdict:
 - `services.artifacts.route_existing_outputs`
 - `services.data_catalog.ingest_to_database`
 - `services.data_catalog.postgres_provision`
-- `services.exports_service`
-- `services.exports_service.context_loader`
-- `services.exports_service.export_manager`
-- `services.exports_service.report_writer`
+- `services.exports_service` (+ `context_loader`, `export_manager`,
+  `report_writer`) -- since deleted, owner decision 2026-12-26 (bd ReEquity-j32)
 - `services.market_data.provider_health`
 - `services.quant_dashboard.callbacks`
 - `services.quant_dashboard.ui`
@@ -254,6 +252,7 @@ Zero lines executed, not a tool, not an empty file. **Candidate, not a verdict.*
     exports_service (3 + empty __init__)       export_manager (115), report_writer,
                                                context_loader
       -> confirms the bd ReEquity-5ut.10 hypothesis: not wired to any UI control.
+         Package deleted 2026-12-26 by owner decision (bd ReEquity-j32).
 
     quant_dashboard.{callbacks,ui}             146 + 17 stmts
       -> CONFIRMS the known DUPLICATE (bd ReEquity-68o.1). The native v24.8.3

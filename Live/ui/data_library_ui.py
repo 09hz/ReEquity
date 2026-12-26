@@ -42,7 +42,6 @@ def build_data_library_layout():
         id="data-library-root",
         className="data-library-root",
         children=[
-            dcc.Store(id="data-library-artifacts-store", storage_type="memory"),
             # The Rescan button starts a background job instead of scanning on
             # the callback thread (bd ReEquity-5ut.7). These three carry it:
             # the job id and its last snapshot, the poll that drives progress,
