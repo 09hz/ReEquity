@@ -177,7 +177,9 @@ def test_the_panel_loads_through_load_trend(monkeypatch):
 
     monkeypatch.setattr(key_series, "load_trend", spy)
     build_key_series(fetch=_fake)
-    assert requested == [(spec.source_key, spec.series_id) for spec in KEY_SERIES]
+    # Sorted: the series load concurrently (bd ReEquity-oyh), so call order is
+    # not a behaviour. Panel order is, and is pinned by its own test.
+    assert sorted(requested) == sorted((spec.source_key, spec.series_id) for spec in KEY_SERIES)
 
     imported = set()
     for node in ast.walk(ast.parse(inspect.getsource(key_series))):
