@@ -34,7 +34,8 @@ def re_split_words(text: str) -> list[str]:
 def extract_tickers(query: str) -> tuple[str, ...]:
     words = re_split_words(query)
     tickers: list[str] = []
-    stop = {"CPI", "PCE", "GDP", "FOMC", "FED", "SEC", "BLS", "BEA", "API", "USA", "US"}
+    # A source's own key ("SEC", "FED") is not a ticker; the catalog says which.
+    stop = {"CPI", "PCE", "GDP", "FOMC", "API", "USA", "US"} | {source.key.upper() for source in all_sources()}
     for word in words:
         raw = word.strip("$")
         clean = raw.upper()

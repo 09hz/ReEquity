@@ -4,6 +4,10 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
+from services.research.sources import all_sources
+
+from .source_policy import classify_source
+
 
 @dataclass(frozen=True)
 class ToolStatus:
@@ -69,71 +73,33 @@ def _has_env(name: str | None) -> bool:
     return bool(os.getenv(name, "").strip())
 
 
+def _catalog_tool_specs() -> list[dict[str, Any]]:
+    """One diagnostics entry per catalog source that declares one.
+
+    The env var is the one the source's health check sends, and "official"
+    is the policy layer's verdict, so neither is restated per source.
+    """
+    specs: list[dict[str, Any]] = []
+    for source in all_sources():
+        spec = source.diagnostics
+        if spec is None:
+            continue
+        policy = classify_source(source.key)
+        specs.append({
+            "name": spec.name,
+            "source_family": policy.source_name,
+            "env_var": (source.health_check.key_env_var if source.health_check else "") or None,
+            "required": False,
+            "official": policy.source_quality == "official_authoritative",
+            "auto_fetch_allowed": spec.auto_fetch_allowed,
+            "config_hint": spec.config_hint,
+            "notes": spec.notes,
+        })
+    return specs
+
+
 def get_tool_registry_diagnostics() -> ToolRegistryDiagnostics:
-    # SEC companyfacts public API does not require a key, but respectful user-agent
-    # config may be added in a later patch.
-    tool_specs = [
-        {
-            "name": "SEC companyfacts",
-            "source_family": "SEC",
-            "env_var": None,
-            "required": False,
-            "official": True,
-            "auto_fetch_allowed": True,
-            "config_hint": "",
-            "notes": ("public official SEC data; no shared key embedded",),
-        },
-        {
-            "name": "FRED observations",
-            "source_family": "FRED",
-            "env_var": "FRED_API_KEY",
-            "required": False,
-            "official": True,
-            "auto_fetch_allowed": True,
-            "config_hint": "Set FRED_API_KEY to enable higher-reliability FRED historical tools.",
-            "notes": ("official macro time-series source",),
-        },
-        {
-            "name": "BLS public data",
-            "source_family": "BLS",
-            "env_var": "BLS_API_KEY",
-            "required": False,
-            "official": True,
-            "auto_fetch_allowed": True,
-            "config_hint": "Set BLS_API_KEY to enable BLS API-key mode; public no-key mode can be supported separately.",
-            "notes": ("official labor/inflation time-series source",),
-        },
-        {
-            "name": "BEA data",
-            "source_family": "BEA",
-            "env_var": "BEA_API_KEY",
-            "required": False,
-            "official": True,
-            "auto_fetch_allowed": True,
-            "config_hint": "Set BEA_API_KEY to enable BEA national accounts tools.",
-            "notes": ("official GDP/PCE/income/spending source",),
-        },
-        {
-            # Keyless public API, so it is reported as enabled like SEC
-            # companyfacts. Its polite pool wants a contact address, which the
-            # shared identity deliberately omits; the adapter (bd
-            # ReEquity-6bk.2) must send research_headers(), not its own.
-            "name": "OpenAlex works",
-            "source_family": "OpenAlex",
-            "env_var": None,
-            "required": False,
-            "official": False,
-            "auto_fetch_allowed": False,
-            "config_hint": (
-                "OpenAlex's polite pool asks for a contact email. Set "
-                "REEQUITY_USER_AGENT to include 'mailto:<address>' to opt in; "
-                "the default identity carries no email."
-            ),
-            "notes": (
-                "scholarly index; mechanism evidence only, never a current numeric value",
-                "polite pool needs a contact email in REEQUITY_USER_AGENT; default identity has none",
-            ),
-        },
+    tool_specs = _catalog_tool_specs() + [
         {
             "name": "OpenAI API",
             "source_family": "AI",

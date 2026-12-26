@@ -10,9 +10,9 @@ Treasury publishes two things this app could read: the Fiscal Data JSON API at
 because half-wiring both is how this repo ends up with two implementations of
 one concept (AGENTS.md rule 6). Three reasons it is the right one of the two:
 
-* It is the endpoint ReEquity already names. ``official_source_resolvers``
-  hands the model Fiscal Data URLs and the Treasury descriptor's links point at
-  Fiscal Data datasets; the yield-curve XML appears nowhere in this repo.
+* It is the endpoint ReEquity already names. The Treasury descriptor's links
+  point at Fiscal Data datasets; the yield-curve XML appears nowhere in this
+  repo.
 * It is JSON with a documented pagination envelope and a ``labels`` map, so the
   series title comes from the response instead of a hard-coded table.
 * The market yield curve is already available through FRED's DGS series, which

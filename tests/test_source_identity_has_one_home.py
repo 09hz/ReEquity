@@ -115,14 +115,6 @@ def test_newly_registered_source_is_guarded(monkeypatch, tmp_path) -> None:
     }
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "bd ReEquity-oqq owns consolidating the display-cased source vocabulary; "
-        "run with --runxfail to list the files"
-    ),
-)
 def test_display_cased_source_names_have_one_home() -> None:
     enumerations = _enumerations(_display_names())
     assert not enumerations, (

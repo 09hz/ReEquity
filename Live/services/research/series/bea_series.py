@@ -1,10 +1,7 @@
 """The one BEA NIPA fetch path (bd ReEquity-liz.11 slice B).
 
-Nothing in ReEquity fetched ``apps.bea.gov`` before this module.
-``official_source_resolvers.resolve_bea_sources`` BUILDS a BEA API URL and
-hands it back as a candidate link for a human or a model to follow -- it never
-opens it -- so there was no ad-hoc fetcher to fold in, only a URL builder that
-stays a URL builder.
+Nothing in ReEquity fetched ``apps.bea.gov`` before this module, so there was
+no ad-hoc fetcher to fold in.
 
 A key is required, and that is a FIRST-CLASS outcome
 ----------------------------------------------------

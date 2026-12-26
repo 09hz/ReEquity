@@ -27,6 +27,39 @@ TIMEFRAME_MAP: Dict[str, Tuple[str, str]] = {
     "1 day": ("1 day", "1 Y"),
 }
 
+# Calendar days spanned by one unit of an IB duration string.
+_DURATION_UNIT_DAYS = {"D": 1, "W": 7, "M": 30, "Y": 365}
+
+
+def _duration_days(duration: str) -> int:
+    count, unit = duration.split()
+    return int(count) * _DURATION_UNIT_DAYS[unit]
+
+
+def window_duration(
+    timeframe: str,
+    start_dt: datetime,
+    end_dt: datetime,
+) -> Tuple[str, bool]:
+    """
+    IB duration string for a request ending at end_dt that reaches back to start_dt.
+
+    Returns (duration, covers_window). The duration is the smallest whole
+    number of days covering the window, capped at the timeframe's per-request
+    maximum in TIMEFRAME_MAP. covers_window is False when the cap was hit, so
+    the caller must request again further back. "N D" counts back at least N
+    calendar days from end_dt, so an uncapped request covers start_dt.
+    """
+    max_duration = TIMEFRAME_MAP[timeframe][1]
+    max_days = _duration_days(max_duration)
+    span_seconds = (end_dt - start_dt).total_seconds()
+    days = max(1, int(-(-span_seconds // 86400)))
+
+    if days >= max_days:
+        return max_duration, days <= max_days
+
+    return f"{days} D", True
+
 
 @dataclass
 class SymbolState:
@@ -476,6 +509,7 @@ class RealTimeIB:
         symbol: str,
         timeframe: str,
         end_dt: datetime,
+        duration: Optional[str] = None,
     ) -> pd.DataFrame:
         symbol = self._sanitize_symbol(symbol)
 
@@ -483,7 +517,8 @@ class RealTimeIB:
             raise ValueError(f"Unsupported timeframe: {timeframe}")
 
         contract = self._get_contract_ib_thread(symbol)
-        bar_size, duration = TIMEFRAME_MAP[timeframe]
+        bar_size, default_duration = TIMEFRAME_MAP[timeframe]
+        duration = duration or default_duration
 
         if not isinstance(end_dt, datetime):
             end_dt = pd.to_datetime(end_dt, errors="coerce").to_pydatetime()
@@ -578,7 +613,13 @@ class RealTimeIB:
                 flush=True,
             )
 
-            chunk = self._load_history_at_ib_thread(symbol, timeframe, cursor)
+            # Ask for the window still missing, not the timeframe's default
+            # duration: a one-day replay window for 1 hour bars used to request
+            # 30 D (~210 rows) to keep 7 (bd ReEquity-6oq).
+            duration, covers_window = window_duration(timeframe, start_dt, cursor)
+            chunk = self._load_history_at_ib_thread(
+                symbol, timeframe, cursor, duration=duration
+            )
 
             if chunk is None or chunk.empty:
                 print(f"[LHR CHUNK EMPTY] {symbol} cursor={cursor}", flush=True)
@@ -603,7 +644,7 @@ class RealTimeIB:
 
             pieces.append(chunk)
 
-            if oldest <= start_dt:
+            if covers_window or oldest <= start_dt:
                 break
 
             oldest_key = oldest.isoformat()

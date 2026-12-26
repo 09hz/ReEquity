@@ -15,7 +15,14 @@ from services.research.source_health import (
     SEC_HEALTH,
 )
 
-from .descriptor import ChartableSeries, FeedSpec, SourceAuthority, SourceDescriptor
+from .descriptor import (
+    ChartableSeries,
+    DiagnosticsSpec,
+    FeedSpec,
+    PlanRule,
+    SourceAuthority,
+    SourceDescriptor,
+)
 
 
 def _topics(planned: object) -> set[str]:
@@ -193,6 +200,19 @@ def _route_global(topics: set[str], name: str) -> tuple[str, str, bool]:
 _SOURCES: dict[str, SourceDescriptor] = {
     "fred": SourceDescriptor(
         key="fred", display_name="FRED / Federal Reserve Bank of St. Louis", selector_label="FRED",
+        policy_name="FRED", aliases=("federal_reserve_economic_data", "st_louis_fed"),
+        diagnostics=DiagnosticsSpec(
+            "FRED observations", auto_fetch_allowed=True,
+            config_hint="Set FRED_API_KEY to enable higher-reliability FRED historical tools.",
+            notes=("official macro time-series source",),
+        ),
+        plan_rules=(
+            PlanRule("inflation", "question includes inflation/price-level terms", "official macro time-series observations", 20),
+            PlanRule("labor", "question includes labor/wage terms", "official macro/labor series mirrors", 32),
+            PlanRule("growth", "question includes growth/recession terms", "official macro series and recession indicators", 35),
+            PlanRule("rates", "question includes rate/yield/policy terms", "official rate/yield time series", 22),
+            PlanRule("default", "default official macro source for broad economic questions", "official macro evidence", 50),
+        ),
         # A Reserve Bank service that mostly redistributes other agencies' statistics.
         authority=SourceAuthority.OFFICIAL,
         category="macro_data", homepage_url="https://fred.stlouisfed.org/",
@@ -229,7 +249,17 @@ _SOURCES: dict[str, SourceDescriptor] = {
         authority=SourceAuthority.PRIMARY,
         homepage_url="https://www.sec.gov/edgar", description="Company filings, disclosures, 10-K, 10-Q, 8-K and ownership reports.",
         ai_use="Use for company-specific disclosure context, but do not assume live price impact.",
-        aliases=("edgar", "sec_edgar"), priority=35, selector_label="SEC EDGAR",
+        aliases=("edgar", "sec_edgar", "sec_companyfacts", "sec_edgar_companyfacts"),
+        priority=35, selector_label="SEC EDGAR", policy_name="SEC",
+        # SEC companyfacts is a public API with no key.
+        diagnostics=DiagnosticsSpec(
+            "SEC companyfacts", auto_fetch_allowed=True,
+            notes=("public official SEC data; no shared key embedded",),
+        ),
+        plan_rules=(
+            PlanRule("company", "question includes company fundamentals or filing terms", "official company financial facts", 10),
+            PlanRule("default", "default official company source if a ticker appears later", "official company facts when applicable", 60),
+        ),
         feeds=(FeedSpec("sec_press", "SEC Press Releases", "https://www.sec.gov/news/pressreleases.rss"),),
         link_builder=_sec_links, route_builder=_route_sec,
         health_check=SEC_HEALTH,
@@ -239,6 +269,16 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "bls": SourceDescriptor(
         key="bls", display_name="U.S. Bureau of Labor Statistics", selector_label="BLS",
+        policy_name="BLS", aliases=("bureau_of_labor_statistics",),
+        diagnostics=DiagnosticsSpec(
+            "BLS public data", auto_fetch_allowed=True,
+            config_hint="Set BLS_API_KEY to enable BLS API-key mode; public no-key mode can be supported separately.",
+            notes=("official labor/inflation time-series source",),
+        ),
+        plan_rules=(
+            PlanRule("inflation", "question includes CPI/PPI/inflation terms", "official CPI/PPI/labor observations", 21),
+            PlanRule("labor", "question includes labor/wage terms", "official labor market observations", 20),
+        ),
         authority=SourceAuthority.PRIMARY,
         category="macro_data", homepage_url="https://www.bls.gov/",
         description="CPI, PPI, employment, unemployment, wages and labor statistics.",
@@ -264,6 +304,16 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "bea": SourceDescriptor(
         key="bea", display_name="U.S. Bureau of Economic Analysis", selector_label="BEA",
+        policy_name="BEA", aliases=("bureau_of_economic_analysis", "bea.gov"),
+        diagnostics=DiagnosticsSpec(
+            "BEA data", auto_fetch_allowed=True,
+            config_hint="Set BEA_API_KEY to enable BEA national accounts tools.",
+            notes=("official GDP/PCE/income/spending source",),
+        ),
+        plan_rules=(
+            PlanRule("inflation", "question includes PCE/inflation terms", "official PCE and national accounts data", 30),
+            PlanRule("growth", "question includes GDP/income/spending/growth terms", "official national accounts data", 20),
+        ),
         authority=SourceAuthority.PRIMARY,
         category="macro_data", homepage_url="https://www.bea.gov/",
         description="GDP, income, spending, corporate profits and national accounts.",
@@ -295,6 +345,10 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="FOMC, monetary policy releases, speeches, reports and data.",
         ai_use="Use for policy-rate backdrop, central-bank communications and risk framing.",
         aliases=("federalreserve", "frb", "federal_reserve"), priority=25,
+        policy_name="Federal Reserve",
+        plan_rules=(
+            PlanRule("rates", "question includes monetary-policy terms", "official policy context", 40),
+        ),
         feeds=(FeedSpec("federal_reserve_press", "Federal Reserve Press Releases", "https://www.federalreserve.gov/feeds/press_all.xml"),),
         link_builder=_fed_links, route_builder=_route_fed,
         selected_by_default=True, route_priority=40,
@@ -308,7 +362,8 @@ _SOURCES: dict[str, SourceDescriptor] = {
         category="macro_data", homepage_url="https://fiscaldata.treasury.gov/",
         description="Treasury fiscal datasets and public debt data.",
         ai_use="Use for rates/fiscal/debt context when discussing macro conditions.",
-        aliases=("treasury_fiscal_data", "fiscal_data", "fiscaldata"), priority=30,
+        aliases=("treasury_fiscal_data", "fiscal_data", "fiscaldata", "us_treasury"), priority=30,
+        policy_name="Treasury",
         link_builder=_treasury_links, route_builder=_route_treasury, route_priority=50,
         # Fiscal Data only, never the yield-curve XML -- see treasury_series
         # for why one of the two was picked rather than both half-wired.
@@ -319,6 +374,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
     ),
     "imf": SourceDescriptor(
         key="imf", display_name="International Monetary Fund", selector_label="IMF",
+        policy_name="IMF",
         authority=SourceAuthority.OFFICIAL,
         category="global_macro", homepage_url="https://www.imf.org/",
         description="Global macro outlooks, financial stability, country data and reports.",
@@ -338,6 +394,7 @@ _SOURCES: dict[str, SourceDescriptor] = {
         description="Global development, rates, country and economic datasets.",
         ai_use="Use for country/macro backdrop and long-term economic context.",
         aliases=("world_bank",), priority=45, link_builder=_worldbank_links,
+        policy_name="World Bank",
         # Keyless, paginated, newest-first; sorted ascending at the boundary.
         fetch_series=fetch_worldbank_series,
         series_catalog=(
@@ -394,6 +451,22 @@ _SOURCES: dict[str, SourceDescriptor] = {
     # when the user picks it. It has no link page to offer: no link_builder.
     "openalex": SourceDescriptor(
         key="openalex", display_name="OpenAlex", category="scholarly_literature",
+        policy_name="OpenAlex",
+        # Keyless public API. Its polite pool wants a contact address, which
+        # the shared identity deliberately omits, so the adapter sends
+        # research_headers() rather than its own.
+        diagnostics=DiagnosticsSpec(
+            "OpenAlex works",
+            config_hint=(
+                "OpenAlex's polite pool asks for a contact email. Set "
+                "REEQUITY_USER_AGENT to include 'mailto:<address>' to opt in; "
+                "the default identity carries no email."
+            ),
+            notes=(
+                "scholarly index; mechanism evidence only, never a current numeric value",
+                "polite pool needs a contact email in REEQUITY_USER_AGENT; default identity has none",
+            ),
+        ),
         # An index of works published elsewhere.
         authority=SourceAuthority.AGGREGATOR,
         homepage_url="https://openalex.org/",
@@ -410,14 +483,32 @@ def all_sources() -> list[SourceDescriptor]:
     return list(_SOURCES.values())
 
 
+def _fold(name: str) -> str:
+    return str(name or "").strip().lower().replace("-", "_").replace(" ", "_")
+
+
 def normalize(key: str) -> str:
-    normalized = str(key or "").strip().lower().replace("-", "_").replace(" ", "_")
-    aliases = {
-        alias: source.key
-        for source in all_sources()
-        for alias in source.aliases
-    }
-    return aliases.get(normalized, normalized)
+    """Resolve any name a source goes by to its canonical key.
+
+    A key, an alias, a display name, a selector label, a route name and a
+    policy name all name the same source, compared without case. Anything the
+    catalog does not know comes back folded but otherwise unchanged.
+    """
+    normalized = _fold(key)
+    if normalized in _SOURCES:
+        return normalized
+    names: dict[str, str] = {}
+    for source in all_sources():
+        spellings = (
+            source.display_name,
+            source.selector_label,
+            source.route_name,
+            source.policy_name,
+            *source.aliases,
+        )
+        for spelling in filter(None, spellings):
+            names.setdefault(_fold(spelling), source.key)
+    return names.get(normalized, normalized)
 
 
 def evidence_sources() -> list[SourceDescriptor]:
