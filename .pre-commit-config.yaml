@@ -1,0 +1,23 @@
+# Pre-commit hooks for ReEquity (bd ReEquity-37j.6).
+#
+# Install once:   pre-commit install
+# Run by hand:    pre-commit run --all-files
+#
+# The only hook is the lint/format/type RATCHET (scripts/lint_ratchet.py): it
+# runs ruff check, ruff format --check and mypy over the whole repo and fails
+# only when a per-file, per-rule count rises above scripts/lint_baseline.json.
+# Stock ruff/mypy hooks are deliberately not used: they would fail on every
+# legacy file a commit touches. Tool versions here must match
+# requirements-dev.txt. See docs/lint-and-type-check.md.
+#
+# The hook checks the working tree, not just the staged content.
+repos:
+  - repo: local
+    hooks:
+      - id: lint-ratchet
+        name: lint/format/type ratchet (no new violations)
+        entry: python scripts/lint_ratchet.py
+        language: python
+        additional_dependencies: ["ruff==0.17.8", "mypy==2.5.0"]
+        pass_filenames: false
+        types: [python]
