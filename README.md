@@ -398,8 +398,15 @@ behaviour), `slow`.
 `python -m py_compile Live/app.py Live/callbacks.py` only checks that the files
 parse. It is not a test.
 
-Module-local `*_self_test.py` scripts sit beside several subsystems. They are
-development aids, not the gate; `tests/` is the gate.
+Two hand-run self-test scripts remain, both developer aids rather than the gate
+(`tests/` is the gate): `Live/services/data_catalog/self_test.py` scans a
+synthetic tree, and `Live/services/data_catalog/data_library_self_test.py`
+builds the Data Library panel against the real catalog read-only. Run them with
+`cd Live && ../.venv/bin/python -m services.data_catalog.self_test` (or
+`.data_library_self_test`). `tests/test_data_catalog_self_tests_are_safe.py`
+guarantees neither writes to the real catalog. Every other module-local
+self-test was ported into `tests/` (bd ReEquity-37j.7); write new checks there,
+not as scripts.
 
 `AGENTS.md` carries the contribution rules for this repository, including why new
 subsystems must expose `build_<name>_layout()` / `register_<name>_callbacks(app)`
