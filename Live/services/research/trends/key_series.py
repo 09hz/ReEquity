@@ -12,6 +12,8 @@ is never replaced by an older observation.
 from __future__ import annotations
 
 import math
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date
 
@@ -26,6 +28,16 @@ WINDOW_YEARS = 10
 MIN_YEARS = 5
 #: with at least this many values.
 MIN_OBSERVATIONS = 20
+
+#: Series loaded at once. Small on purpose: FRED rate-limits, and a refusal
+#: rendered as an error on half the panel is worse than a slow panel.
+WORKERS = 4
+#: How long the panel waits for one series once it has started. Measured
+#: 2026-12-26: all twelve take ~2 s cold and ~0.05 s warm, so this only bites
+#: on a dead or hanging source, where the HTTP client alone would spend up to
+#: three 12-second attempts per series.
+SERIES_TIMEOUT_SECONDS = 20.0
+_POLL_SECONDS = 0.05
 
 _MONTHS_PER_PERIOD = {"M": 1, "Q": 3, "A": 12}
 
@@ -85,13 +97,65 @@ class KeySeriesCard:
     error: str = ""
 
 
-def build_key_series(*, fetch: Fetch | None = None) -> tuple[KeySeriesCard, ...]:
-    """One card per curated series, in panel order. Never raises."""
-    return tuple(_card(spec, fetch) for spec in KEY_SERIES)
+def build_key_series(
+    *,
+    fetch: Fetch | None = None,
+    workers: int = WORKERS,
+    timeout_seconds: float = SERIES_TIMEOUT_SECONDS,
+) -> tuple[KeySeriesCard, ...]:
+    """One card per curated series, in panel order. Never raises.
+
+    The series load on a small pool, and the panel waits at most
+    ``timeout_seconds`` for each one from the moment it starts. A series that
+    has not answered by then gets a card saying so; its thread is abandoned,
+    not killed, and its slot is lost until it returns, so the whole panel is
+    also capped at the time the pool needs for every series to have had its
+    turn.
+    """
+    specs = KEY_SERIES
+    cards: list[KeySeriesCard | None] = [None] * len(specs)
+    started: dict[int, float] = {}
+
+    def run(index: int) -> KeySeriesCard:
+        started[index] = time.monotonic()
+        return _card(specs[index], fetch)
+
+    pool = ThreadPoolExecutor(max_workers=max(1, workers), thread_name_prefix="key-series")
+    try:
+        futures = {pool.submit(run, index): index for index in range(len(specs))}
+        waves = math.ceil(len(specs) / max(1, workers))
+        panel_deadline = time.monotonic() + timeout_seconds * waves
+        pending = set(futures)
+        while pending:
+            done, pending = wait(pending, timeout=_POLL_SECONDS, return_when=FIRST_COMPLETED)
+            for future in done:
+                index = futures[future]
+                try:
+                    cards[index] = future.result()
+                except Exception as exc:  # _card catches its own; this is the backstop
+                    cards[index] = _failed(
+                        specs[index], f"{specs[index].series_id}: {exc or type(exc).__name__}"
+                    )
+            now = time.monotonic()
+            for future in list(pending):
+                index = futures[future]
+                begun = started.get(index)
+                if begun is not None and now - begun >= timeout_seconds:
+                    reason = f"no answer within {timeout_seconds:g} seconds; the panel stopped waiting."
+                elif now >= panel_deadline:
+                    reason = "not loaded; the panel ran out of time waiting for slower series."
+                else:
+                    continue
+                pending.discard(future)
+                future.cancel()
+                cards[index] = _failed(specs[index], f"{specs[index].series_id}: {reason}")
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    return tuple(card for card in cards if card is not None)
 
 
-def _card(spec: KeySeries, fetch: Fetch | None) -> KeySeriesCard:
-    identity = {
+def _identity(spec: KeySeries) -> dict[str, str]:
+    return {
         "series_id": spec.series_id,
         "label": _label(spec),
         "group": spec.group,
@@ -100,6 +164,14 @@ def _card(spec: KeySeries, fetch: Fetch | None) -> KeySeriesCard:
         "unit": spec.unit,
         "change_unit": spec.change_unit,
     }
+
+
+def _failed(spec: KeySeries, error: str) -> KeySeriesCard:
+    return KeySeriesCard(**_identity(spec), error=error)
+
+
+def _card(spec: KeySeries, fetch: Fetch | None) -> KeySeriesCard:
+    identity = _identity(spec)
     try:
         result = load_trend(
             TrendRequest(selections=((spec.source_key, spec.series_id),)), fetch=fetch
