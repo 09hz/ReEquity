@@ -281,7 +281,22 @@ ORPHANED remain owner-decision items — the owner's standing instruction is to
 right call given `bars_adapter.py` was this exact category and wanted wiring,
 not deletion.
 
-Reproduce with: `.coveragerc_walk` in the repo root plus
-`/home/jesusg/.hermes/cache/scratch/cov_boot/sitecustomize.py`; raw data in
-`walk_cov.json`, verdicts in `walk_verdicts.json`, candidates in
-`candidates.json` under `/home/jesusg/.hermes/cache/scratch/`.
+To reproduce: the walk's config file (`.coveragerc_walk`), its
+`sitecustomize.py` shim and the raw JSON outputs lived in a scratch directory
+and were never committed, so they no longer exist. The method is standard
+`coverage.py` subprocess measurement and can be rebuilt from its documentation
+("Measuring subprocesses"):
+
+1. A coverage config with `[run] parallel = True`, `source = Live`, and
+   `branch = False`.
+2. A `sitecustomize.py` on the interpreter's path containing
+   `import coverage; coverage.process_startup()`, so every Python subprocess —
+   including the Auto Lab runners launched from `auto_lab_main_callbacks.py` —
+   starts measuring itself.
+3. `COVERAGE_PROCESS_START=<that config>` exported, then
+   `coverage run --rcfile=<that config> Live/app.py`, then the manual tab walk
+   from "How to finish this properly" above.
+4. `coverage combine`, then `coverage json`, and classify each module by the
+   share of statements executed: executed (>=25%), low (>0%), zero.
+
+Expect one data file per process; the 2026-11-28 walk produced eight.

@@ -41,12 +41,12 @@ Later versions can replace the proxy evaluator with direct adapters to your real
 ## Recommended command
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
+$PY = "<venv>\Scripts\python.exe"
 
 & $PY -m services.research_loop.orchestrator `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --theme "AI infrastructure semiconductors" `
   --symbols "AMD,NVDA,SMH" `
   --max-candidates 10 `

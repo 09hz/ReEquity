@@ -10,12 +10,12 @@ This patch intentionally does not edit:
 Run after install:
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
+$PY = "<venv>\Scripts\python.exe"
 
 & $PY -m services.quant_dashboard.app `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --backend sqlite `
   --port 8061
 ```

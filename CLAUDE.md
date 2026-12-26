@@ -127,9 +127,10 @@ and a relational database (SQLite default at
 `Live/data/catalog/data_catalog.sqlite`; PostgreSQL optional via
 `ALGOTRADER_DB_*`).
 
-Full detail: the project vault at
-`/home/jesusg/Documents/AgentKnowledge/ReEquity/` — start at `README.md`, then
-`02-architecture.md`, `40-roadmap.md` and `41-rework-method.md`.
+Full detail for agents: the project vault, an out-of-repo note store that the
+agents working on this repository maintain (start at its `README.md`, then
+`02-architecture.md`, `40-roadmap.md` and `41-rework-method.md`). It is not part
+of this repository; a reader without it should treat `docs/` as the reference.
 
 ## Conventions & Patterns
 

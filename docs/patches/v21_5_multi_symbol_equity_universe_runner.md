@@ -72,9 +72,9 @@ Live/data/auto_lab_runs/<run_id>/
 ## Main command
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\universe_runner.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\universe_runner.py" `
   --symbols AMD,NVDA,MSFT,AAPL,TSLA `
   --start 2020-01-01 `
   --end 2025-12-31 `
@@ -88,17 +88,17 @@ cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_5_multi_symbol_equity_universe_runner.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_5_multi_symbol_equity_universe_runner.py" `
+  --repo-root "<repo-root>" `
   --run-universe-self-test
 ```
 
 ## Inspect
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live"
+cd "<repo-root>\\Live"
 
 $latest = Get-ChildItem ".\\data\\auto_lab_universe_runs" -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 

@@ -165,10 +165,10 @@ The toy adapter is still used for basic orchestrator self-test, but its report n
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_1_core_engine_smoke_test_and_objective_scorecard.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_1_core_engine_smoke_test_and_objective_scorecard.py" `
+  --repo-root "<repo-root>" `
   --run-self-test `
   --run-core-smoke
 ```
@@ -186,23 +186,23 @@ The core smoke test is non-blocking by default. If the real engine path fails be
 ## Run self-test later
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\self_test.py"
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\self_test.py"
 ```
 
 ## Run core smoke later
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\core_engine_smoke_test.py"
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\core_engine_smoke_test.py"
 ```
 
 ## Inspect latest reports
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live"
+cd "<repo-root>\\Live"
 
 Get-ChildItem ".\\data\\auto_lab_runs" -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 5
 

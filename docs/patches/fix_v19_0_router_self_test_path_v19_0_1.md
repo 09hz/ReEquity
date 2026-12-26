@@ -29,7 +29,7 @@ Live/services/ai/tool_router/self_test.py
 The self-test can now run directly by file path without depending on the parent `services.ai` package import path:
 
 ```powershell
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" `
+& "<venv>\Scripts\python.exe" `
   ".\Live\services\ai\tool_router\self_test.py"
 ```
 
@@ -48,9 +48,9 @@ It uses an isolated runtime package only for direct-file self-testing, so relati
 ### Run from repo root
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" `
+& "<venv>\Scripts\python.exe" `
   ".\Live\services\ai\tool_router\self_test.py"
 ```
 
@@ -63,9 +63,9 @@ AI Research Tool Router self-test: PASS
 ### Compile router files
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" -m py_compile `
+& "<venv>\Scripts\python.exe" -m py_compile `
   ".\Live\services\ai\tool_router\source_policy.py" `
   ".\Live\services\ai\tool_router\tool_registry.py" `
   ".\Live\services\ai\tool_router\evidence_schema.py" `
@@ -77,9 +77,9 @@ cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
 ### Optional import check from Live working directory
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" -c "from services.ai.tool_router import build_research_plan, get_tool_registry_diagnostics; print(build_research_plan('Compare AMD revenue EPS CPI PCE unemployment wages over five years').to_markdown()); print(get_tool_registry_diagnostics().to_markdown())"
+& "<venv>\Scripts\python.exe" -c "from services.ai.tool_router import build_research_plan, get_tool_registry_diagnostics; print(build_research_plan('Compare AMD revenue EPS CPI PCE unemployment wages over five years').to_markdown()); print(get_tool_registry_diagnostics().to_markdown())"
 ```
 
 ## Next patch after this passes

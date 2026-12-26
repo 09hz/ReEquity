@@ -18,12 +18,12 @@ The quant research schema adds typed tables for faster research queries and dash
 ## Migrate SQLite fallback
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
+$PY = "<venv>\Scripts\python.exe"
 
 & $PY -m services.quant_schema.status `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --backend sqlite `
   --migrate
 ```
@@ -34,7 +34,7 @@ Use the Data Library browser setup flow or set environment variables, then run:
 
 ```powershell
 & $PY -m services.quant_schema.status `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --backend postgres `
   --migrate
 ```

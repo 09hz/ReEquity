@@ -83,10 +83,10 @@ Hard script/data/engine failures remain failures.
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_4_4_insufficient_cash_warning_normalization.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_4_4_insufficient_cash_warning_normalization.py" `
+  --repo-root "<repo-root>" `
   --run-execution-quality-self-test `
   --generate-latest-quality-report
 ```
@@ -94,9 +94,9 @@ cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
 ## Rerun sized AMD Auto Lab
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\bootstrap_bars_and_run.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\bootstrap_bars_and_run.py" `
   --symbol AMD `
   --start 2020-01-01 `
   --end 2025-12-31 `
@@ -109,7 +109,7 @@ cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
 ## Inspect
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live"
+cd "<repo-root>\\Live"
 
 $latest = Get-ChildItem ".\\data\\auto_lab_runs" -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 

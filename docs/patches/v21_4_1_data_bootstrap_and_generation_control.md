@@ -50,9 +50,9 @@ Live/ui/*
 ## Main command
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\Live\services\ai\auto_lab_orchestrator\bootstrap_bars_and_run.py" `
+& "<venv>\Scripts\python.exe" ".\Live\services\ai\auto_lab_orchestrator\bootstrap_bars_and_run.py" `
   --symbol AMD `
   --start 2020-01-01 `
   --end 2025-12-31 `
@@ -65,7 +65,7 @@ cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
 If no local data exists, the bootstrapper tries yfinance if installed. If yfinance is missing, install it inside the same venv:
 
 ```powershell
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" -m pip install yfinance
+& "<venv>\Scripts\python.exe" -m pip install yfinance
 ```
 
 ## Chained mutation behavior
@@ -86,10 +86,10 @@ Optional chained mode:
 ## Run patch
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\v21_4_1_data_bootstrap_and_generation_control.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+& "<venv>\Scripts\python.exe" ".\v21_4_1_data_bootstrap_and_generation_control.py" `
+  --repo-root "<repo-root>" `
   --run-bootstrap-self-test
 ```
 
@@ -104,7 +104,7 @@ v21.4.1 data bootstrap and generation control complete.
 ## Inspect outputs
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
 Get-ChildItem ".\data\market_bars"
 

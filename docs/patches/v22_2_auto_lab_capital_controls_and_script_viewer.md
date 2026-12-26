@@ -62,9 +62,9 @@ market-memory links
 ## Run
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\v22_2_auto_lab_capital_controls_and_script_viewer.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+& "<venv>\Scripts\python.exe" ".\v22_2_auto_lab_capital_controls_and_script_viewer.py" `
+  --repo-root "<repo-root>" `
   --run-self-test
 ```

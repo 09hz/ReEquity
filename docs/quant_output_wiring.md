@@ -22,12 +22,12 @@ capture_backtest_result(
 ## Promote existing managed artifacts
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
+$PY = "<venv>\Scripts\python.exe"
 
 & $PY -m services.quant_schema.promote_artifacts `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --backend sqlite `
   --dry-run `
   --limit 25
@@ -38,12 +38,12 @@ $PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
 Set PostgreSQL env vars first:
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 .\scripts\set_postgres_env.ps1
 cd ".\Live"
 
 & $PY -m services.quant_schema.promote_artifacts `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --backend postgres `
   --limit 100
 ```
