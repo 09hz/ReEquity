@@ -42,7 +42,12 @@ class PaperTradingService:
         self._reset_review_baselines()
 
     def set_starting_cash(self, value: float, *, reset_account: bool = True) -> float:
-        starting_cash = self.broker.set_starting_cash(value, reset_account=reset_account)
+        # Changing the baseline always resets the account (PaperBroker has no
+        # other mode). The keyword survives only because callbacks.py still
+        # passes reset_account=True; False is refused rather than ignored.
+        if reset_account is not True:
+            raise ValueError("Changing starting cash always resets the paper account.")
+        starting_cash = self.broker.set_starting_cash(value)
         self._reset_review_baselines()
         return starting_cash
 
@@ -455,20 +460,13 @@ class PaperTradingService:
         if review_exit:
             decision = self._approve_review_exit(intent)
         else:
-            try:
-                decision = self.risk_guard.validate(
-                    intent=intent,
-                    last_price=last_price,
-                    mode=mode,
-                    current_position=current_position,
-                    allow_short_override=allow_short,
-                )
-            except TypeError:
-                decision = self.risk_guard.validate(
-                    intent=intent,
-                    last_price=last_price,
-                    mode=mode,
-                )
+            # Shorting was already decided above by _validate_position_action;
+            # RiskGuard sees no positions and applies only per-order limits.
+            decision = self.risk_guard.validate(
+                intent=intent,
+                last_price=last_price,
+                mode=mode,
+            )
 
         if not decision.approved:
             return decision, None

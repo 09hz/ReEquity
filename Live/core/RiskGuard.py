@@ -23,18 +23,26 @@ class RiskDecision:
 
 
 class RiskGuard:
+    """Stateless per-order limits: symbol allow-list, quantity, notional, live switch.
+
+    The guard sees one intent and a price, never the position book, so it
+    cannot tell a short entry from the close of a long. Whether a SELL may open
+    or add to a short is therefore decided where positions are known:
+    ``PaperTradingService._validate_position_action`` (the Allow Shorts
+    setting) and the paper-review policy, with ``PaperBroker`` doing the
+    accounting.
+    """
+
     def __init__(
         self,
         allowed_symbols: Optional[set[str]] = None,
         max_quantity: float = 1_000,
         max_notional: float = 25_000,
-        allow_short: bool = False,
         live_trading_enabled: bool = False,
     ):
         self.allowed_symbols = allowed_symbols
         self.max_quantity = float(max_quantity)
         self.max_notional = float(max_notional)
-        self.allow_short = bool(allow_short)
         self.live_trading_enabled = bool(live_trading_enabled)
 
     def validate(
@@ -59,11 +67,6 @@ class RiskGuard:
         if side not in {"BUY", "SELL"}:
             return RiskDecision(False, f"Unsupported side: {side}")
 
-        if side == "SELL" and not self.allow_short:
-            # Selling is still allowed later if it closes an existing long position.
-            # The PaperBroker will decide if there is position available.
-            pass
-
         try:
             quantity = float(intent.quantity)
         except Exception:
@@ -84,7 +87,7 @@ class RiskGuard:
         if last_price is None:
             return RiskDecision(False, "No last price available for notional check.")
 
-        notional = quantity * float(last_price)
+        notional = quantity * self._notional_price(side, order_type, intent.limit_price, float(last_price))
 
         if notional > self.max_notional:
             return RiskDecision(False, f"Order notional ${notional:,.2f} exceeds max ${self.max_notional:,.2f}.")
@@ -103,3 +106,22 @@ class RiskGuard:
         )
 
         return RiskDecision(True, "Approved.", clean_intent)
+
+    @staticmethod
+    def _notional_price(side: str, order_type: str, limit_price, last_price: float) -> float:
+        """The worst per-share price this order can fill at, for the notional cap.
+
+        A MARKET order fills near ``last_price``. A LIMIT order does not: its
+        limit is the bound. A LIMIT BUY never fills above its limit, whether it
+        triggers now (fill <= limit) or later, so the limit is the honest cap.
+        A LIMIT SELL never fills below its limit but can fill above it -- if
+        the market is already through the limit it fills near ``last_price`` --
+        so its bound is the higher of the two. ``last_price`` is the fallback
+        when a limit price is absent.
+        """
+        if order_type != "LIMIT" or limit_price is None:
+            return last_price
+        limit = float(limit_price)
+        if side == "SELL":
+            return max(limit, last_price)
+        return limit
