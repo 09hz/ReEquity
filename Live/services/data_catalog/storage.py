@@ -56,14 +56,6 @@ CREATE TABLE IF NOT EXISTS artifact_csv_datasets (
 )
 """,
 """
-CREATE TABLE IF NOT EXISTS artifact_csv_rows (
-  artifact_id TEXT NOT NULL,
-  row_number INTEGER NOT NULL,
-  row_json TEXT NOT NULL,
-  PRIMARY KEY(artifact_id, row_number)
-)
-""",
-"""
 CREATE TABLE IF NOT EXISTS markdown_documents (
   artifact_id TEXT PRIMARY KEY,
   title TEXT,
@@ -71,41 +63,6 @@ CREATE TABLE IF NOT EXISTS markdown_documents (
   preview_text TEXT,
   word_count INTEGER NOT NULL DEFAULT 0,
   line_count INTEGER NOT NULL DEFAULT 0
-)
-""",
-"""
-CREATE TABLE IF NOT EXISTS experiment_runs (
-  run_id TEXT PRIMARY KEY,
-  artifact_id TEXT,
-  run_type TEXT,
-  symbol TEXT,
-  strategy_family TEXT,
-  started_at TEXT,
-  completed_at TEXT,
-  metrics_json TEXT NOT NULL DEFAULT '{}',
-  metadata_json TEXT NOT NULL DEFAULT '{}'
-)
-""",
-"""
-CREATE TABLE IF NOT EXISTS strategy_registry (
-  strategy_id TEXT PRIMARY KEY,
-  strategy_family TEXT NOT NULL,
-  strategy_name TEXT,
-  module_path TEXT,
-  parameters_json TEXT NOT NULL DEFAULT '{}',
-  status TEXT NOT NULL DEFAULT 'candidate',
-  created_at TEXT,
-  updated_at TEXT
-)
-""",
-"""
-CREATE TABLE IF NOT EXISTS symbol_universe_snapshots (
-  snapshot_id TEXT PRIMARY KEY,
-  universe_name TEXT NOT NULL,
-  symbols_json TEXT NOT NULL DEFAULT '[]',
-  source_artifact_id TEXT,
-  created_at TEXT,
-  metadata_json TEXT NOT NULL DEFAULT '{}'
 )
 """,
 """
@@ -123,6 +80,26 @@ CREATE TABLE IF NOT EXISTS data_catalog_scan_runs (
 )
 """,
 ]
+
+
+# Every table above has a writer in this package, so every count is real.
+#
+# Four more tables used to be created here and counted: artifact_csv_rows,
+# experiment_runs, strategy_registry and symbol_universe_snapshots. No revision
+# of the repo ever wrote to any of them, so the Data Library reported numbers
+# that were zero by construction (bd ReEquity-5ut.9). They are no longer
+# created, counted or read. Catalogs made before that still hold them, empty;
+# they are deliberately left on disk -- dropping a table from a user's database
+# is not worth the risk for four empty tables. Do not add them back here, or to
+# migrations._REFERENCES, without a writer. The typed experiment_runs lives in
+# services/quant_schema and is unrelated.
+COUNTED_TABLES = (
+    "data_artifacts",
+    "artifact_json_payloads",
+    "artifact_csv_datasets",
+    "markdown_documents",
+    "data_catalog_scan_runs",
+)
 
 
 # Which table holds the per-file preview for a given extension. The scanner
@@ -338,14 +315,9 @@ class DataCatalogStore:
         return out
 
     def counts(self) -> dict[str, int]:
-        tables = [
-            "data_artifacts", "artifact_json_payloads", "artifact_csv_datasets",
-            "artifact_csv_rows", "markdown_documents", "experiment_runs",
-            "strategy_registry", "symbol_universe_snapshots", "data_catalog_scan_runs",
-        ]
         out = {}
         with self.session() as conn:
-            for table in tables:
+            for table in COUNTED_TABLES:
                 out[table] = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
         return out
 

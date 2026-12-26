@@ -10,13 +10,14 @@ from .scanner import managed_artifact_id, path_artifact_id
 from .storage import default_data_catalog_paths
 
 
+# The tables that carry an artifact_id the scanner writes. Older catalogs may
+# also hold artifact_csv_rows, symbol_universe_snapshots and experiment_runs;
+# nothing ever wrote to them, so they are neither read nor re-keyed
+# (bd ReEquity-5ut.9, see storage.COUNTED_TABLES).
 _REFERENCES = (
     ("artifact_json_payloads", "artifact_id"),
     ("artifact_csv_datasets", "artifact_id"),
-    ("artifact_csv_rows", "artifact_id"),
     ("markdown_documents", "artifact_id"),
-    ("symbol_universe_snapshots", "source_artifact_id"),
-    ("experiment_runs", "artifact_id"),
 )
 
 
