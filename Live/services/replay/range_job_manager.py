@@ -128,8 +128,8 @@ class ReplayRangeJobManager(BackgroundJobManager):
         """
         Convenience wrapper around replay_service.load_date_range(...).
 
-        Cancellation cannot interrupt a blocking IBKR call immediately; it becomes
-        effective when the loader checks the reporter before/after the call.
+        Cancellation cannot interrupt a blocking IBKR request; it takes effect
+        when the day in flight returns, before the next day is requested.
         """
 
         request = ReplayRangeJobRequest(
@@ -143,6 +143,14 @@ class ReplayRangeJobManager(BackgroundJobManager):
         )
 
         def _loader(req: ReplayRangeJobRequest, reporter: ReplayRangeJobReporter) -> dict[str, Any]:
+            def _report_day(index: int, total: int, message: str) -> None:
+                # load_date_range calls this after every trading day, outside
+                # its per-day error handling, so raising here stops the range
+                # after the day in flight instead of after the whole range
+                # (bd ReEquity-7zv).
+                reporter.raise_if_cancelled()
+                reporter.set_progress(index, total, message)
+
             reporter.raise_if_cancelled()
             days = replay_service.trading_days(req.start_date, req.end_date)
             first_day = f": {days[0]} ({len(days)} trading day(s))" if days else ""
@@ -156,7 +164,7 @@ class ReplayRangeJobManager(BackgroundJobManager):
                 timeframe=req.timeframe,
                 speed=req.speed,
                 force_refresh=req.force_refresh,
-                progress=lambda i, n, m: reporter.set_progress(i, n, m),
+                progress=_report_day,
             )
             reporter.raise_if_cancelled()
             rows = 0
