@@ -17,6 +17,7 @@ does exactly that.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 import re
 
@@ -93,25 +94,63 @@ def source_module(path: Path) -> str:
     return _classify(path)[0]
 
 
-def infer_symbol(path: Path) -> str:
-    """Best-effort ticker from the file stem.
+# Upper-case words that the symbol pattern matches in file stems but that are
+# never the ticker a file is about.
+_STEM_NOISE = {"JSON", "CSV", "MD", "DATA", "RUN", "PASS", "WARN", "ERROR", "INFO"}
 
-    Case-SENSITIVE on purpose. The retired second implementation uppercased the
-    whole stem first, which turned every lowercase English word into a ticker
-    candidate: measured over the same 39 paths it produced 13 false positives
-    against this function's 2 (`back_test_QQQ.csv` -> 'BACK', `mm_TSLA.json` ->
-    'MM', `BRK.B_summary.json` -> 'BRK'). Both are first-match-wins and neither
-    scores candidates against a real ticker universe, which is the remaining
-    defect — tracked separately in bd ReEquity-5ut.15, deliberately NOT changed
-    here so that unifying the classifiers does not also move every stored
-    symbol.
+
+@lru_cache(maxsize=1)
+def known_symbols() -> frozenset[str]:
+    """The repo's existing symbol universe, reused rather than re-listed.
+
+    Two lists already exist and neither is a superset of the other: the Auto
+    Lab's symbol discovery for the universe runner (its liquid-research hints,
+    peer map and theme map) and Market Memory's valid research symbols. A new
+    list here would be a third copy of the same concept.
+
+    Imported lazily: ``services.ai`` is heavy, and an import-time edge from the
+    catalog into it would make every catalog import pay for the AI stack.
     """
-    noise = {"JSON", "CSV", "MD", "DATA", "RUN", "PASS", "WARN", "ERROR", "INFO"}
-    for token in SYMBOL_RE.findall(path.stem.replace("_", " ")):
+    from services.ai.auto_lab_orchestrator.symbol_discovery import (
+        LIQUID_RESEARCH_HINTS,
+        PEER_MAP,
+        THEME_MAP,
+    )
+    from services.ai.market_memory.symbol_hygiene import VALID_RESEARCH_SYMBOLS
+
+    universe = set(LIQUID_RESEARCH_HINTS) | set(PEER_MAP) | set(VALID_RESEARCH_SYMBOLS)
+    for pairs in (*PEER_MAP.values(), *THEME_MAP.values()):
+        universe.update(symbol for symbol, _reason in pairs)
+    return frozenset(symbol.upper() for symbol in universe)
+
+
+def infer_symbol(path: Path) -> str:
+    """Best-effort ticker from the file stem, scored rather than first-match.
+
+    Candidates are the upper-case tokens of the stem, and only those
+    (bd ReEquity-5ut.15). Casing is the evidence that the file's author meant a
+    ticker: the retired second implementation uppercased the whole stem first
+    and scored 13 false positives on a 39-path corpus, and accepting lower-case
+    tokens that happen to be in the universe would bring that back through the
+    words that are also tickers (``cat``, ``now``, ``on``, ``meta``, ``snow``,
+    ``gold``). So ``nvda_lowercase.json`` deliberately has no symbol.
+
+    Among the candidates a member of ``known_symbols()`` beats a non-member,
+    and the earlier token in the stem breaks ties: ``NOTES_AAPL.md`` is AAPL
+    where first-match-wins said NOTES, while an unknown ticker that stands
+    alone (``BRK.B_summary.json``) is still found.
+    """
+    universe = known_symbols()
+    best = ""
+    best_rank: tuple[int, int] | None = None
+    for position, token in enumerate(SYMBOL_RE.findall(path.stem.replace("_", " "))):
         token = token.upper()
-        if token not in noise:
-            return token
-    return ""
+        if token in _STEM_NOISE:
+            continue
+        rank = (0 if token in universe else 1, position)
+        if best_rank is None or rank < best_rank:
+            best, best_rank = token, rank
+    return best
 
 
 # Activity themes, keyed by the module `_classify` assigned. Capitalised to

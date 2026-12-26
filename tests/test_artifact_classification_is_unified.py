@@ -211,16 +211,11 @@ def test_symbol_extraction_keeps_the_case_sensitive_behaviour(
     """The retired version answered BACK, MM and BRK for these three.
 
     Unifying the classifiers deliberately did NOT adopt its uppercase-the-stem
-    approach, which scored 13 false positives against 2. The remaining
-    first-match-wins defect is bd ReEquity-5ut.15.
+    approach, which scored 13 false positives against 2. The first-match-wins
+    defect that remained was fixed separately in bd ReEquity-5ut.15; see
+    tests/test_symbol_inference_is_scored.py.
     """
     assert artifact_registry.infer_symbol(Path(raw)) == expected_symbol
-
-
-def test_known_symbol_defects_are_pinned_not_fixed() -> None:
-    """Documents a defect rather than asserting correctness. See bd ReEquity-5ut.15."""
-    assert artifact_registry.infer_symbol(Path("Live/data/NOTES_AAPL.md")) == "NOTES"
-    assert artifact_registry.infer_symbol(Path("Live/data/nvda_lowercase.json")) == ""
 
 
 # --- the premise correction -------------------------------------------------
