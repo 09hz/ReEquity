@@ -73,6 +73,7 @@ from ui.navigation import (
 )
 from services.quant_dashboard.ui import build_quant_dashboard_layout
 from services.research_loop.ui import build_research_loop_panel
+from services.jobs.leave_guard import build_leave_guard_layout
 
 try:
     from services.paper_trading_service import PaperTradingService
@@ -244,6 +245,10 @@ app.layout = html.Div(
             ],
         ),
 
+        # Asks before the tab closes, only while a background job is running
+        # (bd ReEquity-guc).
+        build_leave_guard_layout(),
+
         # General UI/live refresh.
         dcc.Interval(id="ui-interval", interval=UI_INTERVAL_MS, n_intervals=0),
 
@@ -266,7 +271,11 @@ app.layout = html.Div(
             },
         ),
 
-        dcc.Store(id="replay-range-job-store", data=None),
+        # Session-backed so a reload keeps the handle to a range load that is
+        # still running on its daemon thread; the poll in callbacks.py also
+        # asks the manager for an active job when the handle is missing, so a
+        # NEW tab reattaches too (bd ReEquity-guc).
+        dcc.Store(id="replay-range-job-store", data=None, storage_type="session"),
 
         dcc.Store(
             id="dashboard-chart-state",
@@ -416,6 +425,11 @@ with STARTUP_HEALTH.guard("SOURCE HEALTH"):
     from services.research.source_health_callbacks import register_source_health_callbacks
 
     register_source_health_callbacks(app)
+
+with STARTUP_HEALTH.guard("LEAVE GUARD"):
+    from services.jobs.leave_guard import register_leave_guard_callbacks
+
+    register_leave_guard_callbacks(app)
 # =============================================================================
 # End subsystem callback registration
 # =============================================================================

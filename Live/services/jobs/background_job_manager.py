@@ -461,6 +461,22 @@ class BackgroundJobManager:
             job = self._jobs.get(str(job_id or ""))
             return job.snapshot(self.snapshot_class) if job else None
 
+    def job_to_follow(self, job_id: str | None) -> JobSnapshot | None:
+        """The job a UI holding ``job_id`` should be showing, or None.
+
+        A browser tab can lose its handle -- it was closed or reloaded while
+        the worker thread kept running -- or hold a handle to a job that ended
+        while nobody was watching. The job it held wins if the manager still
+        knows it, so a finished result is still collected. Otherwise the tab
+        adopts whatever is active, so a running job is never left orphaned
+        with its slot held and nobody able to see or cancel it.
+        """
+        held = self.get(job_id) if str(job_id or "").strip() else None
+        if held is not None:
+            return held
+        active = self.active_jobs()
+        return active[0] if active else None
+
     def list_jobs(self) -> list[JobSnapshot]:
         with self._lock:
             self._sweep_locked()

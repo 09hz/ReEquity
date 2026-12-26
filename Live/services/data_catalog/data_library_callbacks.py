@@ -167,9 +167,12 @@ def register_data_library_callbacks(app) -> None:
         from dash import callback_context
 
         job_id = str((job_store or {}).get("job_id") or "").strip()
-        if not job_id:
-            return no_update, no_update, True, True, no_update
 
+        # The poll Interval starts ENABLED, so its first tick after the tab
+        # mounts doubles as reconciliation: a tab reopened while a scan is
+        # still running adopts it instead of leaving it orphaned with its slot
+        # held (bd ReEquity-guc). With nothing held and nothing running it
+        # disables itself below.
         manager = get_catalog_scan_job_manager()
         try:
             triggered = (
@@ -177,10 +180,12 @@ def register_data_library_callbacks(app) -> None:
                 if callback_context.triggered
                 else ""
             )
-            if triggered == "data-library-scan-cancel-btn":
+            if triggered == "data-library-scan-cancel-btn" and job_id:
                 snapshot = manager.cancel(job_id)
             else:
-                snapshot = manager.get(job_id)
+                snapshot = manager.job_to_follow(job_id)
+            if snapshot is None and not job_id:
+                return no_update, no_update, True, True, no_update
         except Exception as exc:
             return (
                 {},
