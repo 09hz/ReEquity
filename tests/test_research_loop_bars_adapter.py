@@ -41,10 +41,16 @@ CSV_TEXT = (
 
 @pytest.fixture
 def repo_with_csv(tmp_path):
-    """A minimal repo tree containing one real bars CSV for AMD."""
-    catalog = tmp_path / "Live" / "data" / "catalog"
-    catalog.mkdir(parents=True)
-    (catalog / "AMD_1d_bars.csv").write_text(CSV_TEXT, encoding="utf-8")
+    """A minimal repo tree containing one real bars CSV for AMD.
+
+    It sits at the canonical Live/data/market_bars/<SYMBOL>_<TF>.csv path. Until
+    bd ReEquity-7ti.9 it was Live/data/catalog/AMD_1d_bars.csv, found only
+    because a repo-wide rglob ranked any path mentioning "amd"; that bead makes
+    a CSV outside market_bars invisible by design, so the fixture moved with it.
+    """
+    market_bars = tmp_path / "Live" / "data" / "market_bars"
+    market_bars.mkdir(parents=True)
+    (market_bars / "AMD_1d.csv").write_text(CSV_TEXT, encoding="utf-8")
     return tmp_path
 
 
@@ -87,7 +93,7 @@ def test_real_csv_is_reported_as_loaded_not_synthetic(repo_with_csv):
     assert payload is not None
     assert payload.note == "loaded_from_csv"
     assert payload.row_count == 4
-    assert payload.source_path.endswith("AMD_1d_bars.csv")
+    assert payload.source_path.endswith("AMD_1d.csv")
 
 
 def test_refuses_to_fabricate_when_synthetic_is_not_allowed(repo_without_csv):

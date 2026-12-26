@@ -7,6 +7,8 @@ import csv
 import random
 from datetime import datetime, timezone
 
+from services.ai.auto_lab_orchestrator.bars_bootstrapper import find_local_bars_csv
+
 
 @dataclass
 class BarsPayload:
@@ -31,39 +33,6 @@ class BarsPayload:
 
 def _repo_root(repo_root: str | Path) -> Path:
     return Path(repo_root).resolve()
-
-
-def _candidate_csv_paths(repo_root: Path, symbol: str, timeframe: str | None = None) -> list[Path]:
-    roots = [
-        repo_root / "Live" / "data" / "catalog",
-        repo_root / "Live" / "data",
-        repo_root / "data",
-        repo_root,
-    ]
-    symbol_lower = str(symbol or "").lower()
-    timeframe_lower = str(timeframe or "").lower()
-
-    candidates: list[tuple[int, float, Path]] = []
-    for root in roots:
-        if not root.exists():
-            continue
-        for path in root.rglob("*.csv"):
-            lower = str(path).lower()
-            score = 0
-            if symbol_lower and symbol_lower in lower:
-                score += 10
-            if timeframe_lower and timeframe_lower in lower:
-                score += 2
-            if "bars" in lower or "ohlcv" in lower or "prices" in lower or "price" in lower:
-                score += 3
-            try:
-                mtime = path.stat().st_mtime
-            except Exception:
-                mtime = 0.0
-            candidates.append((score, mtime, path))
-
-    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    return [item[2] for item in candidates]
 
 
 def _coerce_float(value: Any, default: float | None = None) -> float | None:
@@ -199,7 +168,7 @@ def build_engine_bars(
     max_rows: int = 5000,
     allow_synthetic: bool = False,
 ) -> BarsPayload | None:
-    """Load real bars for ``symbol``, or return None.
+    """Load cached bars for ``symbol`` from Live/data/market_bars, or return None.
 
     bd ReEquity-7ti.6 (D4). ``allow_synthetic`` defaults to FALSE and the
     function returns ``None`` when no CSV is found. It previously fell back to
@@ -221,12 +190,19 @@ def build_engine_bars(
     symbol = str(symbol or "").strip().upper()
     timeframe = str(timeframe or "1d").strip().lower()
 
-    for path in _candidate_csv_paths(repo, symbol=symbol, timeframe=timeframe):
+    # bd ReEquity-7ti.9: bars are located by the one canonical rule,
+    # Live/data/market_bars/<SYMBOL>_<TF>.csv, shared with Auto Lab. This
+    # replaced an rglob over the whole repo that ranked any CSV whose path
+    # mentioned the symbol, and so returned unrelated tables as price history.
+    # Deliberately read-only: a Research Loop evaluation never downloads. Bars
+    # are acquired by Auto Lab's bootstrap_bars_csv (local -> IBKR -> yfinance);
+    # a symbol not cached yet gets None here, never a silent network fetch.
+    path = find_local_bars_csv(repo / "Live", symbol=symbol, timeframe=timeframe)
+    if path is not None:
         try:
             rows = _load_csv_rows(path, symbol=symbol, max_rows=max_rows)
         except Exception:
-            continue
-
+            rows = []
         if rows:
             return BarsPayload(
                 symbol=symbol,

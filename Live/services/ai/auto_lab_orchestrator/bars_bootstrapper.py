@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any
 import csv
 import hashlib
+import json
 import math
-import shutil
 
 
 @dataclass
@@ -204,75 +204,100 @@ def _profile_csv(path: Path) -> tuple[int, str, str]:
         return 0, "", ""
 
 
-def _candidate_local_paths(live_root: Path, symbol: str, timeframe: str = "1d") -> list[Path]:
-    symbol = symbol.upper().strip()
-    names = [
-        f"{symbol}_{timeframe}.csv",
-        f"{symbol}-{timeframe}.csv",
-        f"{symbol}.csv",
-        f"{symbol.lower()}_{timeframe}.csv",
-        f"{symbol.lower()}-{timeframe}.csv",
-        f"{symbol.lower()}.csv",
-    ]
-    roots = [
-        market_bars_dir(live_root),
-        live_root / "data" / "bars",
-        live_root / "data" / "market_data",
-        live_root / "data" / "historical_bars",
-        live_root / "data" / "csv",
-        live_root / "data",
-    ]
-    return [root / name for root in roots for name in names]
+def find_local_bars_csv(live_root: Path, symbol: str, timeframe: str = "1d") -> Path | None:
+    """The cached bars CSV for ``symbol``, or None. The ONE way bars are located.
+
+    bd ReEquity-7ti.9. Bars live at exactly ``output_csv_path`` --
+    ``Live/data/market_bars/<SYMBOL>_<TF>.csv`` -- and nowhere else. Two
+    substring heuristics used to stand in for this rule, and both returned the
+    wrong file: the Research Loop rglobbed every CSV in the repo and ranked any
+    path mentioning the symbol, so a peer-comparison table named
+    ``amd_peer_comparison.csv`` was backtested as AMD; and this function globbed
+    ``*<SYMBOL>*.csv``, so symbol ``A`` matched ``AMD_1d.csv``. A file is bars
+    for a symbol because it sits at that symbol's canonical path, never because
+    its name happens to contain the ticker.
+
+    A file with no data rows counts as absent. Coverage and quality are judged
+    by the caller (``_build_result``), which knows the requested window.
+    """
+    path = output_csv_path(live_root, symbol=symbol, timeframe=timeframe)
+    if not path.is_file():
+        return None
+    try:
+        rows, _first, _last = _profile_csv(path)
+    except Exception:
+        return None
+    return path if rows > 0 else None
 
 
-def find_local_bars_csv(
+def provenance_path(csv_path: Path) -> Path:
+    """The sidecar that records where a cached bars CSV came from."""
+    return csv_path.with_name(csv_path.stem + ".source.json")
+
+
+def _forget_provenance(csv_path: Path) -> None:
+    provenance_path(csv_path).unlink(missing_ok=True)
+
+
+def _record_provenance(csv_path: Path, source: str) -> None:
+    """Write the provenance sidecar for ``csv_path`` atomically.
+
+    bd ReEquity-ae4. The sidecar is bound to the CSV by content hash, so a CSV
+    later replaced by hand (or by any writer that skips this function) cannot
+    inherit a download's label: ``recorded_source`` ignores a sidecar whose
+    hash no longer matches.
+    """
+    sidecar = provenance_path(csv_path)
+    staging = sidecar.with_name(sidecar.name + ".tmp")
+    payload = {
+        "source": source,
+        "data_hash": _content_hash(csv_path),
+        "fetched_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    try:
+        staging.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        staging.replace(sidecar)
+    finally:
+        staging.unlink(missing_ok=True)
+
+
+def recorded_source(csv_path: Path) -> str | None:
+    """The source a cached CSV was downloaded from, or None if unknown."""
+    try:
+        payload = json.loads(provenance_path(csv_path).read_text(encoding="utf-8"))
+        source = str(payload.get("source") or "")
+        if source and payload.get("data_hash") == _content_hash(csv_path):
+            return source
+    except Exception:
+        pass
+    return None
+
+
+def _cached_bars_result(
     live_root: Path,
-    symbol: str,
-    timeframe: str = "1d",
-    start: str = "",
-    end: str = "",
-) -> Path | None:
-    candidates = _candidate_local_paths(live_root, symbol=symbol, timeframe=timeframe)
-    fallback: Path | None = None
-
-    for root in [
-        market_bars_dir(live_root),
-        live_root / "data" / "bars",
-        live_root / "data" / "market_data",
-        live_root / "data" / "historical_bars",
-    ]:
-        if root.exists() and root.is_dir():
-            candidates.extend(sorted(root.glob(f"*{symbol.upper()}*.csv")))
-            candidates.extend(sorted(root.glob(f"*{symbol.lower()}*.csv")))
-
-    for path in dict.fromkeys(candidates):
-        if path.exists() and path.is_file():
-            profile = _analyze_csv(path, start=start, end=end, timeframe=timeframe)
-            if profile["row_count"] > 0 and fallback is None:
-                fallback = path
-            if profile["coverage_ok"] and profile["data_quality_ok"]:
-                return path
-
-    return fallback
-
-
-def copy_local_bars_to_market_dir(
-    live_root: Path,
-    source_path: Path,
+    path: Path,
     symbol: str,
     timeframe: str = "1d",
     start: str = "",
     end: str = "",
 ) -> BootstrapResult:
-    dest = output_csv_path(live_root, symbol=symbol, timeframe=timeframe)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if source_path.resolve() != dest.resolve():
-        shutil.copyfile(source_path, dest)
+    """Describe reused cached bars, reporting the source they were fetched from.
+
+    Bars with no (or a stale) provenance sidecar -- files placed by hand, or
+    cached before provenance was recorded -- report ``local_cache:<path>``.
+    """
+    origin = recorded_source(path)
+    if origin is None:
+        source = f"local_cache:{path}"
+        message = "Found local CSV bars in Live/data/market_bars."
+    else:
+        source = origin
+        message = f"Reused bars cached in Live/data/market_bars, originally from {origin}."
     return _build_result(
-        path=dest,
+        path=path,
         symbol=symbol,
-        source=f"local_cache:{source_path}",
-        message="Found local CSV bars and copied them to Live/data/market_bars.",
+        source=source,
+        message=message,
         start=start,
         end=end,
         timeframe=timeframe,
@@ -336,9 +361,11 @@ def fetch_provider_to_csv(
                 f"coverage_ok={profile['coverage_ok']}, data_quality_ok={profile['data_quality_ok']}, "
                 f"warnings={profile['warnings']}"
             )
+        _forget_provenance(dest)
         staging.replace(dest)
     finally:
         staging.unlink(missing_ok=True)
+    _record_provenance(dest, f"provider:{provider_name}")
 
     return _build_result(
         path=dest,
@@ -417,7 +444,9 @@ def download_yfinance_to_csv(
         df["volume"] = 0
 
     df = df[["date", "open", "high", "low", "close", "volume"]].copy()
+    _forget_provenance(dest)
     df.to_csv(dest, index=False)
+    _record_provenance(dest, "yfinance")
 
     return _build_result(
         path=dest,
@@ -449,15 +478,9 @@ def bootstrap_bars_csv(
     local_result: BootstrapResult | None = None
 
     if prefer_local:
-        existing = find_local_bars_csv(
-            live_root,
-            symbol=symbol,
-            timeframe=timeframe,
-            start=start,
-            end=end,
-        )
+        existing = find_local_bars_csv(live_root, symbol=symbol, timeframe=timeframe)
         if existing:
-            local_result = copy_local_bars_to_market_dir(
+            local_result = _cached_bars_result(
                 live_root,
                 existing,
                 symbol=symbol,
