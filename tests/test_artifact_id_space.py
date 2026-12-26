@@ -179,3 +179,131 @@ class TestOneFileOneId:
                 (written.artifact_id,),
             ).fetchone()[0]
         assert count == 1, f"rescan produced {count} rows for one file"
+
+
+class TestSecondaryJoinKeys:
+    """bd ReEquity-5ut.13: run_id and strategy_family were written as "" for
+    every catalog row, so the Data Library could not group by run and files
+    outside managed_artifacts had no join key at all."""
+
+    def _scan(self, fake_repo):
+        store = DataCatalogStore(default_data_catalog_paths(fake_repo / "Live")["db_path"])
+        return scan_data_folder(live_root=fake_repo / "Live", store=store)
+
+    def _rows(self, fake_repo):
+        db = default_data_catalog_paths(fake_repo / "Live")["db_path"]
+        with sqlite3.connect(db) as conn:
+            conn.row_factory = sqlite3.Row
+            return {
+                r["file_name"]: dict(r)
+                for r in conn.execute(
+                    "SELECT artifact_id, file_name, run_id, strategy_family FROM data_artifacts"
+                )
+            }
+
+    def test_universe_runner_capture_carries_its_universe_run_id(self, fake_repo, monkeypatch):
+        """The acceptance case: the artifact universe_runner.main() captures,
+        built with the same payload builder and the same extra= it passes."""
+        from services.ai.auto_lab_orchestrator.universe_reporter import build_universe_payload
+        from services.quant_schema.capture_api import capture_research_run
+
+        monkeypatch.setenv("ALGOTRADER_ENABLE_QUANT_WIRING", "1")
+        monkeypatch.setenv("ALGOTRADER_ENABLE_DIRECT_PRODUCER_WIRING", "1")
+        payload = build_universe_payload(
+            universe_run_id="universe_20261226_join",
+            symbols=["AAA"],
+            settings={},
+            symbol_results=[{"symbol": "AAA", "status": "ok"}],
+        )
+        capture = capture_research_run(
+            category="universe",
+            payload=payload,
+            reason="test: universe run completed",
+            source="tests.test_artifact_id_space",
+            extra={"universe_run_id": "universe_20261226_join", "symbols_requested": 1},
+            repo_root=fake_repo,
+        )
+        assert capture is not None and capture.artifact_id, capture
+
+        self._scan(fake_repo)
+        rows = {r["artifact_id"]: r for r in self._rows(fake_repo).values()}
+        assert capture.artifact_id in rows, sorted(rows)
+        assert rows[capture.artifact_id]["run_id"] == "universe_20261226_join"
+
+    def test_a_runner_results_file_outside_managed_artifacts_gets_its_run_id(self, fake_repo):
+        """The fallback join: write_universe_artifacts writes universe_results.json
+        under data/auto_lab_universe_runs/, where artifact_id adoption cannot apply."""
+        from services.ai.auto_lab_orchestrator.universe_reporter import (
+            build_universe_payload,
+            write_universe_artifacts,
+        )
+
+        payload = build_universe_payload(
+            universe_run_id="universe_plain_7",
+            symbols=["AAA"],
+            settings={},
+            symbol_results=[{"symbol": "AAA", "status": "ok"}],
+        )
+        write_universe_artifacts(
+            payload, fake_repo / "Live" / "data" / "auto_lab_universe_runs" / "universe_plain_7"
+        )
+        self._scan(fake_repo)
+        assert self._rows(fake_repo)["universe_results.json"]["run_id"] == "universe_plain_7"
+
+    def test_a_walk_forward_run_is_not_filed_under_its_parent_universe(self, fake_repo):
+        """A walk-forward payload also names the universe run it came from."""
+        save_json(
+            module="walk_forward",
+            artifact_type="walk_forward_capture",
+            payload={
+                "category": "walk_forward",
+                "context": {"walk_forward_run_id": "wf_9"},
+                "payload": {"universe_run_id": "universe_parent", "walk_forward_run_id": "wf_9"},
+            },
+            repo_root=fake_repo,
+            ingest=False,
+        )
+        self._scan(fake_repo)
+        (row,) = self._rows(fake_repo).values()
+        assert row["run_id"] == "wf_9"
+
+    def test_strategy_family_comes_from_the_payload_and_is_never_invented(self, fake_repo):
+        exports = fake_repo / "Live" / "data" / "exports"
+        exports.mkdir(parents=True)
+        (exports / "candidate.json").write_text('{"strategy_family": "mean_reversion", "run_id": 42}')
+        (exports / "plain.json").write_text('{"hello": "world", "flag": true}')
+        (exports / "table.csv").write_text("a,b\n1,2\n")
+
+        self._scan(fake_repo)
+        rows = self._rows(fake_repo)
+        assert rows["candidate.json"]["strategy_family"] == "mean_reversion"
+        assert rows["candidate.json"]["run_id"] == "42"
+        for name in ("plain.json", "table.csv"):
+            assert rows[name]["run_id"] == "" and rows[name]["strategy_family"] == "", rows[name]
+
+    def test_rows_catalogued_before_the_keys_existed_are_filled_on_rescan(self, fake_repo):
+        """An unchanged file is normally skipped. A row written by the scanner
+        that hard-coded "" must still get its keys, or the fix would only reach
+        files that happen to be edited afterwards."""
+        written = save_json(
+            module="tests.id_space",
+            artifact_type="universe",
+            payload={"universe_run_id": "OLD-ROW"},
+            repo_root=fake_repo,
+            ingest=False,
+        )
+        self._scan(fake_repo)
+        db = default_data_catalog_paths(fake_repo / "Live")["db_path"]
+        with sqlite3.connect(db) as conn:
+            # Exactly what the previous scanner left behind.
+            conn.execute(
+                "UPDATE data_artifacts SET run_id = '', strategy_family = '', "
+                "metadata_json = '{\"policy\": \"metadata_preview_only_no_move_no_delete\"}'"
+            )
+
+        self._scan(fake_repo)
+        rows = {r["artifact_id"]: r for r in self._rows(fake_repo).values()}
+        assert rows[written.artifact_id]["run_id"] == "OLD-ROW"
+
+        # ...and once filled, the file is unchanged again.
+        assert self._scan(fake_repo)["files_unchanged"] == 1

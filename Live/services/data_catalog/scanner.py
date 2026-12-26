@@ -14,7 +14,7 @@ from .artifact_registry import classify_artifact, infer_symbol, infer_theme, sou
 from .csv_dialect import delimiter_of, sniff_dialect
 from .markdown_index import parse_markdown
 from .models import dumps, utc_now_iso
-from .storage import PREVIEW_TABLES, DataCatalogStore, default_data_catalog_paths
+from .storage import JOIN_KEYS_MARKER, PREVIEW_TABLES, DataCatalogStore, default_data_catalog_paths
 
 # Files per commit during a scan. Bounds how long a scan holds the catalog's write
 # lock against other writers; see the comment in the scan loop.
@@ -119,6 +119,60 @@ def path_artifact_id(path: Path, live_root: Path) -> str:
     """Derive a stable artifact id from the normalized catalog file path."""
     relative_path = _rel(Path(path), Path(live_root))
     return hashlib.sha256(relative_path.encode("utf-8")).hexdigest()[:24]
+
+
+# The run-id keys the research runners write, most specific first. The order is
+# behaviour: a walk-forward payload also carries the universe_run_id of the
+# universe it was built from (walk_forward_runner records that lineage), so
+# walk_forward_run_id must win or every walk-forward run would be filed under
+# its parent universe run. Names taken from the capture_research_run extra=
+# dicts in universe_runner.py and walk_forward_runner.py, plus the
+# experiment_id / run_id used by the Auto Lab reporters.
+RUN_ID_KEYS = ("walk_forward_run_id", "universe_run_id", "experiment_id", "run_id")
+
+# Where those keys sit. A runner's own results file has them at the top level;
+# a managed capture document (result_capture._payload_document) nests the
+# capture_research_run extra= under "context" and the runner payload under
+# "payload".
+_JOIN_KEY_SECTIONS = ("context", "payload")
+
+
+def _join_key_value(value) -> str:
+    # bool is an int subclass; True is not a run id.
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return ""
+    return str(value).strip()
+
+
+def payload_join_keys(obj) -> tuple[str, str]:
+    """Return ``(run_id, strategy_family)`` from a parsed JSON artifact.
+
+    These are the catalog's secondary join keys: the way to group the Data
+    Library by run, and the only join available for files outside
+    managed_artifacts, where artifact_id adoption does not apply. They used to
+    be written as "" for every row (bd ReEquity-5ut.13).
+
+    strategy_family is taken only from an explicit ``strategy_family`` key.
+    It is deliberately NOT defaulted from the path: source_module already
+    records the module, and copying it here would file every plain CSV under a
+    "data_catalog" strategy family. An empty key joins nothing, which is
+    better than a key that joins the wrong rows.
+    """
+    if not isinstance(obj, dict):
+        return "", ""
+    sections = [obj] + [
+        obj[name] for name in _JOIN_KEY_SECTIONS if isinstance(obj.get(name), dict)
+    ]
+
+    def first(keys) -> str:
+        for key in keys:
+            for section in sections:
+                value = _join_key_value(section.get(key))
+                if value:
+                    return value
+        return ""
+
+    return first(RUN_ID_KEYS), first(("strategy_family",))
 
 
 def _skip(path: Path) -> bool:
@@ -239,9 +293,26 @@ def _bounded_preview(value):
     }
 
 
-def _json_preview(path: Path):
+def _read_json(path: Path):
+    """Parse a JSON file once; return ``(obj, preview_tuple)``.
+
+    The scan needs the whole object for the join keys and a bounded preview of
+    it, so the file is read and parsed a single time for both. ``obj`` is None
+    when the file does not parse.
+    """
     try:
         obj = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except Exception as exc:
+        return None, ("", [], {}, str(exc))
+    return obj, _json_preview_of(obj)
+
+
+def _json_preview(path: Path):
+    return _read_json(path)[1]
+
+
+def _json_preview_of(obj):
+    try:
         if isinstance(obj, dict):
             keys = [str(k) for k in list(obj.keys())[:100]]
             preview = {k: obj[k] for k in list(obj.keys())[:20]}
@@ -324,6 +395,10 @@ def _unchanged_since_last_scan(
     if extension in PREVIEW_TABLES:
         if derived["artifact_id"] not in preview_ids.get(extension, set()):
             return False
+    # run_id/strategy_family come from the payload, not the path, so the
+    # path-derived comparison above cannot see that they were never derived.
+    if extension == "json" and not fingerprint.get(JOIN_KEYS_MARKER):
+        return False
     return True
 
 
@@ -461,6 +536,14 @@ def scan_data_folder(
                     # that record_scan persists.
                     continue
 
+                ext = derived["extension"]
+                parsed = None
+                metadata = {"absolute_path": str(path), "policy": "metadata_preview_only_no_move_no_delete"}
+                if ext == "json":
+                    parsed, json_preview = _read_json(path)
+                    metadata[JOIN_KEYS_MARKER] = True
+                run_id, strategy_family = payload_join_keys(parsed)
+
                 row = {
                     **derived,
                     "file_path": file_path,
@@ -472,16 +555,15 @@ def scan_data_folder(
                     ),
                     "modified_at": modified_at,
                     "indexed_at": utc_now_iso(),
-                    "strategy_family": "",
-                    "run_id": "",
-                    "metadata_json": dumps({"absolute_path": str(path), "policy": "metadata_preview_only_no_move_no_delete"}),
+                    "strategy_family": strategy_family,
+                    "run_id": run_id,
+                    "metadata_json": dumps(metadata),
                 }
                 store.upsert_artifact(row, conn=conn)
                 indexed_types[row["file_path"]] = artifact_type
 
-                ext = row["extension"]
                 if ext == "json":
-                    kind, keys, preview, err = _json_preview(path)
+                    kind, keys, preview, err = json_preview
                     store.upsert_json_preview(row["artifact_id"], kind, keys, preview, err, conn=conn)
                 elif ext == "csv":
                     headers, rows, cols, sample, err, delimiter = _csv_preview(path)
