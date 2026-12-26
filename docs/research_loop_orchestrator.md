@@ -34,7 +34,7 @@ Later versions can replace the proxy evaluator with direct adapters to your real
 6. Select survivors
 7. Persist experiment/strategy/backtest/walk-forward/universe rows to Quant Schema
 8. Write loop report JSON/Markdown
-9. Write Market Memory feedback note
+9. Write research-loop feedback note
 10. Refresh Quant Dashboard to review results
 ```
 

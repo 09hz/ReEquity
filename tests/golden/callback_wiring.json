@@ -1,0 +1,1063 @@
+[
+  {
+    "callback": "<clientside>",
+    "inputs": [
+      "leave-guard-armed.data"
+    ],
+    "outputs": [],
+    "state": []
+  },
+  {
+    "callback": "<clientside>",
+    "inputs": [
+      "main-tabs.value",
+      "watch-symbol-dropdown.value",
+      "replay-date.date",
+      "replay-load-range.n_clicks"
+    ],
+    "outputs": [
+      "watch-loading-overlay.className  (allow_duplicate)",
+      "watch-load-request.data  (allow_duplicate)"
+    ],
+    "state": [
+      "replay-end-date.date",
+      "watch-timeframe-dropdown.value",
+      "watch-load-request.data"
+    ]
+  },
+  {
+    "callback": "_ask_strategy_ai_advisor",
+    "inputs": [
+      "strategy-ai-advisor-ask.n_clicks"
+    ],
+    "outputs": [
+      "strategy-ai-advisor-response.children",
+      "strategy-ai-advisor-status.children"
+    ],
+    "state": [
+      "strategy-ai-advisor-template.value",
+      "strategy-ai-advisor-prompt.value",
+      "strategy-ai-advisor-context.value",
+      "strategy-ai-advisor-max-output.value"
+    ]
+  },
+  {
+    "callback": "_poll_catalog_scan",
+    "inputs": [
+      "data-library-scan-poll.n_intervals",
+      "data-library-scan-cancel-btn.n_clicks"
+    ],
+    "outputs": [
+      "data-library-scan-job-store.data  (allow_duplicate)",
+      "data-library-scan-progress.children  (allow_duplicate)",
+      "data-library-scan-poll.disabled  (allow_duplicate)",
+      "data-library-scan-cancel-btn.disabled  (allow_duplicate)",
+      "data-library-catalog-refresh-trigger.data"
+    ],
+    "state": [
+      "data-library-scan-job-store.data",
+      "data-library-catalog-refresh-trigger.data"
+    ]
+  },
+  {
+    "callback": "_preview_artifact",
+    "inputs": [
+      "data-library-artifact-select.value"
+    ],
+    "outputs": [
+      "data-library-preview.children"
+    ],
+    "state": [
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "_refresh_data_library",
+    "inputs": [
+      "data-library-refresh-btn.n_clicks",
+      "data-library-catalog-refresh-trigger.data",
+      "data-library-artifact-type-filter.value",
+      "data-library-extension-filter.value",
+      "data-library-search-input.value",
+      "data-library-limit-input.value"
+    ],
+    "outputs": [
+      "data-library-status.children",
+      "data-library-artifact-select.options",
+      "data-library-artifact-select.value",
+      "data-library-artifact-type-filter.options",
+      "data-library-extension-filter.options",
+      "data-library-results-table.children"
+    ],
+    "state": [
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "_refresh_leave_guard",
+    "inputs": [
+      "leave-guard-poll.n_intervals",
+      "replay-range-job-store.data",
+      "data-library-scan-job-store.data"
+    ],
+    "outputs": [
+      "leave-guard-armed.data"
+    ],
+    "state": [
+      "leave-guard-armed.data"
+    ]
+  },
+  {
+    "callback": "_run_autolab",
+    "inputs": [
+      "autolab-refresh-macro.n_clicks",
+      "autolab-run-comparison.n_clicks",
+      "autolab-clear.n_clicks"
+    ],
+    "outputs": [
+      "autolab-status.children",
+      "autolab-artifacts.children",
+      "autolab-top-table.children",
+      "autolab-summary.children",
+      "autolab-last-results.data"
+    ],
+    "state": [
+      "autolab-bars-dir.value",
+      "autolab-macro-dir.value",
+      "autolab-symbols.value",
+      "autolab-series-ids.value"
+    ]
+  },
+  {
+    "callback": "_start_catalog_scan",
+    "inputs": [
+      "data-library-scan-btn.n_clicks"
+    ],
+    "outputs": [
+      "data-library-scan-job-store.data",
+      "data-library-scan-progress.children",
+      "data-library-scan-poll.disabled",
+      "data-library-scan-cancel-btn.disabled"
+    ],
+    "state": []
+  },
+  {
+    "callback": "_v24_1_2_postgres_status",
+    "inputs": [
+      "data-library-pg-check-btn.n_clicks",
+      "data-library-pg-test-typed-btn.n_clicks",
+      "data-library-pg-ingest-btn.n_clicks"
+    ],
+    "outputs": [
+      "data-library-pg-setup-output.children",
+      "data-library-pg-status-output.children",
+      "data-library-pg-table-counts.children",
+      "data-library-pg-last-run.children",
+      "data-library-pg-skipped-summary.children"
+    ],
+    "state": [
+      "data-library-pg-host.value",
+      "data-library-pg-port.value",
+      "data-library-pg-database.value",
+      "data-library-pg-schema.value",
+      "data-library-pg-app-user.value",
+      "data-library-pg-app-password.value",
+      "data-library-pg-max-json-bytes.value",
+      "data-library-pg-max-csv-rows.value"
+    ]
+  },
+  {
+    "callback": "_watch_live_guard",
+    "inputs": [
+      "ui-interval.n_intervals"
+    ],
+    "outputs": [
+      "watch-live-guard-banner.children",
+      "watch-live-guard-banner.className"
+    ],
+    "state": []
+  },
+  {
+    "callback": "advance_replay_clock",
+    "inputs": [
+      "replay-clock.n_intervals"
+    ],
+    "outputs": [
+      "replay-render-trigger.data  (allow_duplicate)"
+    ],
+    "state": [
+      "replay-render-trigger.data",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "ask_research_analyst",
+    "inputs": [
+      "research-analyst-ask.n_clicks"
+    ],
+    "outputs": [
+      "research-analyst-response.children",
+      "research-analyst-status.children",
+      "research-analyst-sources.children"
+    ],
+    "state": [
+      "research-analyst-question.value",
+      "research-analyst-style.value",
+      "research-analyst-max-output.value",
+      "newsroom-brief-store.data",
+      "newsroom-results-store.data",
+      "newsroom-topic-input.value",
+      "newsroom-source-filter.value",
+      "watch-symbol-dropdown.value"
+    ]
+  },
+  {
+    "callback": "attach_or_clear_context",
+    "inputs": [
+      "strategy-ai-context-attach.n_clicks",
+      "strategy-ai-context-clear.n_clicks"
+    ],
+    "outputs": [
+      "strategy-ai-advisor-context.value",
+      "strategy-ai-context-status.children"
+    ],
+    "state": [
+      "strategy-ai-advisor-context.value",
+      "strategy-script-input.value",
+      "symbol-dropdown.value",
+      "timeframe-dropdown.value",
+      "replay-date.date",
+      "replay-end-date.date",
+      "backtest-initial-cash.value",
+      "backtest-quantity.value",
+      "backtest-results-panel.children",
+      "dashboard-chart-state.data",
+      "watch-chart-state.data"
+    ]
+  },
+  {
+    "callback": "auto_load_symbol",
+    "inputs": [
+      "symbol-dropdown.value"
+    ],
+    "outputs": [
+      "active-symbol.data",
+      "load-status.data"
+    ],
+    "state": [
+      "active-symbol.data"
+    ]
+  },
+  {
+    "callback": "buffer_watch_ui_refresh",
+    "inputs": [
+      "replay-render-trigger.data",
+      "watch-load-request.data"
+    ],
+    "outputs": [
+      "watch-ui-refresh-trigger.data"
+    ],
+    "state": [
+      "watch-ui-refresh-trigger.data",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "control_paper_review",
+    "inputs": [
+      "main-autolab-review-activate.n_clicks",
+      "main-autolab-review-deactivate.n_clicks"
+    ],
+    "outputs": [
+      "main-autolab-paper-review-store.data",
+      "main-autolab-paper-review-status.children",
+      "watch-symbol-dropdown.value"
+    ],
+    "state": [
+      "main-autolab-paper-review-candidate.value",
+      "main-autolab-review-max-position.value",
+      "main-autolab-review-max-daily-loss.value",
+      "main-autolab-review-max-drawdown.value",
+      "main-autolab-review-max-orders.value",
+      "main-autolab-job-store.data"
+    ]
+  },
+  {
+    "callback": "control_replay",
+    "inputs": [
+      "replay-play.n_clicks",
+      "replay-pause.n_clicks",
+      "replay-step.n_clicks",
+      "replay-rewind.n_clicks"
+    ],
+    "outputs": [
+      "watch-status.children  (allow_duplicate)",
+      "replay-render-trigger.data  (allow_duplicate)"
+    ],
+    "state": [
+      "replay-render-trigger.data",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "export_json",
+    "inputs": [
+      "newsroom-export-json.n_clicks"
+    ],
+    "outputs": [
+      "newsroom-download-json.data"
+    ],
+    "state": [
+      "newsroom-brief-store.data"
+    ]
+  },
+  {
+    "callback": "export_markdown",
+    "inputs": [
+      "newsroom-export-markdown.n_clicks"
+    ],
+    "outputs": [
+      "newsroom-download-markdown.data"
+    ],
+    "state": [
+      "newsroom-brief-store.data"
+    ]
+  },
+  {
+    "callback": "export_strategy_context_json",
+    "inputs": [
+      "strategy-export-context-json.n_clicks"
+    ],
+    "outputs": [
+      "strategy-context-download-json.data"
+    ],
+    "state": [
+      "strategy-script-input.value",
+      "symbol-dropdown.value",
+      "timeframe-dropdown.value",
+      "replay-date.date",
+      "replay-end-date.date",
+      "backtest-initial-cash.value",
+      "backtest-quantity.value",
+      "backtest-results-panel.children",
+      "dashboard-chart-state.data",
+      "watch-chart-state.data"
+    ]
+  },
+  {
+    "callback": "export_strategy_context_markdown",
+    "inputs": [
+      "strategy-export-context-md.n_clicks"
+    ],
+    "outputs": [
+      "strategy-context-download-md.data"
+    ],
+    "state": [
+      "strategy-script-input.value",
+      "symbol-dropdown.value",
+      "timeframe-dropdown.value",
+      "replay-date.date",
+      "replay-end-date.date",
+      "backtest-initial-cash.value",
+      "backtest-quantity.value",
+      "backtest-results-panel.children",
+      "dashboard-chart-state.data",
+      "watch-chart-state.data"
+    ]
+  },
+  {
+    "callback": "fetch_research",
+    "inputs": [
+      "newsroom-fetch.n_clicks"
+    ],
+    "outputs": [
+      "newsroom-results-store.data",
+      "newsroom-result-selection.options",
+      "newsroom-result-selection.value",
+      "newsroom-results-list.children",
+      "newsroom-status.children"
+    ],
+    "state": [
+      "newsroom-topic-input.value",
+      "newsroom-source-filter.value"
+    ]
+  },
+  {
+    "callback": "handle_manual_paper_trade",
+    "inputs": [
+      "paper-buy.n_clicks",
+      "paper-sell.n_clicks",
+      "paper-short-buy.n_clicks",
+      "paper-short-sell.n_clicks",
+      "paper-apply-cash.n_clicks",
+      "paper-reset.n_clicks"
+    ],
+    "outputs": [
+      "paper-trade-status.children",
+      "paper-trade-trigger.data"
+    ],
+    "state": [
+      "paper-order-qty.value",
+      "paper-starting-cash.value",
+      "watch-symbol-dropdown.value",
+      "paper-price-source.value",
+      "paper-position-mode.value",
+      "replay-date.date",
+      "paper-trade-trigger.data",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "hydrate_symbol_dropdown_options",
+    "inputs": [
+      "symbol-dropdown.search_value",
+      "watch-symbol-dropdown.search_value",
+      "symbol-dropdown.value",
+      "watch-symbol-dropdown.value",
+      "main-tabs.value"
+    ],
+    "outputs": [
+      "symbol-dropdown.options",
+      "watch-symbol-dropdown.options"
+    ],
+    "state": []
+  },
+  {
+    "callback": "insert_strategy_example",
+    "inputs": [
+      "strategy-insert-example.n_clicks"
+    ],
+    "outputs": [
+      "strategy-script-input.value  (allow_duplicate)",
+      "strategy-status.children  (allow_duplicate)"
+    ],
+    "state": [
+      "strategy-example-dropdown.value",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "load_watch_symbol_from_request",
+    "inputs": [
+      "watch-load-request.data"
+    ],
+    "outputs": [
+      "watch-status.children  (allow_duplicate)",
+      "replay-slider.max  (allow_duplicate)",
+      "replay-slider.value  (allow_duplicate)",
+      "watch-loading-overlay.className  (allow_duplicate)",
+      "replay-render-trigger.data  (allow_duplicate)",
+      "replay-range-job-store.data  (allow_duplicate)"
+    ],
+    "state": [
+      "replay-speed.value",
+      "main-tabs.value",
+      "replay-render-trigger.data"
+    ]
+  },
+  {
+    "callback": "poll_replay_range_job",
+    "inputs": [
+      "ui-interval.n_intervals",
+      "replay-range-cancel.n_clicks"
+    ],
+    "outputs": [
+      "watch-status.children  (allow_duplicate)",
+      "watch-loading-overlay.className  (allow_duplicate)",
+      "replay-slider.max  (allow_duplicate)",
+      "replay-slider.value  (allow_duplicate)",
+      "replay-render-trigger.data  (allow_duplicate)",
+      "replay-range-job-store.data  (allow_duplicate)",
+      "replay-range-progress.children",
+      "replay-range-cancel.disabled"
+    ],
+    "state": [
+      "replay-range-job-store.data",
+      "main-tabs.value",
+      "replay-render-trigger.data"
+    ]
+  },
+  {
+    "callback": "refresh_paper_review_candidates",
+    "inputs": [
+      "main-autolab-walk-forward-report.children",
+      "main-autolab-refresh.n_clicks"
+    ],
+    "outputs": [
+      "main-autolab-paper-review-candidate.options",
+      "main-autolab-paper-review-candidate.value",
+      "main-autolab-paper-review-preview.children"
+    ],
+    "state": [
+      "main-autolab-paper-review-candidate.value",
+      "main-autolab-job-store.data"
+    ]
+  },
+  {
+    "callback": "refresh_quant_dashboard",
+    "inputs": [
+      "quant-dashboard-native-refresh.n_clicks",
+      "quant-dashboard-native-backend.value",
+      "quant-dashboard-row-limit.value",
+      "quant-dashboard-native-repo-root.data"
+    ],
+    "outputs": [
+      "quant-dashboard-native-status.children",
+      "quant-dashboard-native-counts.children",
+      "quant-dashboard-native-sections.children"
+    ],
+    "state": []
+  },
+  {
+    "callback": "render_active_paper_review",
+    "inputs": [
+      "main-autolab-paper-review-store.data",
+      "strategy-script-store.data",
+      "paper-trade-trigger.data",
+      "watch-ui-refresh-trigger.data"
+    ],
+    "outputs": [
+      "paper-active-review-status.children"
+    ],
+    "state": [
+      "paper-price-source.value",
+      "replay-date.date",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "render_dashboard_chart",
+    "inputs": [
+      "ui-interval.n_intervals",
+      "active-symbol.data",
+      "timeframe-dropdown.value",
+      "dashboard-chart-state.data",
+      "main-tabs.value"
+    ],
+    "outputs": [
+      "quote-strip.children",
+      "live-chart.figure",
+      "dashboard-metrics-strip.children",
+      "dashboard-stats-grid.children"
+    ],
+    "state": []
+  },
+  {
+    "callback": "render_paper_trading_panels",
+    "inputs": [
+      "paper-trade-trigger.data",
+      "watch-ui-refresh-trigger.data",
+      "ui-interval.n_intervals"
+    ],
+    "outputs": [
+      "paper-summary-panel.children",
+      "paper-positions-panel.children",
+      "paper-orders-panel.children",
+      "paper-fills-panel.children"
+    ],
+    "state": [
+      "watch-symbol-dropdown.value",
+      "paper-price-source.value",
+      "replay-date.date",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "render_strategy_help_content",
+    "inputs": [
+      "strategy-show-language-guide.n_clicks",
+      "strategy-show-function-reference.n_clicks",
+      "strategy-example-dropdown.value"
+    ],
+    "outputs": [
+      "strategy-help-content.children"
+    ],
+    "state": [
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "render_trade_analytics_content",
+    "inputs": [
+      "watch-workspace-tabs.value",
+      "paper-trade-trigger.data",
+      "watch-ui-refresh-trigger.data"
+    ],
+    "outputs": [
+      "trade-analytics-content.children"
+    ],
+    "state": [
+      "watch-symbol-dropdown.value",
+      "paper-price-source.value",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "render_watch_chart",
+    "inputs": [
+      "replay-render-trigger.data",
+      "watch-load-request.data",
+      "watch-chart-state.data",
+      "paper-trade-trigger.data",
+      "strategy-script-store.data",
+      "watch-timeframe-dropdown.value",
+      "ui-interval.n_intervals"
+    ],
+    "outputs": [
+      "watch-chart.figure"
+    ],
+    "state": [
+      "main-tabs.value",
+      "watch-symbol-dropdown.value",
+      "paper-price-source.value",
+      "replay-date.date"
+    ]
+  },
+  {
+    "callback": "render_watch_metrics_strip",
+    "inputs": [
+      "replay-render-trigger.data",
+      "watch-load-request.data",
+      "watch-timeframe-dropdown.value",
+      "ui-interval.n_intervals"
+    ],
+    "outputs": [
+      "watch-metrics-strip.children"
+    ],
+    "state": [
+      "main-tabs.value",
+      "watch-symbol-dropdown.value",
+      "paper-price-source.value",
+      "replay-date.date"
+    ]
+  },
+  {
+    "callback": "render_watch_stats_grid",
+    "inputs": [
+      "replay-render-trigger.data",
+      "watch-load-request.data",
+      "watch-timeframe-dropdown.value",
+      "ui-interval.n_intervals"
+    ],
+    "outputs": [
+      "watch-stats-grid.children"
+    ],
+    "state": [
+      "main-tabs.value",
+      "watch-symbol-dropdown.value",
+      "paper-price-source.value",
+      "replay-date.date"
+    ]
+  },
+  {
+    "callback": "run_loop_from_browser",
+    "inputs": [
+      "research-loop-run-button.n_clicks"
+    ],
+    "outputs": [
+      "research-loop-run-status.children",
+      "research-loop-last-report.children",
+      "quant-dashboard-native-refresh.n_clicks"
+    ],
+    "state": [
+      "research-loop-theme.value",
+      "research-loop-symbols.value",
+      "research-loop-max-candidates.value",
+      "research-loop-backend.value",
+      "research-loop-evaluation-mode.value",
+      "quant-dashboard-native-repo-root.data",
+      "quant-dashboard-native-refresh.n_clicks"
+    ]
+  },
+  {
+    "callback": "run_or_refresh",
+    "inputs": [
+      "main-autolab-run-universe.n_clicks",
+      "main-autolab-run-walk-forward.n_clicks",
+      "main-autolab-refresh.n_clicks",
+      "ui-interval.n_intervals"
+    ],
+    "outputs": [
+      "main-autolab-command-output.value",
+      "main-autolab-universe-report.children",
+      "main-autolab-walk-forward-report.children",
+      "main-autolab-report-paths.children",
+      "main-autolab-universe-script.children",
+      "main-autolab-walk-forward-script.children",
+      "main-autolab-script-paths.children",
+      "main-autolab-job-store.data",
+      "main-autolab-universe-progress.children",
+      "main-autolab-walk-forward-progress.children",
+      "main-autolab-run-universe.disabled",
+      "main-autolab-run-walk-forward.disabled"
+    ],
+    "state": [
+      "main-autolab-job-store.data",
+      "main-autolab-symbols.value",
+      "main-autolab-sizing-mode.value",
+      "main-autolab-cash-exposure.value",
+      "main-autolab-initial-cash.value",
+      "main-autolab-target-cash.value",
+      "main-autolab-capital-store.data",
+      "main-autolab-universe-start.value",
+      "main-autolab-universe-end.value",
+      "main-autolab-max-runs.value",
+      "main-autolab-max-mutations.value",
+      "main-autolab-train-start.value",
+      "main-autolab-train-end.value",
+      "main-autolab-test-start.value",
+      "main-autolab-test-end.value",
+      "main-autolab-top-n.value",
+      "main-autolab-holdout-pct.value",
+      "main-autolab-rolling-windows.value",
+      "main-autolab-rolling-commission.value",
+      "main-autolab-rolling-slippage.value"
+    ]
+  },
+  {
+    "callback": "run_source_health",
+    "inputs": [
+      "source-health-run.n_clicks"
+    ],
+    "outputs": [
+      "source-health-results.children"
+    ],
+    "state": []
+  },
+  {
+    "callback": "run_strategy_backtest",
+    "inputs": [
+      "strategy-run-backtest.n_clicks"
+    ],
+    "outputs": [
+      "backtest-status.children",
+      "backtest-results-panel.children"
+    ],
+    "state": [
+      "strategy-script-input.value",
+      "backtest-initial-cash.value",
+      "backtest-quantity.value",
+      "main-tabs.value",
+      "watch-symbol-dropdown.value"
+    ]
+  },
+  {
+    "callback": "save_dashboard_state",
+    "inputs": [
+      "symbol-dropdown.value",
+      "timeframe-dropdown.value"
+    ],
+    "outputs": [
+      "dashboard-state.data"
+    ],
+    "state": [
+      "dashboard-state.data"
+    ]
+  },
+  {
+    "callback": "save_watch_state",
+    "inputs": [
+      "watch-symbol-dropdown.value",
+      "replay-speed.value",
+      "replay-slider.value",
+      "replay-date.date"
+    ],
+    "outputs": [
+      "watch-state.data"
+    ],
+    "state": [
+      "watch-state.data"
+    ]
+  },
+  {
+    "callback": "seek_replay_from_slider",
+    "inputs": [
+      "replay-slider.value"
+    ],
+    "outputs": [
+      "watch-status.children  (allow_duplicate)",
+      "replay-render-trigger.data  (allow_duplicate)"
+    ],
+    "state": [
+      "replay-render-trigger.data",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "send_newsroom_brief_to_strategy_ai",
+    "inputs": [
+      "newsroom-send-to-ai.n_clicks"
+    ],
+    "outputs": [
+      "strategy-ai-advisor-context.value  (allow_duplicate)",
+      "strategy-ai-advisor-prompt.value  (allow_duplicate)",
+      "newsroom-status.children  (allow_duplicate)"
+    ],
+    "state": [
+      "newsroom-brief-store.data",
+      "strategy-ai-advisor-context.value",
+      "strategy-ai-advisor-prompt.value"
+    ]
+  },
+  {
+    "callback": "show_group",
+    "inputs": [
+      "nav-groups.value"
+    ],
+    "outputs": [
+      "main-tabs.value",
+      "main-tabs.className"
+    ],
+    "state": [
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "show_key_series",
+    "inputs": [
+      "trends-key-load.n_clicks"
+    ],
+    "outputs": [
+      "trends-key-cards.children"
+    ],
+    "state": []
+  },
+  {
+    "callback": "show_load_status",
+    "inputs": [
+      "load-status.data"
+    ],
+    "outputs": [
+      "load-status-text.children"
+    ],
+    "state": []
+  },
+  {
+    "callback": "show_trends",
+    "inputs": [
+      "trends-load.n_clicks"
+    ],
+    "outputs": [
+      "trends-chart.figure",
+      "trends-series-list.children",
+      "trends-notes.children",
+      "trends-errors.children"
+    ],
+    "state": [
+      "trends-series.value",
+      "trends-transform.value",
+      "trends-window.value"
+    ]
+  },
+  {
+    "callback": "suggest_symbols",
+    "inputs": [
+      "main-autolab-suggest-symbols.n_clicks"
+    ],
+    "outputs": [
+      "main-autolab-symbols.value",
+      "main-autolab-discovery-report.children",
+      "main-autolab-discovery-paths.children",
+      "main-autolab-discovery-store.data"
+    ],
+    "state": [
+      "main-autolab-symbols.value",
+      "main-autolab-discovery-theme.value",
+      "main-autolab-discovery-max-symbols.value",
+      "main-autolab-discovery-store.data"
+    ]
+  },
+  {
+    "callback": "sync_watch_replay_slider",
+    "inputs": [
+      "watch-ui-refresh-trigger.data",
+      "watch-load-request.data"
+    ],
+    "outputs": [
+      "replay-slider.max  (allow_duplicate)",
+      "replay-slider.value  (allow_duplicate)"
+    ],
+    "state": [
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "toggle_newsroom_send_to_ai_button",
+    "inputs": [
+      "newsroom-brief-store.data"
+    ],
+    "outputs": [
+      "newsroom-send-to-ai.disabled",
+      "newsroom-send-to-ai.className"
+    ],
+    "state": []
+  },
+  {
+    "callback": "toggle_short_trade_buttons",
+    "inputs": [
+      "paper-position-mode.value"
+    ],
+    "outputs": [
+      "paper-short-buy.className",
+      "paper-short-sell.className"
+    ],
+    "state": [
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "update_brief",
+    "inputs": [
+      "newsroom-add-selected.n_clicks",
+      "newsroom-clear-brief.n_clicks"
+    ],
+    "outputs": [
+      "newsroom-brief-store.data",
+      "newsroom-brief-preview.children"
+    ],
+    "state": [
+      "newsroom-result-selection.value",
+      "newsroom-results-store.data",
+      "newsroom-brief-store.data"
+    ]
+  },
+  {
+    "callback": "update_capital_summary",
+    "inputs": [
+      "main-autolab-initial-cash.value",
+      "main-autolab-target-cash.value",
+      "main-autolab-cash-exposure.value",
+      "main-autolab-sizing-mode.value"
+    ],
+    "outputs": [
+      "main-autolab-capital-summary.children",
+      "main-autolab-capital-store.data"
+    ],
+    "state": [
+      "main-autolab-capital-store.data"
+    ]
+  },
+  {
+    "callback": "update_dashboard_chart_state",
+    "inputs": [
+      "dashboard-live-mode.n_clicks",
+      "dashboard-reset-view.n_clicks",
+      "dashboard-range-1d.n_clicks",
+      "dashboard-range-1w.n_clicks",
+      "dashboard-range-1m.n_clicks",
+      "dashboard-range-3m.n_clicks",
+      "dashboard-range-1y.n_clicks",
+      "dashboard-range-5y.n_clicks",
+      "dashboard-range-max.n_clicks",
+      "live-chart.relayoutData"
+    ],
+    "outputs": [
+      "dashboard-chart-state.data"
+    ],
+    "state": [
+      "dashboard-chart-state.data"
+    ]
+  },
+  {
+    "callback": "update_pair_title",
+    "inputs": [
+      "active-symbol.data",
+      "main-tabs.value",
+      "watch-symbol-dropdown.value",
+      "symbol-dropdown.value"
+    ],
+    "outputs": [
+      "pair-title.children"
+    ],
+    "state": [
+      "watch-state.data",
+      "dashboard-state.data"
+    ]
+  },
+  {
+    "callback": "update_recommendation_queue",
+    "inputs": [
+      "newsroom-generate-recommendations.n_clicks",
+      "newsroom-approve-recommendations.n_clicks",
+      "newsroom-reject-recommendations.n_clicks"
+    ],
+    "outputs": [
+      "newsroom-recommendations-store.data",
+      "newsroom-recommendation-selection.options",
+      "newsroom-recommendation-selection.value",
+      "newsroom-recommendation-preview.children",
+      "newsroom-recommendation-status.children",
+      "newsroom-brief-store.data  (allow_duplicate)",
+      "newsroom-brief-preview.children  (allow_duplicate)"
+    ],
+    "state": [
+      "newsroom-brief-store.data",
+      "newsroom-recommendations-store.data",
+      "newsroom-recommendation-selection.value"
+    ]
+  },
+  {
+    "callback": "update_replay_speed",
+    "inputs": [
+      "replay-speed.value"
+    ],
+    "outputs": [
+      "watch-status.children  (allow_duplicate)"
+    ],
+    "state": [
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "update_strategy_script_store",
+    "inputs": [
+      "strategy-run.n_clicks",
+      "strategy-clear.n_clicks",
+      "main-autolab-paper-review-store.data"
+    ],
+    "outputs": [
+      "strategy-script-store.data",
+      "strategy-script-input.value",
+      "strategy-status.children"
+    ],
+    "state": [
+      "strategy-script-input.value",
+      "strategy-script-store.data",
+      "main-tabs.value"
+    ]
+  },
+  {
+    "callback": "update_watch_chart_state",
+    "inputs": [
+      "watch-live-mode.n_clicks",
+      "watch-reset-view.n_clicks",
+      "watch-range-1d.n_clicks",
+      "watch-range-1w.n_clicks",
+      "watch-range-1m.n_clicks",
+      "watch-range-3m.n_clicks",
+      "watch-range-1y.n_clicks",
+      "watch-range-5y.n_clicks",
+      "watch-range-max.n_clicks",
+      "watch-chart.relayoutData"
+    ],
+    "outputs": [
+      "watch-chart-state.data"
+    ],
+    "state": [
+      "watch-chart-state.data"
+    ]
+  },
+  {
+    "callback": "warn_live_source_for_historical_date",
+    "inputs": [
+      "paper-price-source.value",
+      "replay-date.date"
+    ],
+    "outputs": [
+      "paper-trade-status.children  (allow_duplicate)"
+    ],
+    "state": [
+      "main-tabs.value"
+    ]
+  }
+]

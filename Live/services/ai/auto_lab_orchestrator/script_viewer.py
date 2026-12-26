@@ -218,7 +218,7 @@ def write_latest_manifest(
             "",
             "## JSON files",
             "",
-            "JSON files are kept because the app uses them for tables, charts, run comparison, clickable details, and later Market Memory links.",
+            "JSON files are kept because the app uses them for tables, charts, run comparison, and clickable details.",
         ]
     )
 

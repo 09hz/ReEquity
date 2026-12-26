@@ -103,10 +103,9 @@ _STEM_NOISE = {"JSON", "CSV", "MD", "DATA", "RUN", "PASS", "WARN", "ERROR", "INF
 def known_symbols() -> frozenset[str]:
     """The repo's existing symbol universe, reused rather than re-listed.
 
-    Two lists already exist and neither is a superset of the other: the Auto
-    Lab's symbol discovery for the universe runner (its liquid-research hints,
-    peer map and theme map) and Market Memory's valid research symbols. A new
-    list here would be a third copy of the same concept.
+    The Auto Lab's symbol discovery owns it: its liquid-research hints, peer
+    map, theme map and broad valid-research list. A list here would be a second
+    copy of the same concept.
 
     Imported lazily: ``services.ai`` is heavy, and an import-time edge from the
     catalog into it would make every catalog import pay for the AI stack.
@@ -115,8 +114,8 @@ def known_symbols() -> frozenset[str]:
         LIQUID_RESEARCH_HINTS,
         PEER_MAP,
         THEME_MAP,
+        VALID_RESEARCH_SYMBOLS,
     )
-    from services.ai.market_memory.symbol_hygiene import VALID_RESEARCH_SYMBOLS
 
     universe = set(LIQUID_RESEARCH_HINTS) | set(PEER_MAP) | set(VALID_RESEARCH_SYMBOLS)
     for pairs in (*PEER_MAP.values(), *THEME_MAP.values()):

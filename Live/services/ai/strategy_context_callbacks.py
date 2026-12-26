@@ -7,18 +7,7 @@ from typing import Any
 from dash import Input, Output, State, dcc
 from dash.exceptions import PreventUpdate
 
-try:
-    from services.ai.current_strategy_context import (
-        build_strategy_runtime_context,
-    )
-except Exception:
-    build_strategy_runtime_context = None
-
-try:
-    from services.exports.export_manager import redact_secrets
-except Exception:
-    def redact_secrets(value: str) -> str:
-        return value
+from services.ai.current_strategy_context import redact_secrets
 
 
 def _children_to_text(value: Any) -> str:
@@ -81,30 +70,6 @@ def _build_context_text(
 ) -> str:
     script_text = redact_secrets(str(strategy_script or "").strip())
     backtest_text = redact_secrets(_children_to_text(backtest_results).strip())
-
-    if build_strategy_runtime_context is not None:
-        try:
-            ctx = build_strategy_runtime_context(
-                strategy_script=script_text,
-                symbol=symbol,
-                timeframe=timeframe,
-                start=replay_start,
-                end=replay_end,
-                initial_cash=initial_cash,
-                quantity=quantity,
-                backtest_summary=backtest_text,
-                metadata={
-                    "source": "strategy_ai_context_ui",
-                    "dashboard_chart_state": _summarize_chart_state(dashboard_chart_state),
-                    "watch_chart_state": _summarize_chart_state(watch_chart_state),
-                },
-            )
-            for method_name in ("to_ai_context", "to_markdown", "to_markdown_text"):
-                method = getattr(ctx, method_name, None)
-                if callable(method):
-                    return str(method())
-        except Exception:
-            pass
 
     parts = [
         "# Current Strategy Context",

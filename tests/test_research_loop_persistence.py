@@ -182,7 +182,8 @@ def test_data_quality_events_stay_conditional(persisted):
     row = conn.execute(
         "SELECT symbol, dataset_name, event_type FROM data_quality_events"
     ).fetchone()
-    assert row[1] == "research_loop_proxy"
+    # The fixture's candidates were scored by the real engine; bd ReEquity-egs.
+    assert row[1] == "research_loop_real_backtest_engine_adapter"
     assert row[2] == "research_loop_filter"
 
 
