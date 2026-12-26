@@ -197,6 +197,25 @@ LIQUID_RESEARCH_HINTS = {
 }
 
 
+# Broad research universe: every name the app treats as a recognised ticker.
+# Discovery does not rank by it; the Data Library's symbol inference
+# (services.data_catalog.artifact_registry.known_symbols) unions it with the
+# hints and maps above, so a file named for any of these is catalogued under it.
+VALID_RESEARCH_SYMBOLS = {
+    "SPY", "QQQ", "DIA", "IWM", "VTI", "VOO",
+    "XLK", "XLF", "XLE", "XLV", "XLY", "XLI", "XLP", "XLU", "XLB", "XLRE", "XLC",
+    "SMH", "SOXX", "IGV", "HACK", "ITA", "ARKK",
+    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "GOOG", "META", "TSLA", "ORCL", "CRM", "ADBE", "NOW", "SNOW",
+    "AMD", "AVGO", "QCOM", "MU", "INTC", "TSM", "ASML", "MRVL", "ARM", "LRCX", "KLAC", "AMAT", "NXPI", "MCHP", "ADI", "TXN", "ON",
+    "PANW", "CRWD", "ZS", "FTNT", "OKTA",
+    "JPM", "BAC", "GS", "MS", "WFC", "C", "BLK",
+    "XOM", "CVX", "COP", "SLB", "EOG", "OXY",
+    "UNH", "LLY", "JNJ", "MRK", "PFE", "ABBV", "TMO",
+    "LMT", "RTX", "NOC", "GD", "BA", "CAT", "DE",
+    "RIVN", "GM", "F", "NIO", "LCID", "DIS", "WMT", "COST", "HD",
+}
+
+
 def normalize_symbols(value: str | list[str] | None) -> list[str]:
     if isinstance(value, list):
         raw_tokens = value

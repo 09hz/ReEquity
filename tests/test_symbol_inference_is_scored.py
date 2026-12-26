@@ -59,8 +59,8 @@ def test_the_universe_is_the_one_the_auto_lab_already_uses() -> None:
         LIQUID_RESEARCH_HINTS,
         PEER_MAP,
         THEME_MAP,
+        VALID_RESEARCH_SYMBOLS,
     )
-    from services.ai.market_memory.symbol_hygiene import VALID_RESEARCH_SYMBOLS
 
     universe = known_symbols()
     assert set(LIQUID_RESEARCH_HINTS) <= universe

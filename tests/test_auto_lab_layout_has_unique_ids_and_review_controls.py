@@ -13,7 +13,7 @@ import pytest
 from dash._validate import validate_layout
 from dash.development.base_component import Component
 
-from ui.auto_lab_ui import build_auto_lab_progress_children, build_auto_lab_tab
+from ui.auto_lab_ui import build_auto_lab_tab
 
 REVIEW_IDS = {
     "main-autolab-paper-review-store",
@@ -72,16 +72,6 @@ def test_the_layout_passes_dash_validation(layout):
 def test_no_component_id_is_used_twice(layout):
     duplicates = {cid: n for cid, n in Counter(map(str, _ids(layout))).items() if n > 1}
     assert not duplicates, f"Duplicate Auto Lab component IDs: {duplicates}"
-
-
-@pytest.mark.parametrize("label", ["Universe Auto Lab", "Walk-Forward Validation"])
-def test_progress_panels_do_not_carry_market_memory_ids(label):
-    memory_ids = [
-        cid
-        for cid in _ids(build_auto_lab_progress_children(label))
-        if str(cid).startswith("main-autolab-memory-")
-    ]
-    assert not memory_ids, f"{label} progress children contain Market Memory IDs: {memory_ids}"
 
 
 def test_the_paper_review_and_progress_controls_are_present(by_id):

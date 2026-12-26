@@ -1,7 +1,7 @@
 {
  "_totals": {
-  "ruff": 133,
-  "ruff-format": 309,
+  "ruff": 125,
+  "ruff-format": 295,
   "mypy": 233
  },
  "ruff": {
@@ -46,9 +46,6 @@
   "Live/services/ai/auto_lab_orchestrator/bars_bootstrapper.py": {
    "B905": 1
   },
-  "Live/services/ai/auto_lab_orchestrator/market_memory_packet_callbacks.py": {
-   "B010": 1
-  },
   "Live/services/ai/auto_lab_orchestrator/strategy_trace.py": {
    "B905": 1
   },
@@ -62,12 +59,6 @@
   "Live/services/ai/auto_lab_orchestrator/walk_forward_runner.py": {
    "B023": 1,
    "B905": 1
-  },
-  "Live/services/ai/market_memory/__init__.py": {
-   "F401": 5
-  },
-  "Live/services/ai/market_memory/relationship_engine.py": {
-   "F401": 1
   },
   "Live/services/ai/research_analyst.py": {
    "W292": 1
@@ -156,9 +147,6 @@
   "Live/services/research_loop/orchestrator.py": {
    "F401": 1,
    "W292": 1
-  },
-  "Live/ui/auto_lab_memory_packet_ui.py": {
-   "F401": 1
   },
   "Live/ui/tabs_ui.py": {
    "F401": 4
@@ -323,12 +311,6 @@
   "Live/services/ai/auto_lab_orchestrator/generation_control.py": {
    "unformatted": 1
   },
-  "Live/services/ai/auto_lab_orchestrator/market_memory_packet_callbacks.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/auto_lab_orchestrator/market_memory_packet_loader.py": {
-   "unformatted": 1
-  },
   "Live/services/ai/auto_lab_orchestrator/mutation_reporter.py": {
    "unformatted": 1
   },
@@ -399,39 +381,6 @@
    "unformatted": 1
   },
   "Live/services/ai/current_strategy_context.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/build_research_packet.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/hypothesis_engine.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/ingest.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/ingest_latest.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/reindex_memory.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/relationship_engine.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/reports.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/research_packet.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/storage.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/symbol_hygiene.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/market_memory/theme_ranking.py": {
    "unformatted": 1
   },
   "Live/services/ai/quant_research_playbook.py": {
@@ -828,9 +777,6 @@
    "unformatted": 1
   },
   "Live/services/watch_chart_state.py": {
-   "unformatted": 1
-  },
-  "Live/ui/auto_lab_memory_packet_ui.py": {
    "unformatted": 1
   },
   "Live/ui/auto_lab_ui.py": {

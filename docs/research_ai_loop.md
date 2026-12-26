@@ -8,7 +8,6 @@ This is research/simulation only. It does not place orders or connect to brokers
 
 | Layer | Existing role |
 | --- | --- |
-| Market Memory | Stores evidence, relationships, hypotheses, packets, and research themes. |
 | Data Catalog / Data Library | Organizes JSON, CSV, Markdown, and managed artifacts. |
 | Artifact Writer | Saves research outputs in consistent locations. |
 | Output Router | Registers existing outputs without moving or deleting them. |
@@ -22,7 +21,7 @@ This is research/simulation only. It does not place orders or connect to brokers
 ## Target loop
 
 ```text
-1. Market Memory chooses research theme
+1. The user chooses a research theme
    Example: AI infrastructure semiconductors
 
 2. Universe Builder chooses symbols
@@ -49,12 +48,10 @@ This is research/simulation only. It does not place orders or connect to brokers
 9. Quant Dashboard shows what happened
    Best candidates, weak candidates, warnings, coverage
 
-10. Market Memory absorbs the outcome
-   Good patterns become stronger hypotheses
-   Bad patterns become warnings
-   Missing-data issues become data-quality memories
+10. The loop writes a feedback note for the next run
+   Good patterns, weak patterns and data-quality issues are recorded
 
-11. Next loop starts smarter
+11. Next loop starts from that record
 ```
 
 ## Why this makes the AI smarter
@@ -99,7 +96,7 @@ research_score =
   + 20% universe robustness
   + 15% risk quality
   + 10% data quality
-  +  5% Market Memory theme confidence
+  +  5% theme confidence
 ```
 
 The score should not mean "trade this." It should mean:
@@ -119,7 +116,7 @@ v24.9.0 Research Loop Orchestrator
 Scope:
 
 - Add a read-only/simulation-only orchestrator service.
-- Pull the current theme and suggested symbols from Market Memory.
+- Take the theme and symbols from the loop config.
 - Build a research queue.
 - Run only local backtest/walk-forward/universe functions that already exist.
 - Capture all outputs through Artifact Writer and Quant Schema.
