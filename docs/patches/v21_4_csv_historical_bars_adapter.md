@@ -86,9 +86,9 @@ If volume is missing, it fills volume with zero.
 Use one CSV:
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\csv_mutation_retest.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\csv_mutation_retest.py" `
   --symbol AMD `
   --csv-path "C:\\path\\to\\AMD.csv" `
   --start 2020-01-01 `
@@ -100,9 +100,9 @@ cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
 Or use a bars directory:
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\csv_mutation_retest.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\csv_mutation_retest.py" `
   --symbol AMD `
   --bars-dir "C:\\path\\to\\bars" `
   --start 2020-01-01 `
@@ -114,10 +114,10 @@ cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
 ## Run patch with self-test
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_4_csv_historical_bars_adapter.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_4_csv_historical_bars_adapter.py" `
+  --repo-root "<repo-root>" `
   --run-csv-self-test
 ```
 
@@ -132,7 +132,7 @@ v21.4 CSV historical bars adapter complete.
 ## Inspect latest report
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live"
+cd "<repo-root>\\Live"
 
 $latest = Get-ChildItem ".\\data\\auto_lab_runs" -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 

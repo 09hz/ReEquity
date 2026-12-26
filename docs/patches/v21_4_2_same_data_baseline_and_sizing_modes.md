@@ -86,9 +86,9 @@ This is still simulation-only. It does not place orders or provide live sizing a
 ## Main command
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\bootstrap_bars_and_run.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\bootstrap_bars_and_run.py" `
   --symbol AMD `
   --start 2020-01-01 `
   --end 2025-12-31 `
@@ -101,11 +101,11 @@ cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
 ## Direct CSV command
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\csv_mutation_retest_sized.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\csv_mutation_retest_sized.py" `
   --symbol AMD `
-  --csv-path "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live\\data\\market_bars\\AMD_1d.csv" `
+  --csv-path "<repo-root>\\Live\\data\\market_bars\\AMD_1d.csv" `
   --start 2020-01-01 `
   --end 2025-12-31 `
   --run-id autolab_2026-07-02T160607Z0000 `
@@ -129,10 +129,10 @@ same_data_baseline.json
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_4_2_same_data_baseline_and_sizing_modes.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_4_2_same_data_baseline_and_sizing_modes.py" `
+  --repo-root "<repo-root>" `
   --run-sizing-self-test
 ```
 

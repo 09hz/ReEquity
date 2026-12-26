@@ -132,9 +132,9 @@ v19.0 does not replace the current Analyst callbacks.
 ### Run self-test
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" -m Live.services.ai.tool_router.self_test
+& "<venv>\Scripts\python.exe" -m Live.services.ai.tool_router.self_test
 ```
 
 Expected:
@@ -146,9 +146,9 @@ AI Research Tool Router self-test: PASS
 ### Compile router files
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" -m py_compile `
+& "<venv>\Scripts\python.exe" -m py_compile `
   ".\Live\services\ai\tool_router\source_policy.py" `
   ".\Live\services\ai\tool_router\tool_registry.py" `
   ".\Live\services\ai\tool_router\evidence_schema.py" `
@@ -160,9 +160,9 @@ cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
 ### Optional quick import check
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" -c "from Live.services.ai.tool_router import build_research_plan, get_tool_registry_diagnostics; print(build_research_plan('Compare AMD revenue EPS CPI PCE unemployment wages over five years').to_markdown()); print(get_tool_registry_diagnostics().to_markdown())"
+& "<venv>\Scripts\python.exe" -c "from Live.services.ai.tool_router import build_research_plan, get_tool_registry_diagnostics; print(build_research_plan('Compare AMD revenue EPS CPI PCE unemployment wages over five years').to_markdown()); print(get_tool_registry_diagnostics().to_markdown())"
 ```
 
 ## Next v19 patches
@@ -179,9 +179,9 @@ v19.4 — Start reducing old repeat-checkpoint prompt hacks after structured pat
 Use the direct-file self-test command from the repo root:
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" `
+& "<venv>\Scripts\python.exe" `
   ".\Live\services\ai\tool_router\self_test.py"
 ```
 

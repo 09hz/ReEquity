@@ -42,9 +42,9 @@ Live/data/catalog/artifact_writer.sqlite
 Retry pending database ingestion:
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
-& $PY -m services.artifacts.retry_pending_ingestion --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>\Live"
+$PY = "<venv>\Scripts\python.exe"
+& $PY -m services.artifacts.retry_pending_ingestion --repo-root "<repo-root>"
 ```
 
 Research/simulation only. No broker calls or live trading.

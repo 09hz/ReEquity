@@ -36,10 +36,10 @@ Also replaces the shorter router path fragment if present.
 ## Test tools
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\force_fix_v19_0_self_test_escape_warning_v19_0_3.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+& "<venv>\Scripts\python.exe" ".\force_fix_v19_0_self_test_escape_warning_v19_0_3.py" `
+  --repo-root "<repo-root>" `
   --run-self-test
 ```
 

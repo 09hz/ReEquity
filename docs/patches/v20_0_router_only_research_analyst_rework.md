@@ -101,10 +101,10 @@ Those remain useful. The rework targets the Analyst handoff only.
 ### Apply patch
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\v20_0_router_only_research_analyst_rework.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+& "<venv>\Scripts\python.exe" ".\v20_0_router_only_research_analyst_rework.py" `
+  --repo-root "<repo-root>"
 ```
 
 Expected:
@@ -119,9 +119,9 @@ v20.0 router-only Research Analyst rework complete.
 ```powershell
 Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
 
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\app.py"
+& "<venv>\Scripts\python.exe" ".\app.py"
 ```
 
 ### Newsroom search/topic
@@ -185,7 +185,7 @@ Do not give live trading instructions, broker actions, order placement, position
 ### Debug checks after Ask
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
 Get-Content ".\data\autolab_payload\router_last_legacy_bridge_status.json"
 

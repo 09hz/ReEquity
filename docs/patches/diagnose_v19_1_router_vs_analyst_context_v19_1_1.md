@@ -37,10 +37,10 @@ That suggests the Analyst may still be reading an older forced context/tail guar
 ## Test tools
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\diagnose_v19_1_router_vs_analyst_context_v19_1_1.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+& "<venv>\Scripts\python.exe" ".\diagnose_v19_1_router_vs_analyst_context_v19_1_1.py" `
+  --repo-root "<repo-root>"
 ```
 
 ## Safety

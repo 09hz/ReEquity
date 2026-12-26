@@ -61,9 +61,9 @@ Live/data/auto_lab_walk_forward_runs/<walk_forward_run_id>/
 ## Main command
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\walk_forward_runner.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\walk_forward_runner.py" `
   --symbols AMD,NVDA,MSFT,AAPL,TSLA `
   --train-start 2020-01-01 `
   --train-end 2023-12-31 `
@@ -81,17 +81,17 @@ cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_6_multi_symbol_walk_forward_validation.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_6_multi_symbol_walk_forward_validation.py" `
+  --repo-root "<repo-root>" `
   --run-walk-forward-self-test
 ```
 
 ## Inspect
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live"
+cd "<repo-root>\\Live"
 
 $latest = Get-ChildItem ".\\data\\auto_lab_walk_forward_runs" -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
