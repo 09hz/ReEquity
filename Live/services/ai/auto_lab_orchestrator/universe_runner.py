@@ -108,7 +108,7 @@ def _run_symbol_pipeline_uncached(
     from services.ai.auto_lab_orchestrator.models import ExperimentGoal
     from services.ai.auto_lab_orchestrator.orchestrator import AutoLabOrchestrator
     from services.ai.auto_lab_orchestrator.adapters import CoreStrategyBacktestAdapter
-    from services.ai.auto_lab_orchestrator.bars_bootstrapper import bootstrap_bars_csv
+    from services.ai.auto_lab_orchestrator.runner_bars import load_runner_bars
     from services.ai.auto_lab_orchestrator.data_adapters import load_csv_bars
     from services.ai.auto_lab_orchestrator.seed_library import discover_strategy_seed_candidates
     from services.ai.auto_lab_orchestrator.sizing import SizingConfig, apply_simulation_sizing
@@ -121,14 +121,12 @@ def _run_symbol_pipeline_uncached(
     from services.ai.auto_lab_orchestrator.strategy_trace import write_strategy_build_trace_for_report_dir
 
     _report_symbol_progress(progress_callback, 5, "data", f"Loading historical bars for {symbol}")
-    boot = bootstrap_bars_csv(
+    boot = load_runner_bars(
         live_root=live_root,
         symbol=symbol,
         start=args.start,
         end=args.end,
-        timeframe=args.timeframe,
-        prefer_local=not args.yfinance_first,
-        allow_yfinance=not args.local_only,
+        args=args,
     )
     bars, profile = load_csv_bars(
         csv_path=boot.csv_path,
@@ -347,21 +345,19 @@ def _run_symbol_pipeline_uncached(
 
 
 def run_symbol_pipeline(*, live_root: Path, symbol: str, args, progress_callback=None) -> dict:
-    from services.ai.auto_lab_orchestrator.bars_bootstrapper import bootstrap_bars_csv
+    from services.ai.auto_lab_orchestrator.runner_bars import load_runner_bars
     from services.ai.auto_lab_orchestrator.orchestrator import (
         build_exact_result_cache_key,
         load_exact_symbol_result,
         save_exact_symbol_result,
     )
 
-    boot = bootstrap_bars_csv(
+    boot = load_runner_bars(
         live_root=live_root,
         symbol=symbol,
         start=args.start,
         end=args.end,
-        timeframe=args.timeframe,
-        prefer_local=not args.yfinance_first,
-        allow_yfinance=not args.local_only,
+        args=args,
     )
     settings = {
         key: value
@@ -409,6 +405,17 @@ def _run_universe_symbol_worker(live_root_text: str, symbol: str, args_dict: dic
 
 
 def main() -> int:
+    try:
+        return _run_universe_cli()
+    finally:
+        # The runner's own IBKR connection (if a symbol needed one) must not
+        # outlive the run; see runner_bars.py.
+        from services.ai.auto_lab_orchestrator.runner_bars import close_runner_history_provider
+
+        close_runner_history_provider()
+
+
+def _run_universe_cli() -> int:
     live_root = _bootstrap_import_path()
 
     parser = argparse.ArgumentParser(description="Run Auto Lab across a multi-symbol equity universe.")
@@ -492,18 +499,20 @@ def main() -> int:
     _emit_progress(2, "starting", f"Preparing universe run for {len(symbols)} symbols")
     worker_count = min(max(1, int(args.workers or 1)), 4, len(symbols))
     if worker_count > 1:
-        from services.ai.auto_lab_orchestrator.bars_bootstrapper import bootstrap_bars_csv
+        from services.ai.auto_lab_orchestrator.runner_bars import close_runner_history_provider, load_runner_bars
 
         for symbol in symbols:
-            bootstrap_bars_csv(
+            load_runner_bars(
                 live_root=live_root,
                 symbol=symbol,
                 start=args.start,
                 end=args.end,
-                timeframe=args.timeframe,
-                prefer_local=not args.yfinance_first,
-                allow_yfinance=not args.local_only,
+                args=args,
             )
+        # Every symbol is now cached locally. Drop this process's IBKR
+        # connection before forking workers so none inherits its socket; a
+        # worker that still needs IBKR opens its own (distinct client id).
+        close_runner_history_provider()
         worker_args = dict(vars(args))
         worker_args["yfinance_first"] = False
         by_symbol = {}

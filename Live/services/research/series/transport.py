@@ -22,6 +22,7 @@ environment variable afterwards had no effect.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from typing import Any, Generic, Hashable, TypeVar
 
@@ -111,12 +112,16 @@ class SeriesCache(Generic[KeyType, ValueType]):
     def __init__(self, max_entries: int = CACHE_MAX_ENTRIES) -> None:
         self._entries: dict[KeyType, tuple[float, ValueType]] = {}
         self._max_entries = int(max_entries)
+        # The Key Series panel fetches on a thread pool, so two puts can race
+        # on the eviction below.
+        self._lock = threading.Lock()
 
     def get(self, key: KeyType, *, ttl_seconds: float) -> ValueType | None:
         ttl = float(ttl_seconds or 0)
         if ttl <= 0:
             return None
-        entry = self._entries.get(key)
+        with self._lock:
+            entry = self._entries.get(key)
         if entry is None:
             return None
         if time.monotonic() - entry[0] >= ttl:
@@ -126,13 +131,15 @@ class SeriesCache(Generic[KeyType, ValueType]):
     def put(self, key: KeyType, value: ValueType, *, ttl_seconds: float) -> None:
         if float(ttl_seconds or 0) <= 0:
             return
-        self._entries.pop(key, None)
-        self._entries[key] = (time.monotonic(), value)
-        while len(self._entries) > self._max_entries:
-            self._entries.pop(next(iter(self._entries)))
+        with self._lock:
+            self._entries.pop(key, None)
+            self._entries[key] = (time.monotonic(), value)
+            while len(self._entries) > self._max_entries:
+                self._entries.pop(next(iter(self._entries)))
 
     def clear(self) -> None:
-        self._entries.clear()
+        with self._lock:
+            self._entries.clear()
 
     def __len__(self) -> int:
         return len(self._entries)
