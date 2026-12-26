@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import Any
 from dash import dcc, html
 from services.research.sources import all_sources, default_selected_sources, selector_options
-from ui.structured_evidence_preview_ui import build_structured_evidence_preview_panel
 from ui.research_autolab_ui import build_research_autolab_panel
 
 
@@ -39,7 +38,6 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
             dcc.Store(id="newsroom-results-store", data=[], storage_type="session"),
             dcc.Store(id="newsroom-brief-store", data=[], storage_type="session"),
             dcc.Store(id="newsroom-recommendations-store", data=[], storage_type="session"),
-            dcc.Store(id="newsroom-rejected-recommendations-store", data=[], storage_type="session"),
             dcc.Download(id="newsroom-download-json"),
             dcc.Download(id="newsroom-download-markdown"),
             html.Div(
@@ -180,10 +178,6 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
 
                     html.Pre(id="newsroom-brief-preview", className="newsroom-brief-preview"),
                 ],
-            ),
-            html.Div(
-                className="newsroom-section newsroom-structured-evidence-section",
-                children=[build_structured_evidence_preview_panel()],
             ),
             html.Div(
                 className="newsroom-panel newsroom-autolab-panel",
