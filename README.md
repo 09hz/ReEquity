@@ -364,7 +364,6 @@ ReEquity/
     |   |-- quant_schema/        # Typed experiment persistence
     |   |-- quant_dashboard/     # Dashboard queries, callbacks, UI
     |   |-- artifacts/           # Artifact registry and writers
-    |   |-- exports_service/     # Export helpers
     |   |-- platform_health/     # Startup subsystem health report
     |   |-- config/              # Provider and credential configuration
     |   |-- llm/                 # LLM provider abstractions

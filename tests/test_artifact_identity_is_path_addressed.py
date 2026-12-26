@@ -135,31 +135,18 @@ def test_migration_preserves_children_and_dry_run_writes_nothing():
                 (old_id,),
             )
             conn.execute(
-                "INSERT INTO artifact_csv_rows (artifact_id, row_number, row_json) "
-                "VALUES (?, ?, ?)",
-                (old_id, 1, "{}"),
-            )
-            conn.execute(
                 "INSERT INTO markdown_documents (artifact_id) VALUES (?)",
                 (old_id,),
             )
-            conn.execute(
-                "INSERT INTO symbol_universe_snapshots "
-                "(snapshot_id, universe_name, source_artifact_id) VALUES (?, ?, ?)",
-                ("snapshot-1", "test", old_id),
-            )
-            conn.execute(
-                "INSERT INTO experiment_runs (run_id, artifact_id) VALUES (?, ?)",
-                ("run-1", old_id),
-            )
 
+        # artifact_csv_rows, symbol_universe_snapshots and experiment_runs were
+        # dropped from this list deliberately (bd ReEquity-5ut.9): the catalog
+        # no longer creates them, because no revision of the repo ever wrote a
+        # row to any of them. Only the test inserted rows there.
         dependent_tables = (
             "artifact_json_payloads",
             "artifact_csv_datasets",
-            "artifact_csv_rows",
             "markdown_documents",
-            "symbol_universe_snapshots",
-            "experiment_runs",
         )
 
         def snapshot():
@@ -182,10 +169,7 @@ def test_migration_preserves_children_and_dry_run_writes_nothing():
                     for table, column in (
                         ("artifact_json_payloads", "artifact_id"),
                         ("artifact_csv_datasets", "artifact_id"),
-                        ("artifact_csv_rows", "artifact_id"),
                         ("markdown_documents", "artifact_id"),
-                        ("symbol_universe_snapshots", "source_artifact_id"),
-                        ("experiment_runs", "artifact_id"),
                     )
                 }
             return counts, artifact_ids, child_ids
