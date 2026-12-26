@@ -117,10 +117,10 @@ Live/data/auto_lab_runs/<run_id>/
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_0_auto_lab_orchestrator_foundation.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_0_auto_lab_orchestrator_foundation.py" `
+  --repo-root "<repo-root>" `
   --run-self-test
 ```
 
@@ -135,9 +135,9 @@ v21.0 Auto Lab orchestrator foundation complete.
 ## Run self-test later
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\self_test.py"
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\self_test.py"
 ```
 
 Expected:
@@ -149,7 +149,7 @@ AI Auto Lab Orchestrator self-test: PASS
 ## Inspect outputs
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live"
+cd "<repo-root>\\Live"
 
 Get-ChildItem ".\\data\\auto_lab_runs" -Recurse | Select-Object -First 40
 

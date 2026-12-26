@@ -67,9 +67,9 @@ _sec_companyfacts_card_markdown(item, idx)
 ```powershell
 Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
 
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\app.py"
+& "<venv>\Scripts\python.exe" ".\app.py"
 ```
 
 ### Newsroom test search/topic
@@ -148,7 +148,7 @@ Keep this research-only and simulation/advisory only. No live trading instructio
 ### Debug checks after Ask
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
 Select-String -Path ".\data\autolab_payload\research_analyst_last_combined_context.txt" `
   -Pattern "FULL CURRENT NEWSROOM SEC|SEC card count|metric: revenue|metric: net_income|metric: eps|metric: operating_income|metric: cash|metric: shares"

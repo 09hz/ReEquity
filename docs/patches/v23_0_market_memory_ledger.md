@@ -56,20 +56,20 @@ Live/data/market_memory/
 ## Recommended first use
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\v23_0_market_memory_ledger.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+& "<venv>\Scripts\python.exe" ".\v23_0_market_memory_ledger.py" `
+  --repo-root "<repo-root>" `
   --run-self-test
 ```
 
 Then ingest latest local research artifacts:
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\Live\services\ai\market_memory\ingest_latest.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+& "<venv>\Scripts\python.exe" ".\Live\services\ai\market_memory\ingest_latest.py" `
+  --repo-root "<repo-root>" `
   --limit 80 `
   --seed-sample
 ```

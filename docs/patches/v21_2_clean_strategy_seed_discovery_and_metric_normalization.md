@@ -169,10 +169,10 @@ total_return_pct = derived from final_equity and initial_cash when needed
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_2_clean_strategy_seed_discovery_and_metric_normalization.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_2_clean_strategy_seed_discovery_and_metric_normalization.py" `
+  --repo-root "<repo-root>" `
   --run-seed-self-test `
   --run-core-smoke
 ```
@@ -192,23 +192,23 @@ The core smoke remains non-blocking unless you add `--strict-core-smoke`.
 ### Seed discovery self-test
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\seed_discovery_self_test.py"
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\seed_discovery_self_test.py"
 ```
 
 ### Core smoke
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\core_engine_smoke_test.py"
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\core_engine_smoke_test.py"
 ```
 
 ## Inspect latest report
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live"
+cd "<repo-root>\\Live"
 
 $latest = Get-ChildItem ".\\data\\auto_lab_runs" -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 

@@ -131,24 +131,21 @@ class TestRiskGuardDefaults:
             "allowed_symbols": guard.allowed_symbols,
             "max_quantity": guard.max_quantity,
             "max_notional": guard.max_notional,
-            "allow_short": guard.allow_short,
             "live_trading_enabled": guard.live_trading_enabled,
         })
 
     def test_constructor_coerces_types(self, golden):
-        """Numeric limits are floated and the flags are bool()-coerced."""
+        """Numeric limits are floated and the flag is bool()-coerced."""
         guard = RiskGuard(
             allowed_symbols={"AAPL", "MSFT"},
             max_quantity="50",
             max_notional=1,
-            allow_short="yes",
             live_trading_enabled=1,
         )
         golden("risk_guard_constructor_coercion", {
             "allowed_symbols": sorted(guard.allowed_symbols),
             "max_quantity": guard.max_quantity,
             "max_notional": guard.max_notional,
-            "allow_short": guard.allow_short,
             "live_trading_enabled": guard.live_trading_enabled,
         })
 
@@ -212,29 +209,11 @@ class TestRiskGuardValidate:
         decision = guard.validate(intent, last_price=last_price, mode=mode)
         golden(f"risk_guard_validate_{name}", _decision_dict(decision))
 
-    def test_short_sell_approved_even_when_allow_short_false(self, golden):
-        """SUSPECTED DEFECT, pinned deliberately.
+    def test_notional_check_uses_limit_price(self, golden):
+        """A LIMIT BUY is capped on ``quantity * limit_price``, not last_price.
 
-        ``RiskGuard.validate`` has an ``if side == "SELL" and not
-        self.allow_short:`` branch whose body is ``pass`` (RiskGuard.py:62-65),
-        so ``allow_short`` has no effect on any decision. A SELL is approved
-        identically with the flag on or off. Captured, not fixed.
-        """
-        intent = TradeIntent(symbol="AAPL", side="SELL", quantity=10)
-        blocked = RiskGuard(allow_short=False).validate(intent, last_price=100.0)
-        allowed = RiskGuard(allow_short=True).validate(intent, last_price=100.0)
-        golden("risk_guard_allow_short_has_no_effect", {
-            "allow_short_false": _decision_dict(blocked),
-            "allow_short_true": _decision_dict(allowed),
-            "decisions_identical": _decision_dict(blocked) == _decision_dict(allowed),
-        })
-
-    def test_notional_check_ignores_limit_price(self, golden):
-        """SUSPECTED DEFECT, pinned: notional uses last_price, never limit_price.
-
-        A LIMIT order priced far from the market is sized against
-        ``quantity * last_price`` (RiskGuard.py:87), so the limit price is
-        ignored by the notional cap in both directions.
+        Regenerated for bd ReEquity-37j.15, which fixed the cap ignoring the
+        limit in both directions (the old golden pinned that defect).
         """
         guard = RiskGuard(max_notional=1_000.0)
         cheap_market_rich_limit = guard.validate(
@@ -245,7 +224,7 @@ class TestRiskGuardValidate:
             TradeIntent(symbol="AAPL", side="BUY", quantity=10, order_type="LIMIT", limit_price=1.0),
             last_price=5_000.0,
         )
-        golden("risk_guard_notional_ignores_limit_price", {
+        golden("risk_guard_notional_uses_limit_price", {
             "limit_10000_last_50": _decision_dict(cheap_market_rich_limit),
             "limit_1_last_5000": _decision_dict(rich_market_cheap_limit),
         })
@@ -306,18 +285,6 @@ class TestPaperBrokerLifecycle:
             "returned": returned,
             **_broker_state(broker),
         })
-
-    def test_set_starting_cash_without_reset_desyncs_cash(self, golden):
-        """SUSPECTED DEFECT, pinned: ``reset_account=False`` leaves cash stale.
-
-        ``set_starting_cash(value, reset_account=False)`` updates
-        ``starting_cash`` but not ``cash`` (PaperBroker.py:96-98), so a broker
-        with no trades reports a starting cash it does not hold and equity that
-        disagrees with it.
-        """
-        broker = PaperBroker(starting_cash=10_000.0)
-        broker.set_starting_cash(1_000_000.0, reset_account=False)
-        golden("paper_broker_set_starting_cash_no_reset", _broker_state(broker))
 
     @pytest.mark.parametrize(
         "name,value",
@@ -632,11 +599,12 @@ class TestPaperBrokerPositionMath:
         golden("paper_broker_buy_flips_short_to_long", _broker_state(broker, {"AAPL": 90.0}))
 
     def test_short_entry_commission_is_not_reserved(self, golden):
-        """SUSPECTED DEFECT, pinned: short entry deducts commission from cash
-        but adds only ``quantity * price`` to ``short_margin_reserved``
-        (PaperBroker.py:335 vs 349). Cash falls by reserve+commission while the
-        position only remembers the reserve, so equity drops by the commission
-        twice over a round trip. Captured as-is.
+        """Short entry reserves ``quantity * price``; commission is a separate outflow.
+
+        Once flagged as a suspected defect; bd ReEquity-37j.21 found it correct.
+        It matches the long entry (commission is paid from cash, never added to
+        cost basis), and a round trip costs exactly two commissions on either
+        side. The behaviour is proved in tests/test_paper_broker_commission_accounting.py.
         """
         broker = PaperBroker(starting_cash=100_000.0, commission_per_order=25.0)
         broker.submit_order(TradeIntent("AAPL", "SELL", 10), last_price=100.0, timestamp=FROZEN_TS)
@@ -663,7 +631,7 @@ class TestPaperBrokerReporting:
             "partial_prices": round(broker.mark_to_market_value({"AAPL": 150.0}), 6),
             "all_prices": round(broker.mark_to_market_value({"AAPL": 150.0, "MSFT": 180.0}), 6),
             "unknown_symbol_ignored": round(broker.mark_to_market_value({"NVDA": 1.0}), 6),
-            "lowercase_key_ignored": round(broker.mark_to_market_value({"aapl": 150.0}), 6),
+            "lowercase_key_normalized": round(broker.mark_to_market_value({"aapl": 150.0}), 6),
         })
 
     def test_mark_to_market_ignores_flat_positions(self, golden):

@@ -28,13 +28,13 @@ The dashboard is read-only. It does not migrate tables, insert rows, update rows
 Start Dash from a PowerShell session where PostgreSQL environment variables are set:
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
 .\scripts\set_postgres_env.ps1
 
 cd ".\Live"
 
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
+$PY = "<venv>\Scripts\python.exe"
 & $PY ".\app.py"
 ```
 

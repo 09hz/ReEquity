@@ -48,10 +48,10 @@ No broker/order/live-trading behavior added.
 ### Run diagnostic
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\diagnose_auto_lab_engine_map_v21_0.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+& "<venv>\Scripts\python.exe" ".\diagnose_auto_lab_engine_map_v21_0.py" `
+  --repo-root "<repo-root>"
 ```
 
 ### Open markdown report

@@ -134,6 +134,12 @@ PREVIEW_TABLES = {
     "md": "markdown_documents",
 }
 
+# Set in a data_artifacts row's metadata_json once the scanner derived its
+# run_id/strategy_family from the file's payload (bd ReEquity-5ut.13). Rows
+# catalogued before that derivation existed lack it, so the scanner re-reads
+# them once instead of leaving their keys empty until the file is next edited.
+JOIN_KEYS_MARKER = "join_keys_read"
+
 
 def default_data_catalog_paths(live_root: Path) -> dict[str, Path]:
     root = Path(live_root) / "data" / "catalog"
@@ -286,6 +292,12 @@ class DataCatalogStore:
             "artifact_id", "file_path", "artifact_type", "size_bytes",
             "modified_at", "sha256", "source_module", "symbol", "theme",
             "tags_json",
+            # One boolean out of metadata_json, computed in SQL so the column
+            # itself is never read back. json_valid guards rows whose
+            # metadata_json is not JSON: json_extract would fail the SELECT.
+            f"CASE WHEN json_valid(metadata_json) "
+            f"THEN json_extract(metadata_json, '$.{JOIN_KEYS_MARKER}') END "
+            f"AS {JOIN_KEYS_MARKER}",
         )
         with self.session(conn) as conn:
             return {
@@ -299,6 +311,7 @@ class DataCatalogStore:
                     "symbol": row["symbol"] or "",
                     "theme": row["theme"] or "",
                     "tags_json": row["tags_json"] or "[]",
+                    JOIN_KEYS_MARKER: bool(row[JOIN_KEYS_MARKER]),
                 }
                 for row in conn.execute(
                     f"SELECT {','.join(columns)} FROM data_artifacts"

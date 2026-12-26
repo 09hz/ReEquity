@@ -451,7 +451,7 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .newsroom-source-name, .newsroom-result-title { color: var(--ink); font-weight: 700; }
 .newsroom-source-link, .newsroom-result-url { overflow-wrap: anywhere; font-family: var(--mono); font-size: 11px; }
 .newsroom-source-badges { display: flex; flex-wrap: wrap; gap: var(--s1); }
-.newsroom-result-checklist, .newsroom-results-list, .newsroom-brief-preview, .newsroom-checklist, .newsroom-structured-evidence-section { padding: var(--s3); border: 1px solid var(--line); background: var(--surface-2); }
+.newsroom-result-checklist, .newsroom-results-list, .newsroom-brief-preview, .newsroom-checklist { padding: var(--s3); border: 1px solid var(--line); background: var(--surface-2); }
 .newsroom-result-checklist, .newsroom-results-list, .newsroom-checklist { max-height: 360px; overflow: auto; }
 .newsroom-result-selectable { color: var(--ink); cursor: pointer; }
 .newsroom-check-label, .newsroom-result-label { color: var(--ink); }

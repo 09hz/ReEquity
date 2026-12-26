@@ -221,6 +221,23 @@ with `MARKET_DATA_PROVIDER`:
 
 A `tradier` name is recognised and deliberately raises; it is not available.
 
+`yfinance` (pinned in `Live/docs/requirements.txt`) is **not** a
+`MARKET_DATA_PROVIDER` and the quote/chart tabs never use it. It is a bars
+bootstrapper for the Auto Lab backtest runners in
+`Live/services/ai/auto_lab_orchestrator/` (`bootstrap_bars_and_run.py`,
+`universe_runner.py`, `walk_forward_runner.py`). Each runner calls
+`bars_bootstrapper.bootstrap_bars_csv`, which uses local CSV bars when they
+cover the requested window and otherwise downloads bars (daily by default) with `yfinance`
+(imported lazily inside `download_yfinance_to_csv`) and saves them as CSV.
+
+The Auto Lab tab's universe and walk-forward buttons launch those runners as
+subprocesses without `--local-only`, so a run for a symbol without local bars covering
+the window **will** reach out to Yahoo through `yfinance`. There is no UI toggle; pass
+`--local-only` when running a runner from the command line to disable the
+download, or `--yfinance-first` to try it before the local cache. `yfinance` is
+an unofficial scraper, so treat bars it produces as convenience data, not a
+reference source.
+
 IBKR connection parameters are read from `IBKR_HOST`, `IBKR_PORT` and
 `IBKR_CLIENT_ID`. The defaults are `127.0.0.1:4001` (IB Gateway paper), which
 is what a stock install connects to when none of the three is set. Common

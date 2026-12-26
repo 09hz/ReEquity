@@ -64,19 +64,19 @@ Live/services/ai/auto_lab_orchestrator/auto_lab_ui_self_test.py
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v22_0_auto_lab_ui_launcher.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v22_0_auto_lab_ui_launcher.py" `
+  --repo-root "<repo-root>" `
   --run-ui-self-test
 ```
 
 ## Start UI
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\auto_lab_ui_launcher.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\auto_lab_ui_launcher.py" `
   --host 127.0.0.1 `
   --port 8077
 ```

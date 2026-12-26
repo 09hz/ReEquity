@@ -50,10 +50,10 @@ This is diagnostic-only for now. It does not replace the current Analyst prompt 
 ### Apply patch
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\v19_1_connect_legacy_newsroom_to_router_evidence_packet.py" `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+& "<venv>\Scripts\python.exe" ".\v19_1_connect_legacy_newsroom_to_router_evidence_packet.py" `
+  --repo-root "<repo-root>" `
   --run-self-test
 ```
 
@@ -70,9 +70,9 @@ AI Research Tool Router legacy bridge self-test: PASS
 ### Direct self-test
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\Live\services\ai\tool_router\legacy_bridge_self_test.py"
+& "<venv>\Scripts\python.exe" ".\Live\services\ai\tool_router\legacy_bridge_self_test.py"
 ```
 
 ### Restart Dash
@@ -80,9 +80,9 @@ cd "C:\Users\sunny\Documents\GitHub\AlgoTrader"
 ```powershell
 Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
 
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-& "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe" ".\app.py"
+& "<venv>\Scripts\python.exe" ".\app.py"
 ```
 
 ### Newsroom test search/topic
@@ -113,7 +113,7 @@ BLS
 ### Debug checks
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
 Get-Content ".\data\autolab_payload\router_last_legacy_bridge_status.json"
 

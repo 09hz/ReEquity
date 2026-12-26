@@ -115,10 +115,10 @@ No secrets.
 ## Run patch
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\v21_3_first_mutation_retest_loop.py" `
-  --repo-root "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader" `
+& "<venv>\\Scripts\\python.exe" ".\\v21_3_first_mutation_retest_loop.py" `
+  --repo-root "<repo-root>" `
   --run-mutation-smoke
 ```
 
@@ -135,9 +135,9 @@ The mutation smoke is non-blocking unless `--strict-mutation-smoke` is used.
 ## Run mutation loop later
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
+cd "<repo-root>"
 
-& "C:\\Users\\sunny\\Documents\\GitHub\\StockVisualizer\\.venv\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\mutation_retest_loop.py" `
+& "<venv>\\Scripts\\python.exe" ".\\Live\\services\\ai\\auto_lab_orchestrator\\mutation_retest_loop.py" `
   --max-total-runs 20 `
   --max-mutations-per-parent 4
 ```
@@ -145,7 +145,7 @@ cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader"
 ## Inspect latest mutation report
 
 ```powershell
-cd "C:\\Users\\sunny\\Documents\\GitHub\\AlgoTrader\\Live"
+cd "<repo-root>\\Live"
 
 $latest = Get-ChildItem ".\\data\\auto_lab_runs" -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 

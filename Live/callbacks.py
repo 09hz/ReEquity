@@ -1129,36 +1129,30 @@ def register_callbacks(
                 no_update,
             )
 
-        if not job_store or not isinstance(job_store, dict):
-            return (
-                no_update,
-                no_update,
-                no_update,
-                no_update,
-                no_update,
-                no_update,
-                "",
-                True,
-            )
-
-        job_id = str(job_store.get("job_id") or "").strip()
-        if not job_id:
-            return (
-                no_update,
-                "watch-loading-overlay hidden",
-                no_update,
-                no_update,
-                no_update,
-                None,
-                "",
-                True,
-            )
+        # The handle may be missing even though a job is running: the tab was
+        # closed or reloaded mid-load and the worker thread kept going. The
+        # manager is asked what to follow, so a reopened tab reattaches to the
+        # running job instead of leaving it orphaned with its slot held
+        # (bd ReEquity-guc).
+        held = job_store if isinstance(job_store, dict) else {}
+        job_id = str(held.get("job_id") or "").strip()
 
         try:
             from services.replay.range_job_manager import get_replay_range_job_manager
 
             manager = get_replay_range_job_manager()
         except Exception as exc:
+            if not held:
+                return (
+                    no_update,
+                    no_update,
+                    no_update,
+                    no_update,
+                    no_update,
+                    no_update,
+                    "",
+                    True,
+                )
             return (
                 f"Replay range job manager unavailable: {exc}",
                 "watch-loading-overlay hidden",
@@ -1171,10 +1165,10 @@ def register_callbacks(
             )
 
         try:
-            if ctx.triggered_id == "replay-range-cancel":
+            if ctx.triggered_id == "replay-range-cancel" and job_id:
                 snapshot = manager.cancel(job_id)
             else:
-                snapshot = manager.get(job_id)
+                snapshot = manager.job_to_follow(job_id)
         except Exception as exc:
             return (
                 f"Replay range job error: {exc}",
@@ -1188,8 +1182,20 @@ def register_callbacks(
             )
 
         if snapshot is None:
+            if not held:
+                # Nothing held and nothing running: the idle state.
+                return (
+                    no_update,
+                    no_update,
+                    no_update,
+                    no_update,
+                    no_update,
+                    no_update,
+                    "",
+                    True,
+                )
             return (
-                "Replay range job was not found.",
+                "Replay range job was not found." if job_id else no_update,
                 "watch-loading-overlay hidden",
                 no_update,
                 no_update,
@@ -1270,14 +1276,18 @@ def register_callbacks(
                 True,
             )
 
-        if snapshot.status == "failed":
+        if snapshot.done:
+            # Every other terminal status -- failed, timed_out -- ends here.
+            # Matching only "failed" left a timed-out job polled forever with
+            # its handle kept and the cancel button live.
             try:
                 manager.cleanup_finished(max_age_seconds=0)
             except Exception:
                 pass
 
+            outcome = "timed out" if snapshot.status == "timed_out" else "failed"
             return (
-                f"Replay range load failed: {snapshot.error or snapshot.message}",
+                f"Replay range load {outcome}: {snapshot.error or snapshot.message}",
                 "watch-loading-overlay hidden",
                 no_update,
                 no_update,
@@ -1287,6 +1297,8 @@ def register_callbacks(
                 True,
             )
 
+        # Unreachable while JobStatus is queued/running plus TERMINAL_STATUSES;
+        # kept so an unknown status keeps polling instead of raising.
         return (
             f"Replay range job status: {snapshot.status}",
             no_update,
@@ -2421,7 +2433,12 @@ def register_callbacks(
         has not created the loaded state yet.
         """
         if active_tab != "dashboard":
-            return no_update, no_update, no_update, no_update
+            # The quote strip quotes the Markets screen and nothing refreshes
+            # it anywhere else, so clear it on leaving rather than leave a
+            # frozen "LIVE" quote in the top bar (bd ReEquity-5yb). Only on
+            # the screen change: ticks elsewhere send nothing.
+            strip = "" if ctx.triggered_id == "main-tabs" else no_update
+            return strip, no_update, no_update, no_update
 
         try:
             trigger_id = ctx.triggered_id

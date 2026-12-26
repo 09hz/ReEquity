@@ -23,9 +23,9 @@ That worked safely, but it required a second Dash server. v24.8.3 converts the Q
 - Main app runs with one command:
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
+$PY = "<venv>\Scripts\python.exe"
 
 & $PY ".\app.py"
 ```

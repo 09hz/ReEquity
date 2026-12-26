@@ -7,12 +7,12 @@ It is a bridge for files produced before every module is fully patched to call `
 ## Dry run
 
 ```powershell
-cd "C:\Users\sunny\Documents\GitHub\AlgoTrader\Live"
+cd "<repo-root>\Live"
 
-$PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
+$PY = "<venv>\Scripts\python.exe"
 
 & $PY -m services.artifacts.route_existing_outputs `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --dry-run `
   --limit 50
 ```
@@ -21,7 +21,7 @@ $PY = "C:\Users\sunny\Documents\GitHub\StockVisualizer\.venv\Scripts\python.exe"
 
 ```powershell
 & $PY -m services.artifacts.route_existing_outputs `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --no-ingest
 ```
 
@@ -31,14 +31,14 @@ Start Dash or PowerShell with PostgreSQL credentials available, then run:
 
 ```powershell
 & $PY -m services.artifacts.route_existing_outputs `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader"
+  --repo-root "<repo-root>"
 ```
 
 ## Route only recent files
 
 ```powershell
 & $PY -m services.artifacts.route_existing_outputs `
-  --repo-root "C:\Users\sunny\Documents\GitHub\AlgoTrader" `
+  --repo-root "<repo-root>" `
   --since-minutes 120
 ```
 

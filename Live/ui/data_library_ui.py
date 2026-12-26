@@ -53,10 +53,17 @@ def build_data_library_layout():
             # #data-library-status.
             dcc.Store(id="data-library-scan-job-store", storage_type="memory"),
             dcc.Store(id="data-library-catalog-refresh-trigger", storage_type="memory"),
+            # Starts enabled on purpose (bd ReEquity-guc): the first tick asks
+            # the scan manager whether a scan is already running -- one started
+            # before this tab was reloaded or reopened -- and reattaches to it.
+            # With nothing running the poll disables itself on that tick. The
+            # job store stays memory-backed: the manager, not the browser, is
+            # the record of what is running, and a finished scan needs nothing
+            # collected beyond the table reload that happens on load anyway.
             dcc.Interval(
                 id="data-library-scan-poll",
                 interval=1000,
-                disabled=True,
+                disabled=False,
             ),
             html.Div(
                 className="data-library-header",

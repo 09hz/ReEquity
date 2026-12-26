@@ -44,23 +44,6 @@ EXPECTED_TABS = {
     "experiments": "Experiments",
 }
 
-# Callbacks registered against components that are NOT in the layout can never
-# fire, and suppress_callback_exceptions=True hides that completely at runtime.
-#
-# This set is EMPTY and must stay empty. It began as a 19-id ratchet:
-#   - 7 ids (charts-*, quotes-*) were leftovers from a Charts tab replaced by
-#     Settings and a Quotes tab replaced by Newsroom; their callbacks were
-#     deleted from Live/callbacks.py.
-#   - 12 ids (autolab-*) were the Research Autolab panel, stripped from the
-#     rendered tree by an import-time monkey-patch in ui/newsroom_ui.py while
-#     its callbacks stayed wired. The owner chose to RESTORE the panel, so the
-#     monkey-patch was deleted and the panel renders normally.
-# Both groups are resolved (bd ReEquity-0ih.8).
-#
-# If a change makes this test fail, fix the wiring — do not add ids here.
-KNOWN_ORPHANS: set[str] = set()
-
-
 @pytest.fixture(scope="module")
 def app_module(app_module):
     """Pass through the session-scoped ``app_module`` fixture in tests/conftest.py.
@@ -179,73 +162,14 @@ class TestLayoutIntegrity:
         missing = sorted(required - ids)
         assert not missing, f"core shell ids missing: {missing}"
 
-    def test_callback_targets_exist_in_layout(self, app_module):
-        """Every callback output/input/state must resolve to a real component.
-
-        suppress_callback_exceptions=True hides these at runtime, so a callback
-        wired to an id that is not in the layout fails silently forever. This is
-        exactly the defect shape found in the dead quant_dashboard modules,
-        which target `quant-dashboard-refresh` while the live tab renders
-        `quant-dashboard-native-refresh`.
-
-        Uses Dash's structured callback_map entries (Output objects and
-        input/state dicts) rather than parsing the mangled callback key string.
-        Pattern-matching (dict) ids are skipped — they resolve dynamically.
-
-        KNOWN_ORPHANS below is a RATCHET, not an excuse: these 3 groups of
-        already-broken wiring are enumerated explicitly with their bead id so
-        that any NEW orphan fails this test. Do not add to this list to make a
-        change pass — shrink it. See bd ReEquity-0ih.8.
-        """
-        ids = set(_ids(app_module.app.layout))
-        callback_map = getattr(app_module.app, "callback_map", {}) or {}
-        assert callback_map, "no callbacks registered at all — registration failed"
-
-        missing: dict[str, set[str]] = {"output": set(), "input": set(), "state": set()}
-
-        for entry in callback_map.values():
-            # `output` is a bare Output for single-output callbacks and a list
-            # for multi-output ones. Normalise before iterating.
-            outputs = entry.get("output")
-            if outputs is None:
-                outputs = []
-            elif not isinstance(outputs, (list, tuple)):
-                outputs = [outputs]
-
-            for out in outputs:
-                cid = getattr(out, "component_id", None)
-                if isinstance(cid, str) and cid not in ids:
-                    missing["output"].add(cid)
-            for key, bucket in (("inputs", "input"), ("state", "state")):
-                for dep in entry.get(key) or []:
-                    cid = dep.get("id") if isinstance(dep, dict) else None
-                    if isinstance(cid, str) and cid not in ids:
-                        missing[bucket].add(cid)
-
-        new_orphans = {
-            kind: sorted(cids - KNOWN_ORPHANS)
-            for kind, cids in missing.items()
-            if cids - KNOWN_ORPHANS
-        }
-        assert not new_orphans, (
-            "NEW callbacks reference component ids absent from the layout: "
-            f"{new_orphans}. Either add the component to the layout or do not "
-            "register the callback. Do not add these to KNOWN_ORPHANS."
-        )
-
-    def test_known_orphans_are_still_orphaned(self, app_module):
-        """Fails when a KNOWN_ORPHANS entry gets fixed, so the list shrinks.
-
-        Without this, the ratchet above rots: a repaired id would sit in
-        KNOWN_ORPHANS forever, silently excusing itself and any future
-        regression that reuses the same id.
-        """
-        ids = set(_ids(app_module.app.layout))
-        resolved = sorted(KNOWN_ORPHANS & ids)
-        assert not resolved, (
-            f"these ids are no longer orphaned: {resolved}. Remove them from "
-            "KNOWN_ORPHANS in this file (bd ReEquity-0ih.8)."
-        )
+    # MOVED (bd ReEquity-3dy): test_callback_targets_exist_in_layout and
+    # test_known_orphans_are_still_orphaned, with their empty KNOWN_ORPHANS
+    # ratchet, now live in tests/test_layout_ids_match_callback_ids.py, which
+    # holds the id contract in BOTH directions. Two tests for one concept is a
+    # bug here (AGENTS.md rule 6), and this copy was wrong on pattern-matching
+    # ids: Dash stores a wildcard Input/State id as a JSON string, which this
+    # test compared as a plain id and would have reported as missing, while it
+    # silently skipped dict Output ids and walked only `children`.
 
     def test_callback_count_is_plausible(self, app_module):
         """A floor on registration, so a swallowed exception cannot pass silently.
@@ -314,6 +238,7 @@ def test_startup_health_covers_the_known_subsystems(app_module):
         "DATA LIBRARY",
         "QUANT DASHBOARD",
         "RESEARCH LOOP CONTROLS",
+        "LEAVE GUARD",
     }
 
     missing = expected - recorded

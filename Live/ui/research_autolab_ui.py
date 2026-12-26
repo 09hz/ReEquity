@@ -105,7 +105,6 @@ def build_research_autolab_panel(*args, **kwargs):
                 ],
             ),
             html.Div(
-                id="autolab-safety-status",
                 className="research-autolab-safety",
                 children="Simulation-only. Results are research artifacts, not trade instructions.",
             ),
