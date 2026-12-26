@@ -297,7 +297,6 @@ app.layout = html.Div(
                 "nonce": 0,
             },
         ),
-        dcc.Store(id="zoom-state", data={}),
         dcc.Store(id="active-symbol", data=DEFAULT_SYMBOL),
         dcc.Store(id="load-status", data="Ready"),
         dcc.Store(
