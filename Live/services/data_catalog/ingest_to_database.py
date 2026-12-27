@@ -8,9 +8,9 @@ from .database_ingestion import ingest_catalog_to_database
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Ingest cataloged JSON and CSV artifacts into SQLite or PostgreSQL.")
+    parser = argparse.ArgumentParser(description="Ingest cataloged JSON and CSV artifacts into the SQLite research database.")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
-    parser.add_argument("--backend", choices=["sqlite", "postgres"], default=None)
+    parser.add_argument("--backend", choices=["sqlite"], default=None)
     parser.add_argument("--max-json-bytes", type=int, default=5 * 1024 * 1024)
     parser.add_argument("--max-csv-rows", type=int, default=5000)
     parser.add_argument("--limit", type=int, default=None)
@@ -23,7 +23,7 @@ def main() -> int:
         max_csv_rows=args.max_csv_rows,
         limit=args.limit,
     )
-    print("v24.0 database ingestion complete:")
+    print("Database ingestion complete:")
     print(json.dumps(summary.__dict__, indent=2, sort_keys=True))
     print("Research/simulation only. No broker calls, order placement, file moves, or file deletes.")
     return 0 if summary.status == "PASS" else 1

@@ -43,9 +43,9 @@ def isolated_db_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the catalog location depend only on repo_root.
 
     ``load_database_config`` prefers ALGOTRADER_SQLITE_DB_PATH over the
-    repo-relative default, and ALGOTRADER_DB_BACKEND can flip the backend to
-    postgres. Either would silently aim these tests at something other than the
-    tmp_path repo we are asserting about.
+    repo-relative default, which would silently aim these tests at something
+    other than the tmp_path repo we are asserting about. The other two
+    variables are no longer read; clearing them keeps ambient shells inert.
     """
     monkeypatch.delenv("ALGOTRADER_SQLITE_DB_PATH", raising=False)
     monkeypatch.delenv("ALGOTRADER_DB_BACKEND", raising=False)

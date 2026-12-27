@@ -3,7 +3,6 @@ from __future__ import annotations
 from dash import Input, Output, State, dcc, html, no_update
 
 from .data_library_queries import get_artifact_preview, load_catalog_view
-from .postgres_status_callbacks import register_postgres_status_callbacks
 from .scan_job_manager import (
     CatalogScanRequest,
     get_catalog_scan_job_manager,
@@ -230,29 +229,3 @@ def register_data_library_callbacks(app) -> None:
             return get_artifact_preview(artifact_id=str(artifact_id))
         except Exception as exc:
             return f"Preview failed:\n\n```text\n{exc}\n```"
-
-    # Registered here, inside the sentinel guard above, so it cannot run twice.
-    register_postgres_status_callbacks(app)
-
-
-# The v24.1 PostgreSQL Status Callback integration block was DELETED here
-# (bd ReEquity-68o.3). It rebound register_data_library_callbacks to a wrapper
-# that called the original and then registered the Postgres callbacks - one of
-# four stacked wrappers around one panel, and a module-level rebinding of a
-# public name, so an importer could not tell which function it was calling.
-#
-# Checked and NOT a bug, recorded so the next reader does not re-derive it:
-# the wrapper called the Postgres registration unconditionally, past the
-# original's early return, but register_postgres_status_callbacks carries its
-# own sentinel (postgres_status_callbacks.py:120, set at :208), so a second
-# call was already a no-op. Verified by calling it twice against the old code:
-# 3 callbacks both times, no DuplicateCallback. The call now sits inside this
-# function's guard, which makes that safety local and visible instead of
-# depending on a sentinel two modules away.
-#
-# The try/except was not protecting an optional dependency: psycopg is imported
-# lazily inside the service functions, so this import cannot fail on a
-# SQLite-only install. It only converted a real error into a printed line while
-# leaving the Data Library callbacks registered and the Postgres panel inert -
-# a dead panel in a healthy-looking app. Failures now surface through
-# STARTUP_HEALTH.guard in app.py.

@@ -268,15 +268,16 @@ IBKR references: [market-data subscriptions](https://www.interactivebrokers.com/
 
 ## Persistence
 
-- **SQLite is the default and requires no server.** Default path
-  `Live/data/catalog/data_catalog.sqlite` (`Live/services/database/config.py:99-101`),
+- **SQLite is the database and requires no server.** Default path
+  `Live/data/catalog/data_catalog.sqlite` (`Live/services/database/config.py:51-53`),
   overridable with `ALGOTRADER_SQLITE_DB_PATH`.
-- **PostgreSQL is optional.** Install `psycopg[binary]` and set the variables in
-  `.env.example` (`ALGOTRADER_DB_BACKEND=postgres`, host, port, name, user,
-  schema, password) or `ALGOTRADER_DATABASE_URL`. Nothing in the product requires
-  it. PowerShell helpers: `scripts/setup_postgres.ps1`,
-  `scripts/set_postgres_env.ps1`, `scripts/check_postgres.ps1`.
-- Schema migrations run against either backend (`Live/services/database/`).
+- **SQLite is the only database backend.** PostgreSQL support was removed by
+  owner decision 2026-12-26 (bd ReEquity-vn8).
+- Schema migrations live in `Live/services/database/` and
+  `Live/services/quant_schema/`. Catalog artifacts can be ingested into the
+  research database from the command line:
+  `python -m services.data_catalog.ingest_to_database --repo-root <repo-root>`
+  (run from `Live/`).
 - The research schema (`Live/services/quant_schema/`) owns seven tables, listed
   once in `migrations.py` as `QUANT_TABLES`: `symbols`, `experiment_runs`,
   `strategy_runs`, `backtest_runs`, `walk_forward_runs`, `universe_runs` and
@@ -320,12 +321,11 @@ Generated data, caches, exports and local environments are omitted.
 
 ```text
 ReEquity/
-|-- .env.example                 # Optional PostgreSQL environment template
 |-- pyproject.toml               # pytest/coverage/pyright config; no [project] table
 |-- requirements-dev.txt         # Test dependencies
 |-- README.md
 |-- AGENTS.md                    # Contributor and agent rules
-|-- scripts/                     # PostgreSQL setup/status PowerShell helpers
+|-- scripts/                     # Lint ratchet and catalog maintenance scripts
 |-- tests/                       # The pytest suite
 |-- docs/                        # Design notes and the historical patch log
 `-- Live/
@@ -360,7 +360,7 @@ ReEquity/
     |   |-- market_data/         # Provider factory, IBKR and CSV providers
     |   |-- market_calendar/     # Trading-session helpers
     |   |-- data_catalog/        # Artifact scanning, catalog, preview, ingestion
-    |   |-- database/            # SQLite/PostgreSQL backends and migrations
+    |   |-- database/            # SQLite connection and migrations
     |   |-- quant_schema/        # Typed experiment persistence
     |   |-- quant_dashboard/     # Dashboard queries, callbacks, UI
     |   |-- artifacts/           # Artifact registry and writers

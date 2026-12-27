@@ -1,8 +1,8 @@
 {
  "_totals": {
-  "ruff": 125,
-  "ruff-format": 295,
-  "mypy": 233
+  "ruff": 123,
+  "ruff-format": 291,
+  "mypy": 232
  },
  "ruff": {
   "Live/app.py": {
@@ -90,12 +90,6 @@
    "B010": 1
   },
   "Live/services/data_catalog/data_library_self_test.py": {
-   "F401": 1
-  },
-  "Live/services/data_catalog/postgres_setup_service.py": {
-   "F401": 1
-  },
-  "Live/services/data_catalog/postgres_status_callbacks.py": {
    "F401": 1
   },
   "Live/services/jobs/leave_guard.py": {
@@ -219,6 +213,15 @@
    "unformatted": 1
   },
   "Live/callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/callbacks_common.py": {
+   "unformatted": 1
+  },
+  "Live/callbacks_paper.py": {
+   "unformatted": 1
+  },
+  "Live/callbacks_strategy.py": {
    "unformatted": 1
   },
   "Live/core/BackTestEngine.py": {
@@ -486,21 +489,6 @@
    "unformatted": 1
   },
   "Live/services/data_catalog/migrations.py": {
-   "unformatted": 1
-  },
-  "Live/services/data_catalog/postgres_provision.py": {
-   "unformatted": 1
-  },
-  "Live/services/data_catalog/postgres_setup_service.py": {
-   "unformatted": 1
-  },
-  "Live/services/data_catalog/postgres_status_callbacks.py": {
-   "unformatted": 1
-  },
-  "Live/services/data_catalog/postgres_status_service.py": {
-   "unformatted": 1
-  },
-  "Live/services/data_catalog/postgres_status_ui.py": {
    "unformatted": 1
   },
   "Live/services/data_catalog/scan_job_manager.py": {
@@ -890,9 +878,6 @@
   "tests/test_data_catalog_self_tests_are_safe.py": {
    "unformatted": 1
   },
-  "tests/test_data_library_panel_is_declared.py": {
-   "unformatted": 1
-  },
   "tests/test_database_status_probes_do_not_create_database.py": {
    "unformatted": 1
   },
@@ -993,9 +978,6 @@
    "unformatted": 1
   },
   "tests/test_paper_broker_starting_cash_baseline.py": {
-   "unformatted": 1
-  },
-  "tests/test_postgres_credential_handling.py": {
    "unformatted": 1
   },
   "tests/test_quant_dashboard_and_research_loop_controls.py": {
@@ -1196,9 +1178,6 @@
   },
   "Live/services/config/env_loader.py": {
    "arg-type": 1
-  },
-  "Live/services/data_catalog/postgres_status_callbacks.py": {
-   "assignment": 1
   },
   "Live/services/data_catalog/scanner.py": {
    "arg-type": 3,

@@ -5,13 +5,13 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 import json
-import os
 import traceback
 
 # ONE definition, owned by the module that creates the tables. This was a
 # second copy of the same list; two lists for one concept is AGENTS.md rule 6,
 # and they would drift the moment a table was added or dropped — which is
 # exactly what bd ReEquity-e9s.1 did.
+from services.database.config import require_sqlite
 from services.quant_schema.migrations import QUANT_TABLES
 
 SECTION_SPECS = {
@@ -45,19 +45,9 @@ def find_repo_root(start: str | Path | None = None) -> Path:
             return c.parent
     return p
 
-def _preferred_backend(value: str | None = None) -> str:
-    val = (value or "").strip().lower()
-    if val in {"sqlite", "postgres"}:
-        return val
-    env_backend = os.environ.get("ALGOTRADER_DB_BACKEND", "").strip().lower()
-    return "postgres" if env_backend in {"postgres", "postgresql"} else "sqlite"
-
 def _connect(repo_root: Path, backend: str):
+    from services.database.backend import connect_database
     from services.database.config import load_database_config
-    try:
-        from services.database.backend import connect_database
-    except Exception:
-        from services.database.connections import connect_database  # type: ignore
     # read_only=True: this module is a screen loader and must never create the
     # database it reads. sqlite3.connect(path) creates an empty file when the
     # path is absent, which planted a zero-byte data_catalog.sqlite on every
@@ -118,7 +108,7 @@ def _lift_evaluation_source(row: dict[str, Any]) -> None:
     if row.get("evaluation_source"):
         return
     metrics = row.get("metrics_json")
-    if isinstance(metrics, (str, bytes)):  # SQLite returns text; PostgreSQL JSONB a dict
+    if isinstance(metrics, (str, bytes)):  # SQLite stores JSON as text
         try:
             metrics = json.loads(metrics)
         except ValueError:
@@ -167,9 +157,7 @@ def _select_rows(conn: Any, table: str, *, order_by: str | None, limit: int) -> 
             return [], f"{table}: {type(second_exc).__name__}: {second_exc}; ordered_query_error={type(first_exc).__name__}: {first_exc}"
 
 def _sqlite_catalog_path(repo_root: Path, backend: str) -> Path | None:
-    """The SQLite file this call would read, or None for non-SQLite backends."""
-    if backend != "sqlite":
-        return None
+    """The SQLite file this call would read, or None if it cannot be resolved."""
     try:
         from services.database.config import load_database_config
 
@@ -181,7 +169,7 @@ def _sqlite_catalog_path(repo_root: Path, backend: str) -> Path | None:
 
 def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | None = None, limit: int = 10) -> QuantDashboardPayload:
     root = find_repo_root(repo_root)
-    selected_backend = _preferred_backend(backend)
+    selected_backend = require_sqlite(backend)
     limit = max(1, min(int(limit or 10), 100))
     errors: list[str] = []
     # Seeded as MISSING rather than 0: if the connection fails outright we must

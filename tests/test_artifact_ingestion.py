@@ -1,10 +1,9 @@
 """Tests for artifact_writer ingestion on the default SQLite backend.
 
-bd ReEquity-5ut.1. `ingest_to_db` passed `backend="postgres"` unconditionally to
-`load_database_config`, overriding both `ALGOTRADER_DB_BACKEND` and the sqlite
-default. On a stock install with no PostgreSQL running, `connect_db` raised, so
-nothing was ever ingested and the retry queue could never drain — even though
-every SQL statement in the function already had a SQLite branch.
+bd ReEquity-5ut.1. `ingest_to_db` used to force a separate database server
+backend, overriding the sqlite default. On a stock install with no server
+running, `connect_db` raised, so nothing was ever ingested and the retry queue
+could never drain. SQLite is now the only backend (bd ReEquity-vn8).
 
 These tests drive the real public entry point, `save_json(..., ingest=True)`,
 which writes the artifact and then calls `ingest_to_db`.
@@ -29,16 +28,13 @@ pytestmark = pytest.mark.smoke
 def fake_repo(tmp_path, monkeypatch):
     (tmp_path / "Live").mkdir()
     (tmp_path / "Live" / "app.py").write_text("# marker for repo_root()\n")
-    # Make sure no ambient operator config leaks in and selects postgres.
+    # Make sure no ambient operator config leaks in.
     monkeypatch.setenv("ALGOTRADER_DB_BACKEND", "sqlite")
     monkeypatch.delenv("ALGOTRADER_DATABASE_URL", raising=False)
     monkeypatch.delenv("ALGOTRADER_DB_PASSWORD", raising=False)
     # Ingestion is ON by default (bd ReEquity-5ut.12) but conftest.py sets
     # ALGOTRADER_ARTIFACT_DB_INGEST=0 for the whole suite so no test writes into
     # the real catalog. Re-enable it here, against this tmp_path repo root.
-    # Note: it must be the CURRENT variable — the deprecated
-    # ALGOTRADER_ARTIFACT_POSTGRES_INGEST alias is checked second and so loses
-    # to conftest's value.
     monkeypatch.setenv("ALGOTRADER_ARTIFACT_DB_INGEST", "1")
     return tmp_path
 
@@ -58,8 +54,8 @@ def _save(fake_repo, run_id, rows=None):
 
 
 class TestIngestionOnSqliteDefault:
-    def test_ingest_succeeds_without_postgres(self, fake_repo):
-        """The regression: this could not succeed before, postgres was forced."""
+    def test_ingest_succeeds_on_the_sqlite_default(self, fake_repo):
+        """The regression: this could not succeed while a server was forced."""
         result = _save(fake_repo, "T-1", [{"symbol": "AAA"}])
         assert result.artifact_id, "no artifact was written at all"
         assert result.db_status == "ingested", (
@@ -84,10 +80,10 @@ class TestIngestionOnSqliteDefault:
         assert rows, "ingestion reported success but wrote no row"
         assert any(r["artifact_id"] == result.artifact_id for r in rows)
 
-    def test_the_recorded_backend_is_sqlite_not_postgres(self, fake_repo):
+    def test_the_recorded_backend_is_sqlite(self, fake_repo):
         """The stored backend must reflect reality.
 
-        A row claiming ingested_backend='postgres' while sitting in a SQLite
+        A row claiming any other ingested_backend while sitting in a SQLite
         file is exactly the kind of untrue record that makes the two artifact
         registries impossible to reconcile.
         """
@@ -125,9 +121,9 @@ class TestIngestIsOnByDefaultForLocalFirst:
     """bd ReEquity-5ut.12 — decided: ReEquity stays a local-first tool.
 
     Ingestion is ON by default and works on the SQLite default, so the Data
-    Library fills up on a stock install with no PostgreSQL anywhere.
+    Library fills up on a stock install with no database server anywhere.
 
-    These tests replaced an earlier set that pinned the old postgres-only
+    These tests replaced an earlier set that pinned the old server-only
     behaviour and were written to fail loudly when this decision was made.
     """
 
@@ -165,12 +161,16 @@ class TestIngestIsOnByDefaultForLocalFirst:
         assert result.db_status == "skipped"
         assert result.artifact_id, "opting out of DB ingest must still write the file"
 
-    def test_deprecated_alias_still_honoured(self, tmp_path, monkeypatch):
-        """Existing setups using the old POSTGRES-named var must keep working."""
+    def test_removed_server_era_alias_is_ignored(self, tmp_path, monkeypatch):
+        """bd ReEquity-vn8 removed the server-era alias of the kill switch.
+
+        This replaces a test that pinned the alias as honoured; the owner
+        decision removed it, so only ALGOTRADER_ARTIFACT_DB_INGEST opts out.
+        """
         result = self._repo(
             tmp_path, monkeypatch, ALGOTRADER_ARTIFACT_POSTGRES_INGEST="0"
         )
-        assert result.db_status == "skipped"
+        assert result.db_status == "ingested", f"{result.db_status}: {result.db_error}"
 
     def test_explicit_call_site_false_always_wins(self, tmp_path, monkeypatch):
         (tmp_path / "Live").mkdir()
@@ -209,15 +209,21 @@ class TestNoHardcodedBackend:
                 continue
             assert 'backend="postgres"' not in stripped, (
                 f"artifact_writer.py:{lineno} forces a backend again: {stripped}\n"
-                "Let load_database_config resolve ALGOTRADER_DB_BACKEND or default "
-                "to sqlite. See bd ReEquity-5ut.1."
+                "Let load_database_config default to sqlite. See bd ReEquity-5ut.1."
             )
 
-    def test_operator_env_still_selects_the_backend(self, fake_repo, monkeypatch):
-        """Respecting the default must not mean ignoring explicit config."""
+    def test_non_sqlite_backend_is_rejected(self, fake_repo):
+        """SQLite is the only backend (bd ReEquity-vn8).
+
+        This replaces a test that pinned ALGOTRADER_DB_BACKEND selecting a
+        server backend. That selection was removed by owner decision; a stale
+        request for another backend must fail loudly rather than be honoured
+        or silently redirected.
+        """
         from services.database.config import load_database_config
 
-        monkeypatch.setenv("ALGOTRADER_DB_BACKEND", "postgres")
-        assert load_database_config(repo_root=str(fake_repo)).backend == "postgres"
-        monkeypatch.setenv("ALGOTRADER_DB_BACKEND", "sqlite")
-        assert load_database_config(repo_root=str(fake_repo)).backend == "sqlite"
+        cfg = load_database_config(repo_root=str(fake_repo))
+        assert cfg.sqlite_path.endswith("data_catalog.sqlite")
+        assert load_database_config(repo_root=str(fake_repo), backend="sqlite") == cfg
+        with pytest.raises(ValueError, match="SQLite only"):
+            load_database_config(repo_root=str(fake_repo), backend="mysql")

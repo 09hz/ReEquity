@@ -97,7 +97,7 @@ def test_a_requested_cancel_is_visible_while_the_day_in_flight_finishes(tmp_path
 
 
 def test_the_watch_poll_stops_offering_cancel_once_it_was_pressed(tmp_path) -> None:
-    from callbacks import _replay_job_cancel_pending_view
+    from callbacks_common import _replay_job_cancel_pending_view
 
     provider, _service, manager, job = _start(tmp_path)
     try:
