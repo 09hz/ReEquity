@@ -4,24 +4,11 @@ from dataclasses import dataclass, field, asdict
 from datetime import datetime
 import json
 import math
-import re
 from typing import Any, Iterable, Optional
 
 import pandas as pd
 
-
-_SECRET_PATTERNS = [
-    re.compile(r"(?i)(api[_-]?key|access[_-]?token|secret|password|bearer)\s*[:=]\s*['\"]?[^'\"\s,}]+"),
-    re.compile(r"(?i)authorization\s*[:=]\s*bearer\s+[A-Za-z0-9._\-]+"),
-]
-
-
-def redact_secrets(text: Any) -> str:
-    """Return text with obvious secrets redacted before AI/export use."""
-    value = "" if text is None else str(text)
-    for pattern in _SECRET_PATTERNS:
-        value = pattern.sub(lambda m: m.group(0).split("=", 1)[0].split(":", 1)[0] + "=[REDACTED]", value)
-    return value
+from services.net.redaction import redact_text_secrets
 
 
 def _safe_float(value: Any) -> Optional[float]:
@@ -51,16 +38,16 @@ def _clean_mapping(data: Any) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key, value in data.items():
         if isinstance(value, (str, int, float, bool)) or value is None:
-            out[str(key)] = redact_secrets(value) if isinstance(value, str) else value
+            out[str(key)] = redact_text_secrets(value) if isinstance(value, str) else value
         elif isinstance(value, dict):
             out[str(key)] = _clean_mapping(value)
         elif isinstance(value, list):
             out[str(key)] = [
-                _clean_mapping(item) if isinstance(item, dict) else redact_secrets(item)
+                _clean_mapping(item) if isinstance(item, dict) else redact_text_secrets(item)
                 for item in value[:50]
             ]
         else:
-            out[str(key)] = redact_secrets(value)
+            out[str(key)] = redact_text_secrets(value)
     return out
 
 
@@ -173,23 +160,23 @@ class StrategyRuntimeContext:
             lines.append("")
             lines.append("### Messages")
             for message in self.backtest.messages:
-                lines.append(f"- {redact_secrets(message)}")
+                lines.append(f"- {redact_text_secrets(message)}")
         lines.append("")
         lines.append("## Validation Messages")
         if self.validation_messages:
             for message in self.validation_messages:
-                lines.append(f"- {redact_secrets(message)}")
+                lines.append(f"- {redact_text_secrets(message)}")
         else:
             lines.append("- none")
         lines.append("")
         lines.append("## Strategy Script")
         lines.append("```text")
-        lines.append(redact_secrets(self.strategy_text).strip() or "# no strategy text")
+        lines.append(redact_text_secrets(self.strategy_text).strip() or "# no strategy text")
         lines.append("```")
         if self.user_question:
             lines.append("")
             lines.append("## User Question")
-            lines.append(redact_secrets(self.user_question))
+            lines.append(redact_text_secrets(self.user_question))
         return "\n".join(lines).strip() + "\n"
 
     def to_ai_context(self, *, max_strategy_chars: int = 12000) -> str:
@@ -199,7 +186,7 @@ class StrategyRuntimeContext:
         Keep this compact. The AI does not need the full raw bar dataframe by default.
         """
         clone = self.to_dict()
-        strategy_text = redact_secrets(clone.get("strategy_text", ""))
+        strategy_text = redact_text_secrets(clone.get("strategy_text", ""))
         if len(strategy_text) > max_strategy_chars:
             strategy_text = strategy_text[:max_strategy_chars] + "\n...[TRUNCATED]"
         clone["strategy_text"] = strategy_text
@@ -219,7 +206,7 @@ class StrategyRuntimeContext:
             timeframe=str(data.get("timeframe", "") or ""),
             start=str(data.get("start", "") or ""),
             end=str(data.get("end", "") or ""),
-            strategy_text=redact_secrets(data.get("strategy_text", "")),
+            strategy_text=redact_text_secrets(data.get("strategy_text", "")),
             strategy_chars=_safe_int(data.get("strategy_chars")) or len(str(data.get("strategy_text", "") or "")),
             initial_cash=_safe_float(data.get("initial_cash")),
             quantity=_safe_float(data.get("quantity")),
@@ -227,8 +214,8 @@ class StrategyRuntimeContext:
             slippage=_safe_float(data.get("slippage")),
             bars=BarSummary(**_filter_dataclass_kwargs(BarSummary, bars_data)),
             backtest=BacktestRuntimeState(**_filter_dataclass_kwargs(BacktestRuntimeState, backtest_data)),
-            validation_messages=[redact_secrets(x) for x in data.get("validation_messages", []) if x is not None][:100],
-            user_question=redact_secrets(data.get("user_question", "")),
+            validation_messages=[redact_text_secrets(x) for x in data.get("validation_messages", []) if x is not None][:100],
+            user_question=redact_text_secrets(data.get("user_question", "")),
             metadata=_clean_mapping(data.get("metadata", {})),
             created_at=str(data.get("created_at") or datetime.now().isoformat(timespec="seconds")),
         )
@@ -348,7 +335,7 @@ def build_strategy_runtime_context(
     auto_run_performed: bool = False,
     metadata: Optional[dict[str, Any]] = None,
 ) -> StrategyRuntimeContext:
-    clean_strategy = redact_secrets(strategy_text)
+    clean_strategy = redact_text_secrets(strategy_text)
     return StrategyRuntimeContext(
         symbol=str(symbol or "").upper().strip(),
         timeframe=str(timeframe or "").strip(),
@@ -367,10 +354,10 @@ def build_strategy_runtime_context(
             auto_run_performed=bool(auto_run_performed),
             status=str(backtest_status or ("completed" if backtest_has_run else "not_run")),
             summary=_clean_mapping(backtest_summary or {}),
-            messages=[redact_secrets(x) for x in (backtest_messages or []) if x is not None][:100],
+            messages=[redact_text_secrets(x) for x in (backtest_messages or []) if x is not None][:100],
         ),
-        validation_messages=[redact_secrets(x) for x in (validation_messages or []) if x is not None][:100],
-        user_question=redact_secrets(user_question),
+        validation_messages=[redact_text_secrets(x) for x in (validation_messages or []) if x is not None][:100],
+        user_question=redact_text_secrets(user_question),
         metadata=_clean_mapping(metadata or {}),
     )
 
