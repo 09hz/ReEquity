@@ -15,7 +15,7 @@ The quant research schema adds typed tables for faster research queries and dash
 - `model_candidates`
 - `data_quality_events`
 
-## Migrate SQLite fallback
+## Migrate
 
 ```powershell
 cd "<repo-root>\Live"
@@ -28,22 +28,11 @@ $PY = "<venv>\Scripts\python.exe"
   --migrate
 ```
 
-## Migrate PostgreSQL
-
-Use the Data Library browser setup flow or set environment variables, then run:
-
-```powershell
-& $PY -m services.quant_schema.status `
-  --repo-root "<repo-root>" `
-  --backend postgres `
-  --migrate
-```
-
 ## Example query
 
 ```sql
 SELECT symbol, strategy_name, sharpe, max_drawdown, win_rate, created_at
-FROM algotrader.backtest_runs
+FROM backtest_runs
 WHERE symbol = 'NVDA'
 ORDER BY sharpe DESC
 LIMIT 25;

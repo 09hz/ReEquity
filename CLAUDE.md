@@ -123,9 +123,8 @@ Intended dependency direction is `ui → services → core`. It holds in `core/`
 component construction and callback bodies for the Quant Dashboard.
 
 Persistence is two stores: filesystem artifacts under `Live/data/` (gitignored)
-and a relational database (SQLite default at
-`Live/data/catalog/data_catalog.sqlite`; PostgreSQL optional via
-`ALGOTRADER_DB_*`).
+and a SQLite database at `Live/data/catalog/data_catalog.sqlite` (the only
+backend since bd ReEquity-vn8).
 
 Full detail for agents: the project vault, an out-of-repo note store that the
 agents working on this repository maintain (start at its `README.md`, then

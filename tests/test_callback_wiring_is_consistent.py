@@ -34,12 +34,14 @@ from test_layout_ids_match_callback_ids import _components, _key, _matches, _par
 
 pytestmark = pytest.mark.smoke
 
-# 63 server callbacks + 2 clientside callbacks (the watch loading overlay and
+# 60 server callbacks + 2 clientside callbacks (the watch loading overlay and
 # the leave guard). Changing this number is a deliberate act: if you added or
 # deleted a callback on purpose, update it together with the golden record. If
 # you were moving callbacks between modules (bd ReEquity-37j.4), a changed
 # count means a registration was lost or doubled on the way.
-EXPECTED_CALLBACK_COUNT = 63
+# 63 -> 62: the Data Library PostgreSQL status callback was deleted with all
+# PostgreSQL support (bd ReEquity-vn8).
+EXPECTED_CALLBACK_COUNT = 62
 
 # Wiring the dropped Auto Lab self-test checked by source-text substring
 # (bd ReEquity-37j.7). Held here as behaviour against the registered callbacks:

@@ -5,7 +5,6 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 import json
 import math
-import os
 from pathlib import Path
 import re
 from typing import Any
@@ -258,30 +257,16 @@ def _repo_root(start: str | Path | None = None) -> Path:
     return p
 
 
-def _select_backend(preferred: str | None = None) -> str:
-    if preferred in {"sqlite", "postgres"}:
-        return preferred
-    env_backend = os.environ.get("ALGOTRADER_DB_BACKEND", "").lower().strip()
-    has_secret = bool(os.environ.get("ALGOTRADER_DB_PASSWORD") or os.environ.get("ALGOTRADER_DATABASE_URL"))
-    if env_backend in {"postgres", "postgresql"} and has_secret:
-        return "postgres"
-    return "sqlite"
-
-
 @contextmanager
 def _db_connect(repo: Path, backend: str):
     """Open the configured database and migrate the quant schema.
 
-    The database backend returns a context manager. Earlier v24.5/v24.6 code
-    tried to migrate before entering that context, which could prevent typed
-    rows from being written. This wrapper keeps connection lifecycle correct
-    for SQLite fallback and optional PostgreSQL.
+    connect_database returns a context manager. Earlier code tried to migrate
+    before entering that context, which could prevent typed rows from being
+    written; migrating inside it keeps the connection lifecycle correct.
     """
+    from services.database.backend import connect_database
     from services.database.config import load_database_config
-    try:
-        from services.database.backend import connect_database
-    except Exception:
-        from services.database.connections import connect_database  # type: ignore
     from services.quant_schema.migrations import migrate_quant_schema
 
     config = load_database_config(repo_root=str(repo), backend=backend)
@@ -338,7 +323,9 @@ def _capture_research_result_impl(
         )
 
         typed_rows: dict[str, str] = {}
-        backend = _select_backend(preferred_backend)
+        from services.database.config import require_sqlite
+
+        backend = require_sqlite(preferred_backend)
 
         try:
             from services.quant_schema.repository import (

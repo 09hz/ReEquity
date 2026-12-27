@@ -17,7 +17,7 @@ $PY = "<venv>\Scripts\python.exe"
   --limit 50
 ```
 
-## Route without PostgreSQL ingestion
+## Route without database ingestion
 
 ```powershell
 & $PY -m services.artifacts.route_existing_outputs `
@@ -25,9 +25,9 @@ $PY = "<venv>\Scripts\python.exe"
   --no-ingest
 ```
 
-## Route and ingest into PostgreSQL
+## Route and ingest into the SQLite research database
 
-Start Dash or PowerShell with PostgreSQL credentials available, then run:
+Ingestion is on by default (`ALGOTRADER_ARTIFACT_DB_INGEST=0` opts out):
 
 ```powershell
 & $PY -m services.artifacts.route_existing_outputs `

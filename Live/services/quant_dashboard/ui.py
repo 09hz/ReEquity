@@ -26,7 +26,6 @@ returns and never writes. Keep it that way (bd ReEquity-8ez).
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -91,12 +90,6 @@ def find_repo_root() -> Path:
         if parent.name.lower() == "live" and (parent / "app.py").exists():
             return parent.parent
     return here.parent.parent
-
-
-def default_backend() -> str:
-    """Backend preselected in the dropdown, from ``ALGOTRADER_DB_BACKEND``."""
-    backend = os.environ.get("ALGOTRADER_DB_BACKEND", "sqlite").strip().lower()
-    return backend if backend in {"sqlite", "postgres"} else "sqlite"
 
 
 def format_cell(value: Any) -> str:
@@ -323,12 +316,11 @@ def build_quant_dashboard_layout(extra_panels: Iterable[Any] = ()) -> Any:
                     html.Label("Backend"),
                     dcc.Dropdown(
                         id="quant-dashboard-native-backend",
-                        value=default_backend(),
+                        value="sqlite",
                         searchable=False,
                         clearable=False,
                         options=[
-                            {"label": "SQLite fallback", "value": "sqlite"},
-                            {"label": "PostgreSQL", "value": "postgres"},
+                            {"label": "SQLite", "value": "sqlite"},
                         ],
                         className="dropdownInteriorValueBlack",
                     ),

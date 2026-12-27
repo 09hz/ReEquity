@@ -1,4 +1,4 @@
-"""Optional database backend for ReEquity research data.
+"""SQLite research database for ReEquity.
 
 Research/simulation only. No broker integration or order execution.
 """

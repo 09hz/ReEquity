@@ -32,15 +32,15 @@ def _count(db, table: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check AlgoTrader database backend status.")
+    parser = argparse.ArgumentParser(description="Check the SQLite research database status.")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
-    parser.add_argument("--backend", choices=["sqlite", "postgres"], default=None)
+    parser.add_argument("--backend", choices=["sqlite"], default=None)
     parser.add_argument("--migrate", action="store_true")
     args = parser.parse_args()
 
     repo = _repo_root(args.repo_root)
     config = load_database_config(repo_root=repo, backend=args.backend)
-    print("AlgoTrader database config:")
+    print("Research database config:")
     for key, value in masked_database_config(config).items():
         print(f"- {key}: {value}")
 

@@ -142,31 +142,6 @@
     "state": []
   },
   {
-    "callback": "_v24_1_2_postgres_status",
-    "inputs": [
-      "data-library-pg-check-btn.n_clicks",
-      "data-library-pg-test-typed-btn.n_clicks",
-      "data-library-pg-ingest-btn.n_clicks"
-    ],
-    "outputs": [
-      "data-library-pg-setup-output.children",
-      "data-library-pg-status-output.children",
-      "data-library-pg-table-counts.children",
-      "data-library-pg-last-run.children",
-      "data-library-pg-skipped-summary.children"
-    ],
-    "state": [
-      "data-library-pg-host.value",
-      "data-library-pg-port.value",
-      "data-library-pg-database.value",
-      "data-library-pg-schema.value",
-      "data-library-pg-app-user.value",
-      "data-library-pg-app-password.value",
-      "data-library-pg-max-json-bytes.value",
-      "data-library-pg-max-csv-rows.value"
-    ]
-  },
-  {
     "callback": "_watch_live_guard",
     "inputs": [
       "ui-interval.n_intervals"

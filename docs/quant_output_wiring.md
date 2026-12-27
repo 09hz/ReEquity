@@ -33,21 +33,6 @@ $PY = "<venv>\Scripts\python.exe"
   --limit 25
 ```
 
-## Promote to PostgreSQL
-
-Set PostgreSQL env vars first:
-
-```powershell
-cd "<repo-root>"
-.\scripts\set_postgres_env.ps1
-cd ".\Live"
-
-& $PY -m services.quant_schema.promote_artifacts `
-  --repo-root "<repo-root>" `
-  --backend postgres `
-  --limit 100
-```
-
 ## Runtime hooks
 
 The patch adds a guarded app startup block that calls:

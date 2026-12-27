@@ -23,14 +23,6 @@ QUANT_TABLES = [
 ]
 
 
-def _backend(db: Any) -> str:
-    return str(getattr(db, "backend", "sqlite")).lower()
-
-
-def _is_postgres(db: Any) -> bool:
-    return _backend(db) in {"postgres", "postgresql"}
-
-
 def _cursor(db: Any):
     return db.cursor() if hasattr(db, "cursor") else db.conn.cursor()
 
@@ -50,32 +42,17 @@ def _execute(db: Any, sql: str) -> None:
         cur.close()
 
 
-def _types(db: Any) -> dict[str, str]:
-    if _is_postgres(db):
-        return {
-            "json": "JSONB",
-            "ts": "TIMESTAMPTZ",
-            "bool": "BOOLEAN",
-            "int": "BIGINT",
-            "real": "DOUBLE PRECISION",
-        }
-    return {
-        "json": "TEXT",
-        "ts": "TEXT",
-        "bool": "INTEGER",
-        "int": "INTEGER",
-        "real": "REAL",
-    }
+#: SQLite column types for the logical kinds used below. JSON and timestamps
+#: are stored as TEXT; booleans as INTEGER 0/1.
+json_t = "TEXT"
+ts_t = "TEXT"
+bool_t = "INTEGER"
+int_t = "INTEGER"
+real_t = "REAL"
 
 
-def _required_columns(db: Any) -> dict[str, dict[str, str]]:
+def _required_columns() -> dict[str, dict[str, str]]:
     """Return additive column definitions for canonical Quant Schema tables."""
-    t = _types(db)
-    json_t = t["json"]
-    ts_t = t["ts"]
-    bool_t = t["bool"]
-    int_t = t["int"]
-    real_t = t["real"]
 
     return {
         "symbols": {
@@ -195,21 +172,6 @@ def _required_columns(db: Any) -> dict[str, dict[str, str]]:
 def _column_names(db: Any, table: str) -> set[str]:
     cur = _cursor(db)
     try:
-        if _is_postgres(db):
-            cur.execute(
-                """
-                SELECT column_name
-                FROM information_schema.columns
-                WHERE table_schema = current_schema() AND table_name = %s
-                """,
-                (table,),
-            )
-            rows = cur.fetchall()
-            return {
-                str(row.get("column_name") if isinstance(row, dict) else row[0])
-                for row in rows
-            }
-
         cur.execute(f'PRAGMA table_info("{table}")')
         rows = cur.fetchall()
         names: set[str] = set()
@@ -224,7 +186,7 @@ def _column_names(db: Any, table: str) -> set[str]:
 
 
 def _upgrade_legacy_tables(db: Any) -> None:
-    for table, columns in _required_columns(db).items():
+    for table, columns in _required_columns().items():
         existing = _column_names(db, table)
         for column, column_type in columns.items():
             if column in existing:
@@ -251,14 +213,9 @@ def _backfill_legacy_experiment_runs(db: Any) -> None:
             )
 
 
-def _statements(db: Any) -> list[str]:
-    t = _types(db)
-    json_t = t["json"]
-    ts_t = t["ts"]
-    bool_t = t["bool"]
-    int_t = t["int"]
-    real_t = t["real"]
-
+def _statements(db: Any = None) -> list[str]:
+    # The DDL is SQLite-only and no longer depends on the connection; ``db`` is
+    # optional and ignored (tests pass a connection to inspect the DDL).
     return [
         f"""
         CREATE TABLE IF NOT EXISTS symbols (
@@ -402,7 +359,7 @@ def _statements(db: Any) -> list[str]:
 
 
 def migrate_quant_schema(db: Any) -> None:
-    statements = _statements(db)
+    statements = _statements()
     table_statements = [statement for statement in statements if "CREATE TABLE" in statement.upper()]
     index_statements = [
         statement

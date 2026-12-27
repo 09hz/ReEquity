@@ -32,12 +32,10 @@ requests==2.34.2
 pyarrow==26.0.1
 fastparquet==2026.11.0
 
-# --- Optional extras, installed by hand when needed -------------------------
-#
-# PostgreSQL backend (SQLite is the default and needs nothing):
-#   .venv/bin/python -m pip install "psycopg[binary]"
-#
 # --- Removed -----------------------------------------------------------------
+#
+# psycopg: the optional PostgreSQL backend was removed 2026-12-26; SQLite is
+# the only database backend. (bd ReEquity-vn8)
 #
 # lightweight-charts: removed 2026-11-27. It was declared here but NO module
 # imported it — verified by grepping Live/ for the import, not just the name.

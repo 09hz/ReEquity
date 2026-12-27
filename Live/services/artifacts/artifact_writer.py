@@ -150,26 +150,17 @@ def should_ingest(ingest: bool | None) -> bool:
     2. ``ALGOTRADER_ARTIFACT_DB_INGEST`` if set — the opt-OUT kill switch.
     3. Otherwise: enabled.
 
-    This used to be postgres-only: with no env vars set it returned True only
-    when the backend was postgres or a postgres password/URL was present. On a
-    stock install every artifact was written to disk and then skipped with
-    ``database_ingest_not_enabled``, so the db_* catalog tables stayed empty and
-    the Data Library had nothing to show — even though every SQL statement in
-    ``ingest_to_db`` already had a complete SQLite branch and migrations.py
-    defined the SQLite DDL for all five tables. Someone wrote full SQLite
-    support and left the gate closed. See bd ReEquity-5ut.12.
-
-    ``ALGOTRADER_ARTIFACT_POSTGRES_INGEST`` is still honoured as a deprecated
-    alias so existing setups keep working.
+    This used to be off unless a separate database server was configured, so
+    on a stock install every artifact was written to disk and then skipped with
+    ``database_ingest_not_enabled`` and the db_* catalog tables stayed empty.
+    See bd ReEquity-5ut.12.
     """
     if ingest is False:
         return False
 
-    truthy = {"1", "true", "yes", "on"}
-    for var in ("ALGOTRADER_ARTIFACT_DB_INGEST", "ALGOTRADER_ARTIFACT_POSTGRES_INGEST"):
-        flag = os.environ.get(var)
-        if flag is not None:
-            return flag.lower().strip() in truthy
+    flag = os.environ.get("ALGOTRADER_ARTIFACT_DB_INGEST")
+    if flag is not None:
+        return flag.lower().strip() in {"1", "true", "yes", "on"}
 
     return True
 
@@ -184,11 +175,8 @@ def make_path(root: Path, module: str, artifact_type: str, ext: str, symbol=None
 
 
 def db_parts():
+    from services.database.backend import connect_database
     from services.database.config import load_database_config
-    try:
-        from services.database.backend import connect_database
-    except Exception:
-        from services.database.connections import connect_database  # type: ignore
     from services.database.migrations import migrate_database
     return load_database_config, connect_database, migrate_database
 
@@ -208,10 +196,6 @@ def rollback(db):
         return None
 
 
-def backend(db) -> str:
-    return str(getattr(db, "backend", "postgres")).lower()
-
-
 def exe(db, sql: str, params=()):
     c = cur(db)
     try:
@@ -221,18 +205,10 @@ def exe(db, sql: str, params=()):
 
 
 def upsert_db_meta(db, r: ArtifactResult, status: str, reason: str | None):
-    if backend(db) == "postgres":
-        sql = """INSERT INTO db_ingested_artifacts
-        (artifact_id,source_path,artifact_type,extension,sha256,size_bytes,ingested_backend,ingested_at,status,skip_reason)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-        ON CONFLICT (artifact_id) DO UPDATE SET source_path=EXCLUDED.source_path,artifact_type=EXCLUDED.artifact_type,
-        extension=EXCLUDED.extension,sha256=EXCLUDED.sha256,size_bytes=EXCLUDED.size_bytes,ingested_backend=EXCLUDED.ingested_backend,
-        ingested_at=EXCLUDED.ingested_at,status=EXCLUDED.status,skip_reason=EXCLUDED.skip_reason"""
-    else:
-        sql = """INSERT OR REPLACE INTO db_ingested_artifacts
-        (artifact_id,source_path,artifact_type,extension,sha256,size_bytes,ingested_backend,ingested_at,status,skip_reason)
-        VALUES (?,?,?,?,?,?,?,?,?,?)"""
-    exe(db, sql, (r.artifact_id, r.path, r.artifact_type, r.extension, r.sha256, r.size_bytes, backend(db), utc_now(), status, reason))
+    sql = """INSERT OR REPLACE INTO db_ingested_artifacts
+    (artifact_id,source_path,artifact_type,extension,sha256,size_bytes,ingested_backend,ingested_at,status,skip_reason)
+    VALUES (?,?,?,?,?,?,?,?,?,?)"""
+    exe(db, sql, (r.artifact_id, r.path, r.artifact_type, r.extension, r.sha256, r.size_bytes, "sqlite", utc_now(), status, reason))
 
 
 def ingest_to_db(r: ArtifactResult, root: str | Path | None = None, max_json_bytes: int | None = None, max_csv_rows: int | None = None) -> ArtifactResult:
@@ -240,15 +216,6 @@ def ingest_to_db(r: ArtifactResult, root: str | Path | None = None, max_json_byt
     max_json_bytes = int(max_json_bytes or os.environ.get("ALGOTRADER_MAX_JSON_BYTES") or 5 * 1024 * 1024)
     max_csv_rows = int(max_csv_rows or os.environ.get("ALGOTRADER_MAX_CSV_ROWS") or 5000)
     load_config, connect_db, migrate_db = db_parts()
-    # Resolve the backend normally: explicit ALGOTRADER_DB_BACKEND, else the
-    # sqlite default. This used to pass backend="postgres" unconditionally,
-    # which overrode the operator's configuration AND the sqlite default, so on
-    # a stock install (no PostgreSQL running) connect_db raised, no artifact was
-    # ever ingested, and the retry queue could never drain.
-    #
-    # The hardcode was never needed: every statement below already branches on
-    # backend(db) == "postgres" and has a SQLite counterpart. See bd
-    # ReEquity-5ut.1.
     cfg = load_config(repo_root=str(rootp))
     with connect_db(cfg) as db:
         migrate_db(db)
@@ -258,12 +225,7 @@ def ingest_to_db(r: ArtifactResult, root: str | Path | None = None, max_json_byt
             if ext == "json" and r.size_bytes <= max_json_bytes:
                 payload = json.loads(path.read_text(encoding="utf-8", errors="replace"))
                 txt = dumps(payload, sort_keys=True)
-                if backend(db) == "postgres":
-                    sql = """INSERT INTO db_json_payloads VALUES (%s,%s,%s::jsonb,%s,%s,%s)
-                    ON CONFLICT (artifact_id) DO UPDATE SET source_path=EXCLUDED.source_path,payload_json=EXCLUDED.payload_json,
-                    payload_size_bytes=EXCLUDED.payload_size_bytes,root_type=EXCLUDED.root_type,ingested_at=EXCLUDED.ingested_at"""
-                else:
-                    sql = "INSERT OR REPLACE INTO db_json_payloads VALUES (?,?,?,?,?,?)"
+                sql = "INSERT OR REPLACE INTO db_json_payloads VALUES (?,?,?,?,?,?)"
                 exe(db, sql, (r.artifact_id, r.path, txt, len(txt.encode()), type(payload).__name__, utc_now()))
                 upsert_db_meta(db, r, "ingested", None)
                 r.db_status, r.db_error = "ingested", None
@@ -276,17 +238,9 @@ def ingest_to_db(r: ArtifactResult, root: str | Path | None = None, max_json_byt
                         total += 1
                         if len(rows) < max_csv_rows:
                             rows.append({str(k): v for k, v in row.items()})
-                if backend(db) == "postgres":
-                    exe(db, "DELETE FROM db_csv_rows WHERE artifact_id=%s", (r.artifact_id,))
-                    row_sql = "INSERT INTO db_csv_rows VALUES (%s,%s,%s::jsonb,%s)"
-                    ds_sql = """INSERT INTO db_csv_datasets VALUES (%s,%s,%s,%s::jsonb,%s,%s,%s,%s)
-                    ON CONFLICT (artifact_id) DO UPDATE SET source_path=EXCLUDED.source_path,delimiter=EXCLUDED.delimiter,
-                    header_json=EXCLUDED.header_json,row_count_total=EXCLUDED.row_count_total,rows_ingested=EXCLUDED.rows_ingested,
-                    truncated=EXCLUDED.truncated,ingested_at=EXCLUDED.ingested_at"""
-                else:
-                    exe(db, "DELETE FROM db_csv_rows WHERE artifact_id=?", (r.artifact_id,))
-                    row_sql = "INSERT OR REPLACE INTO db_csv_rows VALUES (?,?,?,?)"
-                    ds_sql = "INSERT OR REPLACE INTO db_csv_datasets VALUES (?,?,?,?,?,?,?,?)"
+                exe(db, "DELETE FROM db_csv_rows WHERE artifact_id=?", (r.artifact_id,))
+                row_sql = "INSERT OR REPLACE INTO db_csv_rows VALUES (?,?,?,?)"
+                ds_sql = "INSERT OR REPLACE INTO db_csv_datasets VALUES (?,?,?,?,?,?,?,?)"
                 for i, row in enumerate(rows, 1):
                     exe(db, row_sql, (r.artifact_id, i, dumps(row), utc_now()))
                 exe(db, ds_sql, (r.artifact_id, r.path, ",", dumps(headers), total, len(rows), len(rows) < total, utc_now()))
