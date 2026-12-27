@@ -230,11 +230,8 @@ def _data_quality_dataset_name(evaluation_source: Any) -> str:
 
 
 def _db_imports():
+    from services.database.backend import connect_database
     from services.database.config import load_database_config
-    try:
-        from services.database.backend import connect_database
-    except Exception:
-        from services.database.connections import connect_database  # type: ignore
     from services.quant_schema.migrations import migrate_quant_schema
     return load_database_config, connect_database, migrate_quant_schema
 
@@ -258,7 +255,7 @@ def _db_imports():
 # "inserted" while carrying almost none of its join keys. Its stated
 # justification — legacy tables lacking the typed columns — is handled properly
 # by migrate_quant_schema -> _upgrade_legacy_tables (migrations.py:415), which
-# ALTER TABLEs the missing columns in for every backend before any insert.
+# ALTER TABLEs the missing columns in before any insert.
 #
 # Persistence now goes through the typed helpers. Do not reintroduce SQL here:
 # tests/test_research_loop_persistence.py fails on any INSERT statement outside
@@ -287,8 +284,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
     ``_insert_compatible``'s column-aliasing defence is not reimplemented here.
     It justified itself against legacy tables missing the typed columns, and
     ``migrate_quant_schema`` -> ``_upgrade_legacy_tables``
-    (migrations.py:415) now ALTER TABLEs those columns in for every backend,
-    before any insert below runs.
+    now ALTER TABLEs those columns in before any insert below runs.
     """
     try:
         load_database_config, connect_database, migrate_quant_schema = _db_imports()
@@ -527,7 +523,7 @@ def main() -> int:
     parser.add_argument("--min-trades", type=int, default=10)
     parser.add_argument("--max-drawdown-limit", type=float, default=-0.20)
     parser.add_argument("--min-sharpe", type=float, default=0.25)
-    parser.add_argument("--backend", choices=["sqlite", "postgres"], default="sqlite")
+    parser.add_argument("--backend", choices=["sqlite"], default="sqlite")
     parser.add_argument("--timeframe", type=str, default="1d")
     parser.add_argument("--evaluation-mode", choices=["proxy", "hybrid_safe", "real_required"], default="hybrid_safe")
     args = parser.parse_args()

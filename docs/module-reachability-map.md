@@ -108,7 +108,8 @@ the runtime coverage walk before any verdict:
 - `services.artifacts.retry_pending_ingestion`
 - `services.artifacts.route_existing_outputs`
 - `services.data_catalog.ingest_to_database`
-- `services.data_catalog.postgres_provision`
+- `services.data_catalog.postgres_provision` -- since deleted with all PostgreSQL
+  support, owner decision 2026-12-26 (bd ReEquity-vn8)
 - `services.exports_service` (+ `context_loader`, `export_manager`,
   `report_writer`) -- since deleted, owner decision 2026-12-26 (bd ReEquity-j32)
 - `services.market_data.provider_health`

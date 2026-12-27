@@ -39,7 +39,7 @@ DEFAULT_SYMBOLS = ["AMD", "NVDA", "SMH"]
 # to proxy scoring with only an "unknown_evaluation_mode" warning.
 EVALUATION_MODES = ("proxy", "hybrid_safe", "real_required")
 
-BACKENDS = ("sqlite", "postgres")
+BACKENDS = ("sqlite",)
 
 
 def parse_symbols(value: Any) -> list[str]:
@@ -110,8 +110,7 @@ def build_research_loop_panel() -> Any:
                         clearable=False,
                         searchable=False,
                         options=[
-                            {"label": "SQLite fallback", "value": "sqlite"},
-                            {"label": "PostgreSQL", "value": "postgres"},
+                            {"label": "SQLite", "value": "sqlite"},
                         ],
                         className="dropdownInteriorValueBlack",
                     ),

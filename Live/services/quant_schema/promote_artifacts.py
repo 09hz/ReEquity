@@ -137,7 +137,7 @@ def promote_managed_artifacts(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Promote managed artifacts into typed quant schema.")
     parser.add_argument("--repo-root", type=Path, default=None)
-    parser.add_argument("--backend", choices=["sqlite", "postgres"], default=None)
+    parser.add_argument("--backend", choices=["sqlite"], default=None)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

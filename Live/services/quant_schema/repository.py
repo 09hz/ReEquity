@@ -10,14 +10,6 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _backend(db: Any) -> str:
-    return str(getattr(db, "backend", "sqlite")).lower()
-
-
-def _is_postgres(db: Any) -> bool:
-    return _backend(db) in {"postgres", "postgresql"}
-
-
 def _cursor(db: Any):
     return db.cursor() if hasattr(db, "cursor") else db.conn.cursor()
 
@@ -61,14 +53,13 @@ def upsert_symbol(
 ) -> str:
     symbol = symbol.upper().strip()
     now = utc_now()
-    mark, json_mark = ("%s", "%s::jsonb") if _is_postgres(db) else ("?", "?")
     # A missing name or exchange keeps what is stored: the reference file is
     # optional, and its absence on a later run is not news about the symbol.
     # created_at is left out of the update so it records the first sighting.
-    sql = f"""
+    sql = """
         INSERT INTO symbols
             (symbol, name, asset_type, exchange, currency, sector, industry, active, metadata_json, created_at, updated_at)
-        VALUES ({mark},{mark},{mark},{mark},{mark},{mark},{mark},{mark},{json_mark},{mark},{mark})
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT (symbol) DO UPDATE SET
             name=COALESCE(EXCLUDED.name, symbols.name),
             asset_type=EXCLUDED.asset_type,
@@ -102,18 +93,11 @@ def insert_experiment_run(
 ) -> str:
     experiment_id = experiment_id or _id("exp")
     now = utc_now()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO experiment_runs
-            (experiment_id, module, experiment_name, status, started_at, finished_at, config_json, notes, artifact_id, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO experiment_runs
-            (experiment_id, module, experiment_name, status, started_at, finished_at, config_json, notes, artifact_id, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?)
-        """
+    sql = """
+    INSERT INTO experiment_runs
+        (experiment_id, module, experiment_name, status, started_at, finished_at, config_json, notes, artifact_id, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)
+    """
     _execute(db, sql, (experiment_id, module, experiment_name, status, started_at or now, finished_at, _json(config), notes, artifact_id, now))
     if commit:
         _commit(db)
@@ -140,20 +124,12 @@ def insert_strategy_run(
     now = created_at or utc_now()
     if symbol:
         symbol = symbol.upper().strip()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO strategy_runs
-            (strategy_run_id, experiment_id, artifact_id, strategy_name, strategy_family, symbol, timeframe,
-             parameters_json, signal_count, status, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO strategy_runs
-            (strategy_run_id, experiment_id, artifact_id, strategy_name, strategy_family, symbol, timeframe,
-             parameters_json, signal_count, status, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)
-        """
+    sql = """
+    INSERT INTO strategy_runs
+        (strategy_run_id, experiment_id, artifact_id, strategy_name, strategy_family, symbol, timeframe,
+         parameters_json, signal_count, status, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    """
     _execute(db, sql, (strategy_run_id, experiment_id, artifact_id, strategy_name, strategy_family, symbol, timeframe, _json(parameters), signal_count, status, now))
     if commit:
         _commit(db)
@@ -193,22 +169,13 @@ def insert_backtest_run(
     backtest_run_id = backtest_run_id or _id("bt")
     now = created_at or utc_now()
     symbol = symbol.upper().strip()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO backtest_runs
-            (backtest_run_id, strategy_run_id, experiment_id, artifact_id, symbol, strategy_name, timeframe,
-             start_date, end_date, initial_capital, ending_capital, total_return, cagr, sharpe, sortino,
-             max_drawdown, win_rate, profit_factor, trade_count, turnover, fees, slippage, status, metrics_json, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO backtest_runs
-            (backtest_run_id, strategy_run_id, experiment_id, artifact_id, symbol, strategy_name, timeframe,
-             start_date, end_date, initial_capital, ending_capital, total_return, cagr, sharpe, sortino,
-             max_drawdown, win_rate, profit_factor, trade_count, turnover, fees, slippage, status, metrics_json, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        """
+    sql = """
+    INSERT INTO backtest_runs
+        (backtest_run_id, strategy_run_id, experiment_id, artifact_id, symbol, strategy_name, timeframe,
+         start_date, end_date, initial_capital, ending_capital, total_return, cagr, sharpe, sortino,
+         max_drawdown, win_rate, profit_factor, trade_count, turnover, fees, slippage, status, metrics_json, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    """
     _execute(db, sql, (backtest_run_id, strategy_run_id, experiment_id, artifact_id, symbol, strategy_name, timeframe, start_date, end_date, initial_capital, ending_capital, total_return, cagr, sharpe, sortino, max_drawdown, win_rate, profit_factor, trade_count, turnover, fees, slippage, status, _json(metrics), now))
     if commit:
         _commit(db)
@@ -242,22 +209,13 @@ def insert_walk_forward_run(
     walk_forward_run_id = walk_forward_run_id or _id("wf")
     symbol = symbol.upper().strip()
     now = utc_now()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO walk_forward_runs
-            (walk_forward_run_id, experiment_id, artifact_id, symbol, strategy_name, timeframe, train_start, train_end,
-             test_start, test_end, window_count, avg_sharpe, median_sharpe, avg_return, max_drawdown, pass_rate,
-             stability_score, status, metrics_json, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO walk_forward_runs
-            (walk_forward_run_id, experiment_id, artifact_id, symbol, strategy_name, timeframe, train_start, train_end,
-             test_start, test_end, window_count, avg_sharpe, median_sharpe, avg_return, max_drawdown, pass_rate,
-             stability_score, status, metrics_json, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        """
+    sql = """
+    INSERT INTO walk_forward_runs
+        (walk_forward_run_id, experiment_id, artifact_id, symbol, strategy_name, timeframe, train_start, train_end,
+         test_start, test_end, window_count, avg_sharpe, median_sharpe, avg_return, max_drawdown, pass_rate,
+         stability_score, status, metrics_json, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    """
     _execute(db, sql, (walk_forward_run_id, experiment_id, artifact_id, symbol, strategy_name, timeframe, train_start, train_end, test_start, test_end, window_count, avg_sharpe, median_sharpe, avg_return, max_drawdown, pass_rate, stability_score, status, _json(metrics), now))
     if commit:
         _commit(db)
@@ -281,20 +239,12 @@ def insert_universe_run(
     universe_run_id = universe_run_id or _id("uni")
     symbols = [s.upper().strip() for s in (symbols or [])]
     now = utc_now()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO universe_runs
-            (universe_run_id, experiment_id, artifact_id, universe_name, theme, symbol_count, selected_count,
-             symbols_json, ranking_json, status, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO universe_runs
-            (universe_run_id, experiment_id, artifact_id, universe_name, theme, symbol_count, selected_count,
-             symbols_json, ranking_json, status, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)
-        """
+    sql = """
+    INSERT INTO universe_runs
+        (universe_run_id, experiment_id, artifact_id, universe_name, theme, symbol_count, selected_count,
+         symbols_json, ranking_json, status, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    """
     _execute(db, sql, (universe_run_id, experiment_id, artifact_id, universe_name, theme, len(symbols), selected_count, _json(symbols), _json(ranking or []), status, now))
     if commit:
         _commit(db)
@@ -329,18 +279,11 @@ def insert_data_quality_event(
     if symbol:
         symbol = symbol.upper().strip()
     now = utc_now()
-    if _is_postgres(db):
-        sql = """
-        INSERT INTO data_quality_events
-            (event_id, artifact_id, symbol, dataset_name, severity, event_type, message, details_json, created_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)
-        """
-    else:
-        sql = """
-        INSERT INTO data_quality_events
-            (event_id, artifact_id, symbol, dataset_name, severity, event_type, message, details_json, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?)
-        """
+    sql = """
+    INSERT INTO data_quality_events
+        (event_id, artifact_id, symbol, dataset_name, severity, event_type, message, details_json, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?)
+    """
     _execute(db, sql, (event_id, artifact_id, symbol, dataset_name, severity, event_type, message, _json(details), now))
     if commit:
         _commit(db)

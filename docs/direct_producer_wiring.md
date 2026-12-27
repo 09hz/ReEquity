@@ -31,7 +31,7 @@ Capture uses:
 
 - Artifact Writer
 - Artifact registry
-- optional PostgreSQL artifact ingestion
+- SQLite artifact ingestion (on by default)
 - typed Quant Research Schema
 
 ## Safety

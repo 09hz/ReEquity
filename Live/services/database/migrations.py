@@ -60,68 +60,11 @@ SQLITE_TABLES = [
     )""",
 ]
 
-POSTGRES_TABLES = [
-    """CREATE TABLE IF NOT EXISTS db_ingestion_runs (
-        run_id TEXT PRIMARY KEY,
-        backend TEXT NOT NULL,
-        started_at TIMESTAMPTZ NOT NULL,
-        finished_at TIMESTAMPTZ,
-        status TEXT NOT NULL,
-        source_catalog_path TEXT,
-        max_json_bytes BIGINT,
-        max_csv_rows BIGINT,
-        artifacts_seen BIGINT DEFAULT 0,
-        json_ingested BIGINT DEFAULT 0,
-        csv_datasets_ingested BIGINT DEFAULT 0,
-        csv_rows_ingested BIGINT DEFAULT 0,
-        skipped BIGINT DEFAULT 0,
-        errors BIGINT DEFAULT 0,
-        error_message TEXT
-    )""",
-    """CREATE TABLE IF NOT EXISTS db_ingested_artifacts (
-        artifact_id TEXT PRIMARY KEY,
-        source_path TEXT NOT NULL,
-        artifact_type TEXT,
-        extension TEXT,
-        sha256 TEXT,
-        size_bytes BIGINT,
-        ingested_backend TEXT NOT NULL,
-        ingested_at TIMESTAMPTZ NOT NULL,
-        status TEXT NOT NULL,
-        skip_reason TEXT
-    )""",
-    """CREATE TABLE IF NOT EXISTS db_json_payloads (
-        artifact_id TEXT PRIMARY KEY,
-        source_path TEXT NOT NULL,
-        payload_json JSONB NOT NULL,
-        payload_size_bytes BIGINT NOT NULL,
-        root_type TEXT,
-        ingested_at TIMESTAMPTZ NOT NULL
-    )""",
-    """CREATE TABLE IF NOT EXISTS db_csv_datasets (
-        artifact_id TEXT PRIMARY KEY,
-        source_path TEXT NOT NULL,
-        delimiter TEXT,
-        header_json JSONB,
-        row_count_total BIGINT,
-        rows_ingested BIGINT,
-        truncated BOOLEAN DEFAULT FALSE,
-        ingested_at TIMESTAMPTZ NOT NULL
-    )""",
-    """CREATE TABLE IF NOT EXISTS db_csv_rows (
-        artifact_id TEXT NOT NULL,
-        row_number BIGINT NOT NULL,
-        row_json JSONB NOT NULL,
-        ingested_at TIMESTAMPTZ NOT NULL,
-        PRIMARY KEY (artifact_id, row_number)
-    )""",
-]
-
 
 def migrate_database(db: DatabaseConnection) -> None:
     cur = db.cursor()
     try:
-        for sql in (POSTGRES_TABLES if db.backend == "postgres" else SQLITE_TABLES):
+        for sql in SQLITE_TABLES:
             cur.execute(sql)
         db.commit()
     finally:

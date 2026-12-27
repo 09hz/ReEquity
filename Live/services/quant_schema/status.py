@@ -28,7 +28,7 @@ def _db_imports():
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check/migrate typed quant research schema.")
     parser.add_argument("--repo-root", type=Path, default=None)
-    parser.add_argument("--backend", choices=["sqlite", "postgres"], default=None)
+    parser.add_argument("--backend", choices=["sqlite"], default=None)
     parser.add_argument("--migrate", action="store_true")
     args = parser.parse_args()
 
