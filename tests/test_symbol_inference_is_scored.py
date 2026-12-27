@@ -9,6 +9,7 @@ produced 13 false positives on a 39-path corpus.
 
 ISOLATION: the catalog test runs against a TemporaryDirectory.
 """
+
 from __future__ import annotations
 
 import sqlite3

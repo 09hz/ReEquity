@@ -11,6 +11,7 @@ These tests go through the real path end to end: persist a loop through the
 orchestrator into a throwaway SQLite catalog, read it back with
 ``load_quant_dashboard``, and render the tables the tab renders.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

@@ -1,8 +1,8 @@
 {
  "_totals": {
-  "ruff": 123,
-  "ruff-format": 291,
-  "mypy": 232
+  "ruff": 122,
+  "ruff-format": 288,
+  "mypy": 228
  },
  "ruff": {
   "Live/app.py": {
@@ -123,7 +123,6 @@
    "F401": 1
   },
   "Live/services/research/newsroom_callbacks.py": {
-   "F821": 1,
    "F841": 1
   },
   "Live/services/research/newsroom_evidence_bridge.py": {
@@ -512,16 +511,7 @@
   "Live/services/database/config.py": {
    "unformatted": 1
   },
-  "Live/services/database/migrations.py": {
-   "unformatted": 1
-  },
   "Live/services/database/status.py": {
-   "unformatted": 1
-  },
-  "Live/services/exports_service/export_manager.py": {
-   "unformatted": 1
-  },
-  "Live/services/exports_service/report_writer.py": {
    "unformatted": 1
   },
   "Live/services/jobs/background_job_manager.py": {
@@ -1155,10 +1145,6 @@
   "Live/services/ai/research_aware_advisor.py": {
    "attr-defined": 1
   },
-  "Live/services/ai/strategy_context_callbacks.py": {
-   "assignment": 1,
-   "call-arg": 1
-  },
   "Live/services/artifacts/artifact_writer.py": {
    "var-annotated": 1
   },
@@ -1186,9 +1172,6 @@
    "index": 1,
    "operator": 4,
    "var-annotated": 2
-  },
-  "Live/services/exports_service/export_manager.py": {
-   "arg-type": 1
   },
   "Live/services/jobs/background_job_manager.py": {
    "arg-type": 1
@@ -1224,7 +1207,6 @@
   "Live/services/research/newsroom_callbacks.py": {
    "assignment": 6,
    "misc": 2,
-   "name-defined": 1,
    "no-redef": 2
   },
   "Live/services/research/newsroom_evidence_bridge.py": {
