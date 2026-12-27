@@ -10,6 +10,7 @@ import os
 import traceback
 
 from .bars_adapter import build_engine_bars
+from .drawdown_gate import buy_and_hold_max_drawdown, evaluate_drawdown_gate
 from .models import CandidateEvaluation, ResearchLoopConfig, StrategyCandidate, SymbolBacktestResult
 from .strategy_script_builder import build_strategy_script
 
@@ -540,10 +541,15 @@ def build_evaluation_from_symbol_results(
     avg_win_rate = round(_avg(win_rates), 4)
     avg_profit_factor = round(_avg(profit_factors), 4)
 
+    drawdown_gate, drawdown_reasons = evaluate_drawdown_gate(
+        symbol_results, config.max_drawdown_vs_buy_hold
+    )
+    drawdown_passes = {row["symbol"] for row in drawdown_gate if row["passes"]}
+
     pass_symbols = [
         item.symbol for item in symbol_results
         if item.trade_count >= config.min_trades
-        and item.max_drawdown >= config.max_drawdown_limit
+        and item.symbol in drawdown_passes
         and item.sharpe >= config.min_sharpe
         and item.total_return > 0
     ]
@@ -560,8 +566,7 @@ def build_evaluation_from_symbol_results(
     rejection_reasons: list[str] = []
     if total_trades < config.min_trades:
         rejection_reasons.append("aggregate_too_few_trades")
-    if worst_drawdown < config.max_drawdown_limit:
-        rejection_reasons.append("aggregate_drawdown_limit_breach")
+    rejection_reasons.extend(drawdown_reasons)
     if avg_sharpe < config.min_sharpe:
         rejection_reasons.append("aggregate_low_sharpe")
     if avg_return <= 0:
@@ -596,6 +601,7 @@ def build_evaluation_from_symbol_results(
         "avg_win_rate": avg_win_rate,
         "avg_profit_factor": avg_profit_factor,
         "total_trades": total_trades,
+        "drawdown_gate": drawdown_gate,
         "evaluation_source": evaluation_source,
         "engine_attempts": [attempt.__dict__ for attempt in attempts or []][-8:],
     }
@@ -817,6 +823,9 @@ class SafeBackTestEngineAdapter:
                     "pass",
                     f"{symbol}: {payload.row_count} bars from {payload.note} ({payload.source_path})",
                 )
+                # The drawdown gate's reference, from the very frame the
+                # engine is handed (bd ReEquity-e0i).
+                buy_hold_drawdown = buy_and_hold_max_drawdown(bars_frame)
 
                 built = build_strategy_script(candidate, bar_count=payload.row_count)
                 if not built.supported:
@@ -836,6 +845,7 @@ class SafeBackTestEngineAdapter:
 
                 if status == "ok" and parsed is not None:
                     self._record("two_stage.BackTestEngine", "pass", f"{symbol}: {two_stage_message}")
+                    parsed.buy_hold_max_drawdown = buy_hold_drawdown
                     symbol_results.append(parsed)
                     continue
 
@@ -886,6 +896,7 @@ class SafeBackTestEngineAdapter:
                     self._record("BackTestEngine", "fail", f"{symbol}: no callable produced parseable metrics; last={last_message}")
                     return None, self.attempts
 
+                parsed.buy_hold_max_drawdown = buy_hold_drawdown
                 symbol_results.append(parsed)
 
             if not symbol_results:

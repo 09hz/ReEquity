@@ -117,7 +117,7 @@ def register_research_loop_callbacks(app) -> None:
             max_candidates=max_candidates,
             max_loops=1,
             min_trades=10,
-            max_drawdown_limit=-0.20,
+            max_drawdown_vs_buy_hold=ResearchLoopConfig.max_drawdown_vs_buy_hold,
             min_sharpe=0.25,
             backend=backend,
             mode="simulation_only",

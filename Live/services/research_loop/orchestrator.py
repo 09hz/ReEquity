@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .drawdown_gate import DRAWDOWN_LIMIT_FLOOR
 from .memory_feedback import write_memory_feedback
 from .models import ResearchLoopConfig, ResearchLoopResult, make_id, utc_now_iso
 from .evaluation_pipeline import evaluate_candidate_for_loop
@@ -107,7 +108,11 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("| Gate | Required value |")
     lines.append("| --- | ---: |")
     lines.append(f"| Minimum trades | `{config.get('min_trades')}` |")
-    lines.append(f"| Max drawdown limit | `{config.get('max_drawdown_limit')}` |")
+    lines.append(
+        f"| Max drawdown vs buy-and-hold (max_drawdown_vs_buy_hold) | "
+        f"`>= {config.get('max_drawdown_vs_buy_hold')} x each symbol's own buy-and-hold max DD "
+        f"over the same bars; limit never tighter than {DRAWDOWN_LIMIT_FLOOR}` |"
+    )
     lines.append(f"| Minimum Sharpe | `{config.get('min_sharpe')}` |")
     lines.append("| Universe pass rate | `>= 0.34` |")
     lines.append("| Walk-forward proxy | `avg_sharpe >= min_sharpe * 0.75` |")
@@ -173,12 +178,16 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
         lines.append("")
         lines.append("#### Per-symbol simulated results")
         lines.append("")
-        lines.append("| Symbol | Return | Sharpe | Max DD | Win rate | Trades | Profit factor | Warnings |")
-        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
+        lines.append(
+            "| Symbol | Return | Sharpe | Max DD | B&H max DD | DD limit | Win rate | Trades | "
+            "Profit factor | Warnings |"
+        )
+        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
         for row in symbol_results:
             lines.append(
                 f"| {row.get('symbol')} | {row.get('total_return')} | {row.get('sharpe')} | "
-                f"{row.get('max_drawdown')} | {row.get('win_rate')} | {row.get('trade_count')} | "
+                f"{row.get('max_drawdown')} | {row.get('buy_hold_max_drawdown')} | "
+                f"{row.get('drawdown_limit')} | {row.get('win_rate')} | {row.get('trade_count')} | "
                 f"{row.get('profit_factor')} | {', '.join(row.get('warnings', []))} |"
             )
         lines.append("")
@@ -521,7 +530,13 @@ def main() -> int:
     parser.add_argument("--max-candidates", type=int, default=10)
     parser.add_argument("--max-loops", type=int, default=1)
     parser.add_argument("--min-trades", type=int, default=10)
-    parser.add_argument("--max-drawdown-limit", type=float, default=-0.20)
+    parser.add_argument(
+        "--max-drawdown-vs-buy-hold",
+        type=float,
+        default=ResearchLoopConfig.max_drawdown_vs_buy_hold,
+        help="strategy max drawdown must be no worse than this fraction of each "
+        "symbol's own buy-and-hold max drawdown (bd ReEquity-e0i)",
+    )
     parser.add_argument("--min-sharpe", type=float, default=0.25)
     parser.add_argument("--backend", choices=["sqlite"], default="sqlite")
     parser.add_argument("--timeframe", type=str, default="1d")
@@ -534,7 +549,7 @@ def main() -> int:
         max_candidates=args.max_candidates,
         max_loops=args.max_loops,
         min_trades=args.min_trades,
-        max_drawdown_limit=args.max_drawdown_limit,
+        max_drawdown_vs_buy_hold=args.max_drawdown_vs_buy_hold,
         min_sharpe=args.min_sharpe,
         backend=args.backend,
         timeframe=args.timeframe,

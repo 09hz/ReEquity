@@ -30,7 +30,7 @@ def loop_run(tmp_path):
         max_candidates=10,
         max_loops=1,
         min_trades=10,
-        max_drawdown_limit=-0.20,
+        max_drawdown_vs_buy_hold=0.75,
         min_sharpe=0.25,
         backend="sqlite",
         repo_root=str(repo),
