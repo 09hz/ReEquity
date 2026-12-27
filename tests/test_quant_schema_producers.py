@@ -150,7 +150,7 @@ def test_load_quant_dashboard_marks_missing_tables(tmp_path, monkeypatch):
     db_path.parent.mkdir(parents=True)
     sqlite3.connect(db_path).close()  # a real but entirely empty database
 
-    payload = queries.load_quant_dashboard(repo_root=tmp_path, backend="sqlite")
+    payload = queries.load_quant_dashboard(repo_root=tmp_path)
 
     missing = [t for t, c in payload.counts.items() if c == MISSING_TABLE]
     assert missing, (

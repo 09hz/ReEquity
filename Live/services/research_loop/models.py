@@ -21,9 +21,11 @@ class ResearchLoopConfig:
     max_candidates: int = 10
     max_loops: int = 1
     min_trades: int = 10
-    max_drawdown_limit: float = -0.20
+    # Drawdown gate, relative to each symbol's own buy-and-hold over the same
+    # bars (bd ReEquity-e0i): the strategy's max drawdown must be no worse than
+    # this fraction of buy-and-hold's. See drawdown_gate.py.
+    max_drawdown_vs_buy_hold: float = 0.75
     min_sharpe: float = 0.25
-    backend: str = "sqlite"
     mode: str = "simulation_only"
     evaluation_mode: str = "hybrid_safe"
     timeframe: str = "1d"
@@ -87,6 +89,12 @@ class SymbolBacktestResult:
     profit_factor: float
     data_quality: str
     warnings: list[str] = field(default_factory=list)
+    # The drawdown gate's reference and verdict (bd ReEquity-e0i). The buy-and-
+    # hold drawdown is measured on the same bars the strategy ran on; the
+    # limit is filled in by drawdown_gate.apply_drawdown_gate. None means "not
+    # measured", which the gate treats as a failure, never as a pass.
+    buy_hold_max_drawdown: float | None = None
+    drawdown_limit: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -134,6 +142,12 @@ class ResearchLoopResult:
     finished_at: str
     status: str
     errors: list[str] = field(default_factory=list)
+    # What the run's numbers are (bd ReEquity-1nh): "real" (every candidate
+    # backtested on cached bars), "proxy", "mixed", or "none" (nothing
+    # evaluated). missing_bars_symbols lists symbols with no cached bars; when
+    # it is non-empty the run status is NO_REAL_BARS and there are no survivors.
+    evaluation_basis: str = "unknown"
+    missing_bars_symbols: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -149,4 +163,6 @@ class ResearchLoopResult:
             "finished_at": self.finished_at,
             "status": self.status,
             "errors": list(self.errors),
+            "evaluation_basis": self.evaluation_basis,
+            "missing_bars_symbols": list(self.missing_bars_symbols),
         }

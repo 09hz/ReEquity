@@ -472,7 +472,6 @@
     "callback": "refresh_quant_dashboard",
     "inputs": [
       "quant-dashboard-native-refresh.n_clicks",
-      "quant-dashboard-native-backend.value",
       "quant-dashboard-row-limit.value",
       "quant-dashboard-native-repo-root.data"
     ],
@@ -638,7 +637,6 @@
       "research-loop-theme.value",
       "research-loop-symbols.value",
       "research-loop-max-candidates.value",
-      "research-loop-backend.value",
       "research-loop-evaluation-mode.value",
       "quant-dashboard-native-repo-root.data",
       "quant-dashboard-native-refresh.n_clicks"

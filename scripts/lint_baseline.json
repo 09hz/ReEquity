@@ -1,7 +1,7 @@
 {
  "_totals": {
-  "ruff": 121,
-  "ruff-format": 291,
+  "ruff": 120,
+  "ruff-format": 289,
   "mypy": 228
  },
  "ruff": {
@@ -10,9 +10,6 @@
   },
   "Live/callbacks_replay.py": {
    "W293": 1
-  },
-  "Live/callbacks_watch.py": {
-   "F841": 1
   },
   "Live/core/IndicatorEngine.py": {
    "W292": 1
@@ -518,9 +515,6 @@
   "Live/services/database/backend.py": {
    "unformatted": 1
   },
-  "Live/services/database/config.py": {
-   "unformatted": 1
-  },
   "Live/services/database/status.py": {
    "unformatted": 1
   },
@@ -615,9 +609,6 @@
    "unformatted": 1
   },
   "Live/services/research/evidence_recency.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/fred_connector.py": {
    "unformatted": 1
   },
   "Live/services/research/fred_newsroom_adapter.py": {

@@ -6,9 +6,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from services.database.config import SQLITE
+
+from .drawdown_gate import DRAWDOWN_LIMIT_FLOOR
 from .memory_feedback import write_memory_feedback
 from .models import ResearchLoopConfig, ResearchLoopResult, make_id, utc_now_iso
-from .evaluation_pipeline import evaluate_candidate_for_loop
+from .evaluation_pipeline import NOT_REAL_EVALUATED_STATUSES, evaluate_candidate_for_loop
 from .strategy_candidate_generator import generate_strategy_candidates
 
 
@@ -81,13 +84,20 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("Research/simulation only. No broker calls or live orders.")
     lines.append("")
+    missing = list(payload.get("missing_bars_symbols") or [])
+    if missing:
+        lines.append(f"> **{NO_REAL_BARS_STATUS.replace('_', ' ')} — RESULTS BLOCKED.** {no_real_bars_message(missing)}")
+        lines.append("")
     lines.append("## Executive summary")
     lines.append("")
     lines.append(f"- Theme: `{config.get('theme')}`")
     lines.append(f"- Symbols: `{', '.join(config.get('symbols', []))}`")
-    lines.append(f"- Backend: `{config.get('backend')}`")
+    lines.append(f"- Backend: `{SQLITE}`")
     lines.append(f"- Mode: `{config.get('mode', 'simulation_only')}`")
     lines.append(f"- Status: `{payload.get('status')}`")
+    lines.append(f"- Evaluation basis: `{payload.get('evaluation_basis', 'unknown')}`")
+    if missing:
+        lines.append(f"- Symbols with no cached bars: `{', '.join(missing)}`")
     lines.append(f"- Quant persist: `{payload.get('quant_persist_status')}`")
     lines.append(f"- Candidates tested: `{len(evaluations)}`")
     lines.append(f"- Survivors: `{len(survivors)}`")
@@ -99,7 +109,10 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("Auto Lab is the experiment worker. The target architecture is for this loop to call Auto Lab, BackTestEngine, walk-forward validation, and universe testing as worker tools.")
     lines.append("")
-    lines.append("Current status: deterministic proxy evaluation is active. This report is useful for testing the orchestration and scoring path, but it is not a real historical backtest.")
+    if payload.get("evaluation_basis") == "real":
+        lines.append("Current status: every candidate was backtested by the real StrategyEngine + BackTestEngine on cached bars. Walk-forward and universe figures are still derived from those backtest metrics, not separate out-of-sample runs.")
+    else:
+        lines.append("Current status: deterministic proxy evaluation is active. This report is useful for testing the orchestration and scoring path, but it is not a real historical backtest.")
     lines.append("")
 
     lines.append("## Research gates")
@@ -107,7 +120,11 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("| Gate | Required value |")
     lines.append("| --- | ---: |")
     lines.append(f"| Minimum trades | `{config.get('min_trades')}` |")
-    lines.append(f"| Max drawdown limit | `{config.get('max_drawdown_limit')}` |")
+    lines.append(
+        f"| Max drawdown vs buy-and-hold (max_drawdown_vs_buy_hold) | "
+        f"`>= {config.get('max_drawdown_vs_buy_hold')} x each symbol's own buy-and-hold max DD "
+        f"over the same bars; limit never tighter than {DRAWDOWN_LIMIT_FLOOR}` |"
+    )
     lines.append(f"| Minimum Sharpe | `{config.get('min_sharpe')}` |")
     lines.append("| Universe pass rate | `>= 0.34` |")
     lines.append("| Walk-forward proxy | `avg_sharpe >= min_sharpe * 0.75` |")
@@ -173,16 +190,23 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
         lines.append("")
         lines.append("#### Per-symbol simulated results")
         lines.append("")
-        lines.append("| Symbol | Return | Sharpe | Max DD | Win rate | Trades | Profit factor | Warnings |")
-        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
+        lines.append(
+            "| Symbol | Return | Sharpe | Max DD | B&H max DD | DD limit | Win rate | Trades | "
+            "Profit factor | Warnings |"
+        )
+        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
         for row in symbol_results:
             lines.append(
                 f"| {row.get('symbol')} | {row.get('total_return')} | {row.get('sharpe')} | "
-                f"{row.get('max_drawdown')} | {row.get('win_rate')} | {row.get('trade_count')} | "
+                f"{row.get('max_drawdown')} | {row.get('buy_hold_max_drawdown')} | "
+                f"{row.get('drawdown_limit')} | {row.get('win_rate')} | {row.get('trade_count')} | "
                 f"{row.get('profit_factor')} | {', '.join(row.get('warnings', []))} |"
             )
         lines.append("")
-        if item.get("rejection_reasons"):
+        if item.get("status") in NOT_REAL_EVALUATED_STATUSES:
+            lines.append(f"Not backtested ({item.get('status')}): `{', '.join(item.get('rejection_reasons', []))}`")
+            lines.append("")
+        elif item.get("rejection_reasons"):
             lines.append(f"Rejected because: `{', '.join(item.get('rejection_reasons', []))}`")
             lines.append("")
         else:
@@ -191,7 +215,10 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
 
     lines.append("## Next recommended action")
     lines.append("")
-    if survivors:
+    if missing:
+        lines.append("1. Cache bars for the missing symbols through Auto Lab (bootstrap_bars_csv).")
+        lines.append("2. Rerun the loop; nothing from this run should be promoted or treated as rejected.")
+    elif survivors:
         lines.append("1. Run the top survivor candidates through a real BackTestEngine adapter.")
         lines.append("2. Then run walk-forward validation on only the survivors.")
         lines.append("3. Promote only candidates that remain stable out-of-sample.")
@@ -202,12 +229,19 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("## Evaluation approach")
     lines.append("")
-    lines.append(
-        "This evaluation uses deterministic proxy scoring, not the real "
-        "BackTestEngine. Treat the results as screening signals rather than "
-        "backtest performance; validate promising candidates with the real "
-        "simulator and walk-forward analysis before drawing performance conclusions."
-    )
+    if payload.get("evaluation_basis") == "real":
+        lines.append(
+            "Every candidate was evaluated by the real BackTestEngine on cached bars. "
+            "Walk-forward and universe figures are derived from those metrics; validate "
+            "survivors with true out-of-sample walk-forward runs before drawing conclusions."
+        )
+    else:
+        lines.append(
+            "This evaluation uses deterministic proxy scoring, not the real "
+            "BackTestEngine. Treat the results as screening signals rather than "
+            "backtest performance; validate promising candidates with the real "
+            "simulator and walk-forward analysis before drawing performance conclusions."
+        )
     lines.append("")
     lines.append("## Safety note")
     lines.append("")
@@ -262,6 +296,19 @@ def _db_imports():
 # repository.py.
 
 
+def _run_scoped_id(prefix: str, loop_id: str, *parts: str) -> str:
+    """A persisted row id unique to ONE run of the loop.
+
+    bd ReEquity-9yl. Candidate ids are deterministic per theme
+    (``cand_<theme>_<family>_<n>``), so ids built from the candidate id alone
+    collided on the second run of a theme: the insert hit a UNIQUE constraint,
+    the persist step reported WARN, and the run was never stored. Scoping by
+    ``loop_id`` stores every run. Upserting was rejected on purpose — it would
+    overwrite the earlier run's results without a trace.
+    """
+    return "_".join([prefix, loop_id, *parts])
+
+
 def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
     """Persist a research loop through the TYPED repository helpers.
 
@@ -297,7 +344,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
             insert_walk_forward_run,
         )
 
-        db_config = load_database_config(repo_root=str(repo), backend=result.config.backend)
+        db_config = load_database_config(repo_root=str(repo))
         artifact_id = result.report_paths.get("json", result.loop_id)
 
         messages: list[str] = []
@@ -328,7 +375,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
                 primary_symbol = (
                     candidate.symbols or result.config.normalized_symbols() or ["MULTI"]
                 )[0]
-                strategy_run_id = f"strat_{candidate.candidate_id}"
+                strategy_run_id = _run_scoped_id("strat", result.loop_id, candidate.candidate_id)
 
                 insert_strategy_run(
                     db,
@@ -349,7 +396,9 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
                 for symbol_result in evaluation.symbol_results:
                     insert_backtest_run(
                         db,
-                        backtest_run_id=f"bt_{candidate.candidate_id}_{symbol_result.symbol}",
+                        backtest_run_id=_run_scoped_id(
+                            "bt", result.loop_id, candidate.candidate_id, symbol_result.symbol
+                        ),
                         strategy_run_id=strategy_run_id,
                         experiment_id=result.loop_id,
                         artifact_id=artifact_id,
@@ -380,7 +429,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
 
                 insert_walk_forward_run(
                     db,
-                    walk_forward_run_id=f"wf_{candidate.candidate_id}",
+                    walk_forward_run_id=_run_scoped_id("wf", result.loop_id, candidate.candidate_id),
                     experiment_id=result.loop_id,
                     artifact_id=artifact_id,
                     symbol=primary_symbol,
@@ -404,7 +453,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
                     evaluation_source = evaluation.aggregate_metrics.get("evaluation_source")
                     insert_data_quality_event(
                         db,
-                        event_id=f"dq_{candidate.candidate_id}",
+                        event_id=_run_scoped_id("dq", result.loop_id, candidate.candidate_id),
                         artifact_id=artifact_id,
                         symbol=",".join(candidate.symbols),
                         dataset_name=_data_quality_dataset_name(evaluation_source),
@@ -463,6 +512,45 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
         return f"WARN: quant schema persist skipped: {type(exc).__name__}: {exc}"
 
 
+#: Run status when any symbol had no cached bars (bd ReEquity-1nh).
+NO_REAL_BARS_STATUS = "NO_REAL_BARS"
+
+
+def no_real_bars_message(missing: list[str]) -> str:
+    """The one wording of the no-bars warning, shared by report, feedback and UI."""
+    return (
+        f"No real bars for {', '.join(missing)}: no cached CSV under "
+        f"Live/data/market_bars. Every candidate was scored by the deterministic "
+        f"hash proxy instead of being backtested, so its rankings and rejections are "
+        f"not evidence about these strategies. Cache the bars through Auto Lab "
+        f"(bootstrap_bars_csv) and rerun; the Research Loop never downloads data."
+    )
+
+
+def _missing_bars_symbols(config: ResearchLoopConfig, evaluations: list) -> list[str]:
+    found: set[str] = set()
+    for evaluation in evaluations:
+        found.update(evaluation.aggregate_metrics.get("missing_bars_symbols") or [])
+    ordered = [symbol for symbol in config.normalized_symbols() if symbol in found]
+    return ordered + sorted(found.difference(ordered))
+
+
+def _evaluation_basis(evaluations: list) -> str:
+    """real / proxy / mixed / none, from each candidate's evaluation_source."""
+    kinds = set()
+    for evaluation in evaluations:
+        source = str(evaluation.aggregate_metrics.get("evaluation_source") or "")
+        if source == "real_backtest_engine_adapter":
+            kinds.add("real")
+        elif source.startswith("proxy"):
+            kinds.add("proxy")
+        else:
+            kinds.add("none")
+    if not kinds:
+        return "none"
+    return kinds.pop() if len(kinds) == 1 else "mixed"
+
+
 def run_research_loop(config: ResearchLoopConfig) -> ResearchLoopResult:
     started_at = utc_now_iso()
     repo = _repo_root(config.repo_root)
@@ -480,6 +568,16 @@ def run_research_loop(config: ResearchLoopConfig) -> ResearchLoopResult:
 
     status = "PASS" if survivors else "WARN"
 
+    # bd ReEquity-1nh: a run whose real evaluation never happened because bars
+    # are missing must not come back as an ordinary PASS/WARN with a list of
+    # proxy-scored rejections (or survivors). It is blocked, says which
+    # symbols are missing, and promotes nothing.
+    missing_bars = _missing_bars_symbols(config, evaluations)
+    if missing_bars:
+        status = NO_REAL_BARS_STATUS
+        survivors = []
+        errors.append(no_real_bars_message(missing_bars))
+
     temp_result = ResearchLoopResult(
         loop_id=loop_id,
         config=config,
@@ -493,6 +591,8 @@ def run_research_loop(config: ResearchLoopConfig) -> ResearchLoopResult:
         finished_at=utc_now_iso(),
         status=status,
         errors=errors,
+        evaluation_basis=_evaluation_basis(evaluations),
+        missing_bars_symbols=missing_bars,
     )
 
     report_paths = _write_reports(repo, temp_result.to_dict(), loop_id, config.theme)
@@ -521,9 +621,14 @@ def main() -> int:
     parser.add_argument("--max-candidates", type=int, default=10)
     parser.add_argument("--max-loops", type=int, default=1)
     parser.add_argument("--min-trades", type=int, default=10)
-    parser.add_argument("--max-drawdown-limit", type=float, default=-0.20)
+    parser.add_argument(
+        "--max-drawdown-vs-buy-hold",
+        type=float,
+        default=ResearchLoopConfig.max_drawdown_vs_buy_hold,
+        help="strategy max drawdown must be no worse than this fraction of each "
+        "symbol's own buy-and-hold max drawdown (bd ReEquity-e0i)",
+    )
     parser.add_argument("--min-sharpe", type=float, default=0.25)
-    parser.add_argument("--backend", choices=["sqlite"], default="sqlite")
     parser.add_argument("--timeframe", type=str, default="1d")
     parser.add_argument("--evaluation-mode", choices=["proxy", "hybrid_safe", "real_required"], default="hybrid_safe")
     args = parser.parse_args()
@@ -534,9 +639,8 @@ def main() -> int:
         max_candidates=args.max_candidates,
         max_loops=args.max_loops,
         min_trades=args.min_trades,
-        max_drawdown_limit=args.max_drawdown_limit,
+        max_drawdown_vs_buy_hold=args.max_drawdown_vs_buy_hold,
         min_sharpe=args.min_sharpe,
-        backend=args.backend,
         timeframe=args.timeframe,
         evaluation_mode=args.evaluation_mode,
         repo_root=args.repo_root,
@@ -545,6 +649,8 @@ def main() -> int:
 
     summary = {
         "status": result.status,
+        "evaluation_basis": result.evaluation_basis,
+        "missing_bars_symbols": result.missing_bars_symbols,
         "loop_id": result.loop_id,
         "theme": result.config.theme,
         "symbols": result.config.normalized_symbols(),

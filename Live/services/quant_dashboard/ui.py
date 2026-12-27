@@ -313,17 +313,6 @@ def build_quant_dashboard_layout(extra_panels: Iterable[Any] = ()) -> Any:
                         clearable=False,
                         className="dropdownInteriorValueBlack",
                     ),
-                    html.Label("Backend"),
-                    dcc.Dropdown(
-                        id="quant-dashboard-native-backend",
-                        value="sqlite",
-                        searchable=False,
-                        clearable=False,
-                        options=[
-                            {"label": "SQLite", "value": "sqlite"},
-                        ],
-                        className="dropdownInteriorValueBlack",
-                    ),
                     html.Button("Refresh", id="quant-dashboard-native-refresh", n_clicks=0),
                     dcc.Store(id="quant-dashboard-native-repo-root", data=str(find_repo_root())),
                 ],

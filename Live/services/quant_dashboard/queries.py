@@ -11,7 +11,7 @@ import traceback
 # second copy of the same list; two lists for one concept is AGENTS.md rule 6,
 # and they would drift the moment a table was added or dropped — which is
 # exactly what bd ReEquity-e9s.1 did.
-from services.database.config import require_sqlite
+from services.database.config import SQLITE
 from services.quant_schema.migrations import QUANT_TABLES
 
 SECTION_SPECS = {
@@ -45,7 +45,7 @@ def find_repo_root(start: str | Path | None = None) -> Path:
             return c.parent
     return p
 
-def _connect(repo_root: Path, backend: str):
+def _connect(repo_root: Path):
     from services.database.backend import connect_database
     from services.database.config import load_database_config
     # read_only=True: this module is a screen loader and must never create the
@@ -54,7 +54,7 @@ def _connect(repo_root: Path, backend: str):
     # fresh install and defeated the existence guard in
     # data_library_self_test.py (bd ReEquity-bx7 / bd ReEquity-34h).
     return connect_database(
-        load_database_config(repo_root=str(repo_root), backend=backend),
+        load_database_config(repo_root=str(repo_root)),
         read_only=True,
     )
 
@@ -156,20 +156,19 @@ def _select_rows(conn: Any, table: str, *, order_by: str | None, limit: int) -> 
             _rollback(conn)
             return [], f"{table}: {type(second_exc).__name__}: {second_exc}; ordered_query_error={type(first_exc).__name__}: {first_exc}"
 
-def _sqlite_catalog_path(repo_root: Path, backend: str) -> Path | None:
+def _sqlite_catalog_path(repo_root: Path) -> Path | None:
     """The SQLite file this call would read, or None if it cannot be resolved."""
     try:
         from services.database.config import load_database_config
 
-        configured = load_database_config(repo_root=str(repo_root), backend=backend).sqlite_path
+        configured = load_database_config(repo_root=str(repo_root)).sqlite_path
     except Exception:
         return None
     return Path(configured) if configured else None
 
 
-def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | None = None, limit: int = 10) -> QuantDashboardPayload:
+def load_quant_dashboard(*, repo_root: str | Path | None = None, limit: int = 10) -> QuantDashboardPayload:
     root = find_repo_root(repo_root)
-    selected_backend = require_sqlite(backend)
     limit = max(1, min(int(limit or 10), 100))
     errors: list[str] = []
     # Seeded as MISSING rather than 0: if the connection fails outright we must
@@ -184,13 +183,13 @@ def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | 
     # bd ReEquity-bx7. A fresh install is an expected state, not a crash, so it
     # degrades to the same honest WARN the missing-table path already produces.
     try:
-        connection = _connect(root, selected_backend)
+        connection = _connect(root)
     except Exception as exc:
-        catalog = _sqlite_catalog_path(root, selected_backend)
+        catalog = _sqlite_catalog_path(root)
         if catalog is not None and not catalog.exists():
             return QuantDashboardPayload(
                 "WARN",
-                selected_backend,
+                SQLITE,
                 str(root),
                 counts,
                 sections,
@@ -203,7 +202,7 @@ def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | 
             )
         return QuantDashboardPayload(
             "FAIL",
-            selected_backend,
+            SQLITE,
             str(root),
             counts,
             sections,
@@ -225,7 +224,7 @@ def load_quant_dashboard(*, repo_root: str | Path | None = None, backend: str | 
                 if error:
                     errors.append(error)
         status = "PASS" if not errors else "WARN"
-        return QuantDashboardPayload(status, selected_backend, str(root), counts, sections, errors[:25], "Experiments loaded." if status == "PASS" else "Loaded with warnings.")
+        return QuantDashboardPayload(status, SQLITE, str(root), counts, sections, errors[:25], "Experiments loaded." if status == "PASS" else "Loaded with warnings.")
     except Exception as exc:
-        return QuantDashboardPayload("FAIL", selected_backend, str(root), counts, sections, [f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=8)], "Experiments could not connect.")
+        return QuantDashboardPayload("FAIL", SQLITE, str(root), counts, sections, [f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=8)], "Experiments could not connect.")
 

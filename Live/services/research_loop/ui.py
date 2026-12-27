@@ -39,8 +39,6 @@ DEFAULT_SYMBOLS = ["AMD", "NVDA", "SMH"]
 # to proxy scoring with only an "unknown_evaluation_mode" warning.
 EVALUATION_MODES = ("proxy", "hybrid_safe", "real_required")
 
-BACKENDS = ("sqlite",)
-
 
 def parse_symbols(value: Any) -> list[str]:
     """Split a user-typed symbol string, de-duplicated and upper-cased."""
@@ -102,17 +100,6 @@ def build_research_loop_panel() -> Any:
                         value=5,
                         debounce=True,
                         className="inputInteriorValueBlack",
-                    ),
-                    html.Label("Backend"),
-                    dcc.Dropdown(
-                        id="research-loop-backend",
-                        value="sqlite",
-                        clearable=False,
-                        searchable=False,
-                        options=[
-                            {"label": "SQLite", "value": "sqlite"},
-                        ],
-                        className="dropdownInteriorValueBlack",
                     ),
                     html.Label("Evaluation"),
                     dcc.Dropdown(

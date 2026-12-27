@@ -124,12 +124,49 @@ def default_data_catalog_paths(live_root: Path) -> dict[str, Path]:
 
 
 class DataCatalogStore:
-    def __init__(self, db_path: Path):
+    """The Data Catalog database.
+
+    ``read_only=True`` is for the query layer -- any caller that only reads.
+    Such a store touches nothing on disk: no parent directory, no schema DDL,
+    no ``journal_mode`` pragma, and its connections use the ``mode=ro`` URI so
+    a stray write raises instead of landing. An absent or zero-byte file, or
+    one that lacks some catalog table, reads as empty (``tables()`` says which
+    are present).
+
+    WHY: the catalog file is shared. A Research Loop run creates it holding
+    only the quant-schema tables, in rollback-journal mode. Opening it the
+    writer's way to *read* it created five catalog tables and flipped the
+    header to WAL -- a persistent change to the user's database from a call
+    that promises to only read (bd ReEquity-ixx; the same class as
+    bd ReEquity-34h / bx7, see services/database/backend.connect_database).
+    Writers (the scanner, the scan job) keep the default.
+    """
+
+    def __init__(self, db_path: Path, *, read_only: bool = False):
         self.db_path = Path(db_path)
+        self.read_only = read_only
+        if read_only:
+            return
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
 
+    def tables(self) -> set[str]:
+        """Names of the tables present in the database file, without creating it."""
+        if not self.db_path.is_file() or self.db_path.stat().st_size == 0:
+            return set()
+        with self.session() as conn:
+            return {
+                row[0]
+                for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
+
     def connect(self) -> sqlite3.Connection:
+        if self.read_only:
+            # as_uri() needs an absolute path and escapes spaces.
+            conn = sqlite3.connect(f"{self.db_path.resolve().as_uri()}?mode=ro", uri=True)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout=20000")
+            return conn
         conn = sqlite3.connect(str(self.db_path))
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
@@ -315,10 +352,14 @@ class DataCatalogStore:
         return out
 
     def counts(self) -> dict[str, int]:
-        out = {}
+        present = self.tables() if self.read_only else set(COUNTED_TABLES)
+        out = {table: 0 for table in COUNTED_TABLES}
+        if not present.intersection(COUNTED_TABLES):
+            return out
         with self.session() as conn:
             for table in COUNTED_TABLES:
-                out[table] = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+                if table in present:
+                    out[table] = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
         return out
 
     def health(self) -> dict:

@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import random
-import re
 import threading
 import time
 from collections import OrderedDict
@@ -29,6 +28,8 @@ from typing import Any, Callable, Mapping
 
 import requests
 from requests.structures import CaseInsensitiveDict
+
+from services.net.redaction import redact_url_secrets
 
 DEFAULT_TIMEOUT_SECONDS = 12.0
 MAX_ATTEMPTS = 3
@@ -42,18 +43,13 @@ ERROR_BODY_MAX_BYTES = 8192
 
 IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
-_SECRET_PARAMETER = re.compile(
-    r"(?i)\b(api_key|apikey|api-key|userid|registrationkey|token)=[^&\s'\")]+"
-)
-
-
-def _redact(text: str) -> str:
-    """Error messages reach the user; API keys in query strings must not."""
-    return _SECRET_PARAMETER.sub(r"\1=***", str(text))
-
 
 class HttpError(RuntimeError):
-    """Base class of every failure this client raises."""
+    """Base class of every failure this client raises.
+
+    The message and ``url`` are always passed through
+    :func:`~services.net.redaction.redact_url_secrets`: they reach the user.
+    """
 
     def __init__(
         self,
@@ -64,15 +60,25 @@ class HttpError(RuntimeError):
         attempts: int = 1,
         body: bytes = b"",
     ) -> None:
-        super().__init__(_redact(message))
-        self.url = _redact(url)
+        super().__init__(redact_url_secrets(message))
+        self.url = redact_url_secrets(url)
         self.status = status
         self.attempts = attempts
         self.body = body
 
 
 class NetworkError(HttpError):
-    """The server could not be reached, or the connection failed mid-response."""
+    """The server could not be reached, or the connection failed mid-response.
+
+    Raised WITHOUT the underlying ``requests`` exception as ``__cause__``:
+    requests puts the full URL, key included, into its own text, and a chained
+    cause is printed by every logged traceback. Its class name is kept in
+    ``cause_name`` and its redacted text is in the message.
+    """
+
+    def __init__(self, message: str, *, cause_name: str = "", **kwargs: Any) -> None:
+        super().__init__(message, **kwargs)
+        self.cause_name = cause_name
 
 
 class StatusError(HttpError):
@@ -81,6 +87,15 @@ class StatusError(HttpError):
 
 class RetriesExhausted(HttpError):
     """429 or 5xx persisted; the client gave up."""
+
+
+def _network_error(url: str, exc: requests.RequestException, *, attempt: int) -> NetworkError:
+    return NetworkError(
+        f"Network failure for {url}: {type(exc).__name__}: {exc}",
+        url=url,
+        attempts=attempt,
+        cause_name=type(exc).__name__,
+    )
 
 
 @dataclass(frozen=True)
@@ -205,7 +220,10 @@ class HttpClient:
 
         method = method.upper()
         if params:
-            url = requests.Request(method, url, params=params).prepare().url or url
+            try:
+                url = requests.Request(method, url, params=params).prepare().url or url
+            except requests.RequestException as exc:
+                raise _network_error(url, exc, attempt=0) from None
         sent = CaseInsensitiveDict(headers or {})
         sent.setdefault("User-Agent", research_user_agent())
         if not timeout or timeout <= 0:
@@ -286,11 +304,7 @@ class HttpClient:
             finally:
                 raw.close()
         except requests.RequestException as exc:
-            raise NetworkError(
-                f"Network failure for {url}: {type(exc).__name__}: {exc}",
-                url=url,
-                attempts=attempt,
-            ) from exc
+            raise _network_error(url, exc, attempt=attempt) from None
         return HttpResponse(
             url=str(raw.url or url),
             status=int(raw.status_code),

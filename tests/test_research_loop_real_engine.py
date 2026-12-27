@@ -17,12 +17,12 @@ independent reasons, all verified by execution on 2026-11-28:
 
 UNITS — the trap this file exists to pin. ``BacktestResult.total_return_pct``
 and ``max_drawdown_pct`` are PERCENTAGES (``BackTestEngine.py:329`` and
-``:447`` both multiply by 100). ``ResearchLoopConfig.max_drawdown_limit`` is a
-FRACTION (-0.20 meaning -20%), and ``SymbolBacktestResult`` is compared against
-it directly. Passing the engine's value through unconverted reads a -20%
-drawdown as -2000%, so every candidate would be rejected for
-``aggregate_drawdown_limit_breach`` and the loop would look merely pessimistic
-rather than broken.
+``:447`` both multiply by 100). The drawdown gate compares
+``SymbolBacktestResult.max_drawdown`` against a FRACTION (a limit derived from
+buy-and-hold drawdown, e.g. -0.45 meaning -45%). Passing the engine's value
+through unconverted reads a -20% drawdown as -2000%, so every candidate would
+be rejected for ``relative_drawdown_limit_breach`` and the loop would look
+merely pessimistic rather than broken.
 """
 from __future__ import annotations
 

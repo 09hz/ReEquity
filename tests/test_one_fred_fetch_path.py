@@ -168,6 +168,55 @@ def test_the_series_layer_is_the_only_module_that_fetches_fred_observations(repo
     )
 
 
+#: The FRED series-METADATA endpoint as a full URL: ``/fred/series`` ending at a
+#: quote or a query string, so ``/fred/series/observations`` and
+#: ``/fred/series/search`` are not this endpoint (bd ReEquity-5nm).
+_METADATA_URL = re.compile(r"api\.stlouisfed\.org/fred/series(?=[\"'?])")
+
+#: ``fred_connector`` asked for metadata as ``_api_get_json("series", ...)``: the
+#: relative spelling, invisible to a URL sweep -- the same blind spot
+#: ``"series/observations"`` closes above for observations.
+_RELATIVE_METADATA_CALL = re.compile(r"""\b_api_get_json\(\s*["']/?series["']""")
+
+FRED_CONNECTOR_MODULE = "Live/services/research/fred_connector.py"
+
+
+def test_the_series_layer_is_the_only_module_that_fetches_fred_series_metadata(repo_root: Path) -> None:
+    """FRED series metadata has one fetch path too (bd ReEquity-5nm).
+
+    ``fred_connector.fetch_series_metadata`` requested it with its own
+    transport and contract next to ``fred_series._metadata``. It is gone; the
+    connector calls ``fetch_fred_series_metadata`` in the series layer.
+    """
+    live = repo_root / "Live"
+    offenders: list[str] = []
+    for path in sorted(live.rglob("*.py")):
+        relative = path.relative_to(repo_root).as_posix()
+        if relative == SERIES_FETCH_MODULE:
+            continue
+        lines = _code_lines(path.read_text(encoding="utf-8", errors="replace"))
+        offenders.extend(f"{relative}: {line}" for line in lines if _METADATA_URL.search(line))
+        # Joined, because the call spans lines: ``_api_get_json(`` then ``"series",``.
+        for match in _RELATIVE_METADATA_CALL.finditer("\n".join(lines)):
+            offenders.append(f"{relative}: {' '.join(match.group(0).split())}")
+    assert not offenders, (
+        "a module other than the series layer requests FRED series metadata:\n  "
+        + "\n  ".join(offenders)
+    )
+
+
+def test_fred_connector_takes_series_metadata_from_the_series_layer(repo_root: Path) -> None:
+    """The delegating half: the connector must still GET metadata, from one place."""
+    source = _source(repo_root, FRED_CONNECTOR_MODULE)
+    lines = _code_lines(source)
+    assert not any(line.startswith("def fetch_series_metadata(") for line in lines), (
+        "fred_connector grew its own metadata fetcher back"
+    )
+    assert re.search(r"\bfetch_fred_series_metadata\s*\(", source), (
+        "fred_connector no longer calls the series layer's metadata fetch"
+    )
+
+
 def test_the_series_layer_itself_still_sends_identity_headers(monkeypatch) -> None:
     """The guard must not be satisfiable by a fetch path with no User-Agent."""
     agent = "ReEquity-guard/1.0 (+https://example.invalid)"

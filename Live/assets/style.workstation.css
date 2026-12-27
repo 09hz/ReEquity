@@ -322,6 +322,9 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .research-loop-run-status, .research-loop-last-report { margin-top: var(--s3); }
 .research-loop-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--s2); }
 .research-loop-report-paths { display: grid; gap: var(--s2); margin-top: var(--s3); font-family: var(--mono); font-size: 12px; }
+/* A run with no real bars is blocked, not a normal REJECT list (bd ReEquity-1nh). */
+.research-loop-blocking-warning { margin-bottom: var(--s3); padding: var(--s3); border: 1px solid var(--warning); border-left: 4px solid var(--warning); background: var(--surface-2); color: var(--ink); }
+.research-loop-blocking-warning > strong { color: var(--warning); text-transform: uppercase; }
 
 /* Research Analyst */
 .research-analyst-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s2); align-items: end; }
