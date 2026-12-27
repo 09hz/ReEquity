@@ -1,6 +1,7 @@
-"""The Research Loop drawdown gate: relative to each symbol's buy-and-hold.
+"""The Theme run drawdown gate: relative to each symbol's buy-and-hold.
 
-bd ReEquity-e0i, owner decision 2026-12-27. A symbol passes when the
+bd ReEquity-e0i, owner decision 2026-12-27; carried into Auto Lab's Theme run
+mode by bd ReEquity-3d0.7. A symbol passes when the
 strategy's max drawdown is no worse than ``ratio`` (default 0.75) times THAT
 symbol's own buy-and-hold max drawdown over the same bars the strategy was
 evaluated on. Buy-and-hold -0.60 gives a limit of -0.45: a strategy at -0.40
@@ -8,8 +9,9 @@ passes, one at -0.50 fails.
 
 This replaced a fixed ``max_drawdown_limit=-0.20`` compared against the worst
 symbol, which rejected every long-only family whenever the universe held a
-single high-beta name. Both scorers (the real-engine adapter and the hash
-proxy) use the functions here so the gate has exactly one implementation.
+single high-beta name. The Theme run also hands each symbol's limit to Auto
+Lab's scorecard as ``ExperimentGoal.max_drawdown_pct``, so no absolute
+drawdown cap sneaks back in through the scorer.
 
 Floor: when buy-and-hold barely drew down (a monotonic rise gives 0.0) the
 ratio would demand a strategy with no drawdown at all, which no strategy that
@@ -21,7 +23,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-from .models import SymbolBacktestResult
+from .theme_models import ThemeSymbolResult
 
 #: The tightest limit the gate will ever impose, as a fraction.
 DRAWDOWN_LIMIT_FLOOR = -0.05
@@ -68,7 +70,7 @@ def relative_drawdown_limit(buy_hold_max_drawdown: float, ratio: float) -> float
     return round(min(ratio * float(buy_hold_max_drawdown), DRAWDOWN_LIMIT_FLOOR), 6)
 
 
-def apply_drawdown_gate(result: SymbolBacktestResult, ratio: float) -> bool:
+def apply_drawdown_gate(result: ThemeSymbolResult, ratio: float) -> bool:
     """Set ``result.drawdown_limit`` and return True when the symbol passes.
 
     A result with no buy-and-hold reference fails: there is nothing to be
@@ -88,7 +90,7 @@ def apply_drawdown_gate(result: SymbolBacktestResult, ratio: float) -> bool:
 
 
 def evaluate_drawdown_gate(
-    symbol_results: Iterable[SymbolBacktestResult], ratio: float
+    symbol_results: Iterable[ThemeSymbolResult], ratio: float
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Apply the gate to every symbol.
 
@@ -119,6 +121,6 @@ def evaluate_drawdown_gate(
     return table, reasons
 
 
-def _add_warning(result: SymbolBacktestResult, warning: str) -> None:
+def _add_warning(result: ThemeSymbolResult, warning: str) -> None:
     if warning not in result.warnings:
         result.warnings.append(warning)

@@ -58,9 +58,10 @@ suite, restore what breaks). Both orphans moved aside together:
 So removing them breaks nothing measurable. That makes them *safe* to delete
 and does **not** make deleting them *right* — an orphan is a built feature that
 was never wired, and bd ReEquity-0ih.4 names this as the category pure
-dead-code analysis gets wrong. `services/research_loop/bars_adapter.py` was
+dead-code analysis gets wrong. The Research Loop's `bars_adapter.py` was
 exactly this case and the correct action was to WIRE it (bd ReEquity-7ti.1),
-not delete it.
+not delete it. (The whole Research Loop was later folded into Auto Lab as
+its Theme run mode and deleted; bd ReEquity-3d0.7.)
 
 ## Hand-invoked tools (not dead, not app-reachable)
 
@@ -129,7 +130,6 @@ the runtime coverage walk before any verdict:
 - `services.research.sec_companyfacts_parser`
 - `services.research.source_quality`
 - `services.research.structured_evidence_callbacks`
-- `services.research_loop.adapters`
 
 ## Known DUPLICATE verdicts (decision, not deletion)
 
@@ -147,7 +147,7 @@ Already identified by other beads, listed here so the map is complete:
 
 Run the app under `coverage.py`, exercise every tab and every major action once
 by hand (load a chart, run a replay, fetch research, run an Auto Lab universe,
-scan the Data Library, refresh the dashboard, run a Research Loop), then export
+scan the Data Library, refresh the dashboard, run an Auto Lab Theme run), then export
 per-module executed/not-executed and reconcile against this file. Treat "not
 executed" as a candidate requiring confirmation, never as proof.
 
@@ -264,8 +264,7 @@ Zero lines executed, not a tool, not an empty file. **Candidate, not a verdict.*
                                                research_analyst_gap_fill (91),
                                                research_aware_advisor (36),
                                                research_autolab.runner_stub (8),
-                                               artifacts.pending_ingestion (25),
-                                               research_loop.adapters (17)
+                                               artifacts.pending_ingestion (25)
 
 ## What this does and does not license
 

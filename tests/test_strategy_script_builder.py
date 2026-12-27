@@ -1,7 +1,8 @@
-"""A StrategyCandidate must become a runnable Strategy Language script.
+"""A Theme-mode candidate must become a runnable Strategy Language script.
 
-bd ReEquity-7ti.1 (defect D2). ``StrategyCandidate`` carries a
-``strategy_family`` and a ``parameters`` dict but no script, and nothing in the
+bd ReEquity-7ti.1 (defect D2); the builder moved into Auto Lab with the Theme
+run mode (bd ReEquity-3d0.7). A theme candidate carries a
+``family`` and a ``parameters`` dict but no script, and nothing in the
 repo converted one into the other. ``StrategyEngine.run(script, bars)``
 therefore had nothing to run, so even with bars and signals plumbed correctly
 the "real" evaluation would produce zero signals and zero trades — a result
@@ -38,12 +39,8 @@ import pandas as pd
 import pytest
 
 from core.StrategyEngine import StrategyEngine
-from services.research_loop.models import ResearchLoopConfig
-from services.research_loop.strategy_candidate_generator import (
-    FAMILIES,
-    generate_strategy_candidates,
-)
-from services.research_loop.strategy_script_builder import build_strategy_script
+from services.ai.auto_lab_orchestrator.theme_candidates import FAMILIES, generate_theme_candidates
+from services.ai.auto_lab_orchestrator.theme_scripts import build_strategy_script
 
 
 EXPRESSIBLE = [
@@ -76,8 +73,8 @@ NOT_EXPRESSIBLE = ["relative_strength_rotation"]
 @pytest.fixture(scope="module")
 def candidates() -> dict:
     """One candidate per family, built by the real generator."""
-    config = ResearchLoopConfig(symbols=["AMD"], max_candidates=len(FAMILIES))
-    return {c.strategy_family: c for c in generate_strategy_candidates(config)}
+    generated = generate_theme_candidates(theme="test", symbols=["AMD"], max_candidates=len(FAMILIES))
+    return {c.family: c for c in generated}
 
 
 def test_every_family_is_accounted_for(candidates):

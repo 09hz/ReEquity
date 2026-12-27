@@ -42,6 +42,9 @@ pytestmark = pytest.mark.smoke
 # count means a registration was lost or doubled on the way.
 # 63 -> 62: the Data Library PostgreSQL status callback was deleted with all
 # PostgreSQL support (bd ReEquity-vn8).
+# 62 -> 63 -> 62 (bd ReEquity-3d0.7): Auto Lab's Theme run mode added
+# run_theme_from_browser, then the Research Loop it replaced was deleted with
+# its run_loop_from_browser callback.
 EXPECTED_CALLBACK_COUNT = 62
 
 # Wiring the dropped Auto Lab self-test checked by source-text substring

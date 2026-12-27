@@ -1,8 +1,9 @@
-"""Turn a ``StrategyCandidate`` into a runnable Strategy Language script.
+"""Turn a Theme-mode candidate into a runnable Strategy Language script.
 
-bd ReEquity-7ti.1 (defect D2). A candidate carries a ``strategy_family`` and a
-``parameters`` dict; ``StrategyEngine.run`` needs script text. Nothing bridged
-the two, so the Research Loop's "real" path had nothing to execute.
+bd ReEquity-7ti.1 (defect D2). A theme candidate (an Auto Lab
+``StrategyCandidate`` from ``theme_candidates``) carries a ``family`` and a
+``parameters`` dict but no script; ``StrategyEngine.run`` needs script text.
+This module bridges the two for Auto Lab's Theme run mode (bd ReEquity-3d0.7).
 
 WHY THE TEMPLATES LOOK CRUDE
 ----------------------------
@@ -35,10 +36,11 @@ Live/core/StrategyEngine.py rather than read off a doc:
 THE HONESTY REQUIREMENT
 -----------------------
 Because several parameters cannot be honoured, every parameter is reported as
-either used or ignored-with-a-reason. Dropping them silently would make the
-loop appear to search a parameter space it is actually ignoring, turning
+either used or ignored-with-a-reason. Dropping them silently would make a
+Theme run appear to search a parameter space it is actually ignoring, turning
 variant-to-variant score differences into noise presented as optimisation.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -172,7 +174,12 @@ def _trend_pullback(params: dict[str, Any], L: _Lengths) -> tuple[str, dict[str,
             "sell when ta.crossunder(fast, slow)",
         ]
     )
-    return script, {"fast_ma": fast, "slow_ma": slow, "rsi_floor": int(params.get("rsi_floor", 42)), "rsi_period": rsi_period}
+    return script, {
+        "fast_ma": fast,
+        "slow_ma": slow,
+        "rsi_floor": int(params.get("rsi_floor", 42)),
+        "rsi_period": rsi_period,
+    }
 
 
 def _volatility_compression(params: dict[str, Any], L: _Lengths) -> tuple[str, dict[str, Any]]:
@@ -254,7 +261,7 @@ def _non_firing_notes(family: str, params: dict[str, Any], used: dict[str, Any])
 
     The builder cannot know what the data does, but it CAN know that a
     parameter combination is self-defeating. Saying so beats emitting a script
-    that the loop will later record as "rejected: too few trades", which reads
+    that a Theme run would later record as "rejected: too few trades", which reads
     as a tested-and-failed strategy rather than an unexpressible one.
     """
     notes: list[str] = []
@@ -303,7 +310,7 @@ def build_strategy_script(
     its NaN warm-up period, which the engine reports as zero signals and no
     error.
     """
-    family = str(getattr(candidate, "strategy_family", "") or "")
+    family = str(getattr(candidate, "family", "") or "")
     params = dict(getattr(candidate, "parameters", None) or {})
 
     if family in _REFUSED:
@@ -313,8 +320,7 @@ def build_strategy_script(
             supported=False,
             reason=_REFUSED[family],
             ignored_parameters={
-                name: _INEXPRESSIBLE.get(name, "family is not expressible")
-                for name in params
+                name: _INEXPRESSIBLE.get(name, "family is not expressible") for name in params
             },
         )
 
@@ -332,23 +338,18 @@ def build_strategy_script(
     script, used = builder(params, lengths)
 
     ignored = {
-        name: _INEXPRESSIBLE.get(
-            name, "not representable in the Strategy Language (no arithmetic)"
-        )
+        name: _INEXPRESSIBLE.get(name, "not representable in the Strategy Language (no arithmetic)")
         for name in params
         if name not in used
     }
 
     notes: list[str] = []
     if lengths.clamped:
-        notes.append(
-            "indicator lengths clamped to fit the frame: " + ", ".join(lengths.clamped)
-        )
+        notes.append("indicator lengths clamped to fit the frame: " + ", ".join(lengths.clamped))
     notes.extend(_non_firing_notes(family, params, used))
     if ignored:
         notes.append(
-            f"{len(ignored)} candidate parameter(s) could not be honoured; "
-            "see ignored_parameters"
+            f"{len(ignored)} candidate parameter(s) could not be honoured; see ignored_parameters"
         )
 
     return StrategyScript(

@@ -20,7 +20,6 @@ PRIMARY_CLASSES = {
     "autolab-button-primary",
     "data-library-button-primary",
     "strategy-run-btn",
-    "research-loop-run-button",
     "active",
 }
 

@@ -42,7 +42,7 @@ def read_catalog(live_root: Path | None = None) -> DataCatalogStore:
     """The catalog for READING. Every query below uses this, never ensure_catalog.
 
     A read must not change the file: the catalog may be absent, zero bytes, or
-    hold only the Research Loop's quant tables, and opening it as a writer
+    hold only the quant-schema tables an Auto Lab Theme run wrote, and opening it as a writer
     would create it, or add the catalog schema and switch it to WAL
     (bd ReEquity-ixx). Each query checks ``tables()`` and treats a missing
     table as empty.

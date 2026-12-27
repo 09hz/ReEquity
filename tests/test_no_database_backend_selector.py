@@ -45,10 +45,11 @@ def _ids(component) -> set[str]:
 
 def test_the_experiments_page_has_no_backend_dropdown() -> None:
     from services.quant_dashboard.ui import build_quant_dashboard_layout
-    from services.research_loop.ui import build_research_loop_panel
+    from ui.auto_lab_ui import build_theme_run_card
 
-    ids = _ids(build_quant_dashboard_layout(extra_panels=[build_research_loop_panel()]))
+    ids = _ids([build_quant_dashboard_layout(), build_theme_run_card()])
     assert "quant-dashboard-native-refresh" in ids, "the page did not build"
+    assert "main-autolab-run-theme" in ids, "the Theme run card did not build"
     assert not ids & set(REMOVED_CONTROL_IDS)
 
 
@@ -57,11 +58,11 @@ def test_no_callback_reads_a_backend_control() -> None:
     from dash import Dash
 
     from services.quant_dashboard.callbacks import register_quant_dashboard_callbacks
-    from services.research_loop.ui_callbacks import register_research_loop_callbacks
+    from ui.auto_lab_ui import register_theme_run_callbacks
 
     app = Dash(__name__, suppress_callback_exceptions=True)
     register_quant_dashboard_callbacks(app)
-    register_research_loop_callbacks(app)
+    register_theme_run_callbacks(app)
 
     wired = {
         dependency["id"]
@@ -76,7 +77,8 @@ CLI_MODULES = (
     "services.database.status",
     "services.quant_schema.status",
     "services.quant_schema.promote_artifacts",
-    "services.research_loop.orchestrator",
+    # "services.research_loop.orchestrator" was removed with the Research Loop
+    # and its CLI (bd ReEquity-3d0.7); the Theme run that replaced it has no CLI.
     "services.data_catalog.ingest_to_database",
 )
 
@@ -125,10 +127,10 @@ def test_the_validator_for_a_one_value_choice_is_gone() -> None:
 
 
 def test_no_result_type_carries_a_backend_choice() -> None:
+    from services.ai.auto_lab_orchestrator.theme_models import ThemeRunConfig
     from services.quant_schema.result_capture import CaptureResult
-    from services.research_loop.models import ResearchLoopConfig
 
-    assert "backend" not in {field.name for field in fields(ResearchLoopConfig)}
+    assert "backend" not in {field.name for field in fields(ThemeRunConfig)}
     assert "quant_backend" not in {field.name for field in fields(CaptureResult)}
 
 

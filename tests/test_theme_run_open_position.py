@@ -1,13 +1,14 @@
 """A frame that ends holding a position must say so. bd ReEquity-1th.
 
-The engine marks an open position at the last close: it IS in final_equity and
-total_return_pct, but it is NOT a trade, so trade_count, win_rate_pct and the
-profit factor exclude it. Without a warning that marked return is presented
-identically to a realised one.
+Ported to Auto Lab's Theme run mode (bd ReEquity-3d0.7). The engine marks an
+open position at the last close: it IS in final_equity and total_return_pct,
+but it is NOT a trade, so trade_count, win_rate_pct and the profit factor
+exclude it. Without a warning that marked return reads like a realised one.
 
 trend_pullback's only exit is a fast/slow MA crossunder, and the script language
 cannot express its max_hold_days, so nothing bounds how long it holds.
 """
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -15,18 +16,19 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 import pytest
+from theme_run_support import theme_config
 
 from core.BackTestEngine import BackTestEngine
 from core.StrategyEngine import StrategyEngine
-from services.research_loop import backtest_engine_adapter as adapter_module
-from services.research_loop.backtest_engine_adapter import (
-    SafeBackTestEngineAdapter,
-    parse_core_backtest_result,
+from services.ai.auto_lab_orchestrator.adapters import normalize_core_backtest_result
+from services.ai.auto_lab_orchestrator.models import StrategyCandidate
+from services.ai.auto_lab_orchestrator.theme_candidates import FAMILIES
+from services.ai.auto_lab_orchestrator.theme_evaluation import (
+    evaluate_theme_candidate,
+    symbol_result_from_engine,
 )
-from services.research_loop.bars_adapter import BarsPayload
-from services.research_loop.models import ResearchLoopConfig, StrategyCandidate
-from services.research_loop.strategy_candidate_generator import FAMILIES
-from services.research_loop.strategy_script_builder import build_strategy_script
+from services.ai.auto_lab_orchestrator.theme_models import ThemeRunConfig
+from services.ai.auto_lab_orchestrator.theme_scripts import build_strategy_script
 
 OPEN_SEED = 99
 CLOSED_SEED = 3
@@ -54,87 +56,66 @@ def _candidate() -> StrategyCandidate:
     (family,) = [f for f in FAMILIES if f["family"] == "trend_pullback"]
     return StrategyCandidate(
         candidate_id="open_position",
-        strategy_name="Trend Pullback",
-        strategy_family="trend_pullback",
-        hypothesis=family["hypothesis"],
-        symbols=["AMD"],
-        timeframe="1d",
+        name="Trend Pullback",
+        family="trend_pullback",
         parameters=dict(family["base"]),
+        symbols=["AMD"],
+        notes=family["hypothesis"],
     )
 
 
 def _engine_run(bars: pd.DataFrame):
     script = build_strategy_script(_candidate(), bar_count=len(bars)).script
     signals = StrategyEngine().run(script, bars).signals
-    config = ResearchLoopConfig()
+    config = ThemeRunConfig()
     result = BackTestEngine().run(
         bars,
         signals,
         initial_cash=config.initial_cash,
         sizing_mode=config.sizing_mode,
         cash_exposure_pct=config.cash_exposure_pct,
+        slippage_bps=1.0,
     )
     return signals, result
 
 
 def _bars_since_last_flat(result) -> int:
-    """Expected holding period, computed independently of the adapter."""
+    """Expected holding period, computed independently of the conversion."""
     held = result.equity_curve["position_qty"] > 0
     entry_bar = held[~held].index[-1] + 1
     return len(held) - 1 - entry_bar
 
 
-def _evaluate(monkeypatch, repo_root, bars: pd.DataFrame):
-    """Drive the real adapter path; only the bar source is substituted."""
-
-    def _fake(repo_root, symbol, timeframe="1d", max_rows=5000, allow_synthetic=False):
-        return BarsPayload(
-            symbol=symbol,
-            timeframe="1d",
-            source_path="seeded_random_walk",
-            row_count=len(bars),
-            columns=list(bars.columns),
-            engine_input=bars,
-            note="seeded",
-        )
-
-    monkeypatch.setattr(adapter_module, "build_engine_bars", _fake)
-    config = ResearchLoopConfig(symbols=["AMD"], repo_root=str(repo_root), min_trades=1)
-    evaluation, attempts = SafeBackTestEngineAdapter(config.repo_root).evaluate_candidate(
-        config, _candidate()
-    )
-    assert evaluation is not None, [a.__dict__ for a in attempts]
+def _evaluate(tmp_path, bars: pd.DataFrame):
+    config = theme_config(tmp_path, ["AMD"], rolling_windows=0)
+    evaluation = evaluate_theme_candidate(config, _candidate(), {"AMD": bars})
+    assert evaluation.symbol_results, evaluation.rejection_reasons
     return evaluation
 
 
 def test_open_position_is_marked_into_return_but_is_not_a_trade():
     bars = _random_walk(OPEN_SEED)
-    signals, result = _engine_run(bars)
+    _, result = _engine_run(bars)
 
     last = result.equity_curve.iloc[-1]
     assert last["position_qty"] > 0, "this seed must end holding, or the test is vacuous"
 
     marked = last["cash"] + last["position_qty"] * bars["close"].iloc[-1]
     assert result.final_equity == pytest.approx(marked)
-    assert result.total_return_pct == pytest.approx(
-        (marked / result.initial_cash - 1.0) * 100.0
-    )
-    # The return is more than the completed trades account for.
+    assert result.total_return_pct == pytest.approx((marked / result.initial_cash - 1.0) * 100.0)
     assert result.final_equity - result.initial_cash != pytest.approx(
         sum(trade.pnl for trade in result.trades)
     )
 
     assert result.trade_count == len(result.trades)
-    buys_filled = result.filled_buy_signal_count
-    assert result.trade_count == buys_filled - 1
+    assert result.trade_count == result.filled_buy_signal_count - 1
 
 
-
-def test_frame_ending_open_is_warned_and_not_rejected_for_it(monkeypatch, repo_root):
+def test_frame_ending_open_is_warned_and_not_rejected_for_it(tmp_path):
     bars = _random_walk(OPEN_SEED)
     _, result = _engine_run(bars)
 
-    evaluation = _evaluate(monkeypatch, repo_root, bars)
+    evaluation = _evaluate(tmp_path, bars)
     symbol_result = evaluation.symbol_results[0]
 
     (warning,) = [w for w in symbol_result.warnings if w.startswith("open_position:")]
@@ -142,21 +123,17 @@ def test_frame_ending_open_is_warned_and_not_rejected_for_it(monkeypatch, repo_r
     assert "final bar" in warning
     assert f"AMD:{warning}" in evaluation.warnings
     assert symbol_result.data_quality == "WARN"
-    assert symbol_result.total_return == pytest.approx(
-        result.total_return_pct / 100.0, abs=1e-6
-    )
+    assert symbol_result.total_return == pytest.approx(result.total_return_pct / 100.0, abs=1e-6)
     assert not any("open" in reason for reason in evaluation.rejection_reasons)
 
 
-def test_frame_with_every_entry_closed_has_no_open_position_warning(
-    monkeypatch, repo_root
-):
+def test_frame_with_every_entry_closed_has_no_open_position_warning(tmp_path):
     bars = _random_walk(CLOSED_SEED)
     _, result = _engine_run(bars)
     assert result.trade_count > 0
     assert result.equity_curve["position_qty"].iloc[-1] == 0
 
-    symbol_result = _evaluate(monkeypatch, repo_root, bars).symbol_results[0]
+    symbol_result = _evaluate(tmp_path, bars).symbol_results[0]
 
     assert not any(w.startswith("open_position:") for w in symbol_result.warnings)
     assert symbol_result.data_quality == "PASS"
@@ -172,7 +149,10 @@ def test_bars_held_counts_from_a_same_bar_re_entry():
     result = BackTestEngine().run(bars, signals)
     assert result.trade_count == 1
 
-    parsed, _ = parse_core_backtest_result(result, symbol="AMD")
+    normalized = normalize_core_backtest_result(
+        result=result, candidate_id="c", symbol="AMD", engine="core"
+    )
+    converted = symbol_result_from_engine(normalized, symbol="AMD")
 
     # next_open execution: re-entered on bar 20, last bar is 29.
-    assert any(w.startswith("open_position:bars_held=9 ") for w in parsed.warnings)
+    assert any(w.startswith("open_position:bars_held=9 ") for w in converted.warnings)

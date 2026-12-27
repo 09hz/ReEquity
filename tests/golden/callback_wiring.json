@@ -624,25 +624,6 @@
     ]
   },
   {
-    "callback": "run_loop_from_browser",
-    "inputs": [
-      "research-loop-run-button.n_clicks"
-    ],
-    "outputs": [
-      "research-loop-run-status.children",
-      "research-loop-last-report.children",
-      "quant-dashboard-native-refresh.n_clicks"
-    ],
-    "state": [
-      "research-loop-theme.value",
-      "research-loop-symbols.value",
-      "research-loop-max-candidates.value",
-      "research-loop-evaluation-mode.value",
-      "quant-dashboard-native-repo-root.data",
-      "quant-dashboard-native-refresh.n_clicks"
-    ]
-  },
-  {
     "callback": "run_or_refresh",
     "inputs": [
       "main-autolab-run-universe.n_clicks",
@@ -712,6 +693,22 @@
       "backtest-quantity.value",
       "main-tabs.value",
       "watch-symbol-dropdown.value"
+    ]
+  },
+  {
+    "callback": "run_theme_from_browser",
+    "inputs": [
+      "main-autolab-run-theme.n_clicks"
+    ],
+    "outputs": [
+      "main-autolab-theme-status.children",
+      "main-autolab-theme-report.children"
+    ],
+    "state": [
+      "main-autolab-theme-input.value",
+      "main-autolab-symbols.value",
+      "main-autolab-theme-max-candidates.value",
+      "main-autolab-capital-store.data"
     ]
   },
   {

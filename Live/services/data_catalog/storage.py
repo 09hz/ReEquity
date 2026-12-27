@@ -133,7 +133,7 @@ class DataCatalogStore:
     one that lacks some catalog table, reads as empty (``tables()`` says which
     are present).
 
-    WHY: the catalog file is shared. A Research Loop run creates it holding
+    WHY: the catalog file is shared. An Auto Lab Theme run creates it holding
     only the quant-schema tables, in rollback-journal mode. Opening it the
     writer's way to *read* it created five catalog tables and flipped the
     header to WAL -- a persistent change to the user's database from a call

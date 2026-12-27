@@ -1,15 +1,16 @@
 """A proxy-scored result must never render like a real backtest.
 
-bd ReEquity-7ti.4. The Research Loop records ``evaluation_source`` for every
-candidate - ``real_backtest_engine_adapter`` when the real engine produced the
-numbers, ``proxy`` / ``proxy_fallback*`` / ``proxy_walk_forward_*`` when the
-proxy did. But it is stored only inside ``metrics_json``, and the Experiments
-tables cap at 10 columns, so in practice a proxy row and a real row looked
-identical.
+bd ReEquity-7ti.4. Rows carry ``evaluation_source`` - the real engine's
+``real_backtest_engine_adapter``, or ``proxy*`` for numbers a proxy produced -
+but only inside ``metrics_json``, and the Experiments tables cap at 10 columns,
+so a proxy row and a real row used to look identical.
 
-These tests go through the real path end to end: persist a loop through the
-orchestrator into a throwaway SQLite catalog, read it back with
-``load_quant_dashboard``, and render the tables the tab renders.
+Auto Lab's Theme run (bd ReEquity-3d0.7) never produces proxy numbers, but
+catalogs written by the retired Research Loop still hold proxy rows, so the
+Experiments tab must keep telling them apart. These tests persist a real Theme
+run into a throwaway SQLite catalog, add a proxy row the way the Research Loop
+stored it, read both back with ``load_quant_dashboard`` and render the tables
+the tab renders.
 """
 
 from __future__ import annotations
@@ -19,36 +20,37 @@ from pathlib import Path
 import pytest
 from dash import html
 
+from services.ai.auto_lab_orchestrator.models import StrategyCandidate
+from services.ai.auto_lab_orchestrator.theme_evaluation import not_evaluated
+from services.ai.auto_lab_orchestrator.theme_models import (
+    ThemeEvaluation,
+    ThemeRunConfig,
+    ThemeRunResult,
+    ThemeSymbolResult,
+)
+from services.ai.auto_lab_orchestrator.theme_persistence import persist_theme_run
 from services.quant_dashboard.queries import load_quant_dashboard
 from services.quant_dashboard.ui import MAX_SECTION_COLUMNS, render_section_table
-from services.research_loop.models import (
-    CandidateEvaluation,
-    ResearchLoopConfig,
-    ResearchLoopResult,
-    StrategyCandidate,
-    SymbolBacktestResult,
-)
-from services.research_loop.orchestrator import _persist_to_quant_schema
-from services.research_loop.ui_callbacks import top_candidate_row
 
 REAL = "real_backtest_engine_adapter"
 PROXY = "proxy_fallback_after_real_adapter"
 
 
-def _evaluation(cid: str, *, source: str, walk_forward_source: str) -> CandidateEvaluation:
-    candidate = StrategyCandidate(
+def _candidate(cid: str) -> StrategyCandidate:
+    return StrategyCandidate(
         candidate_id=cid,
-        strategy_name=f"Strategy {cid}",
-        strategy_family="momentum_breakout",
-        hypothesis="h",
-        symbols=["AMD"],
-        timeframe="1d",
+        name=f"Strategy {cid}",
+        family="momentum_breakout",
         parameters={"lookback": 20},
+        symbols=["AMD"],
     )
-    return CandidateEvaluation(
-        candidate=candidate,
+
+
+def _real_evaluation(cid: str) -> ThemeEvaluation:
+    return ThemeEvaluation(
+        candidate=_candidate(cid),
         symbol_results=[
-            SymbolBacktestResult(
+            ThemeSymbolResult(
                 symbol="AMD",
                 total_return=0.12,
                 sharpe=0.9,
@@ -57,16 +59,18 @@ def _evaluation(cid: str, *, source: str, walk_forward_source: str) -> Candidate
                 trade_count=11,
                 profit_factor=1.3,
                 data_quality="PASS",
-                warnings=[],
             )
         ],
-        aggregate_metrics={"evaluation_source": source, "avg_sharpe": 0.9, "worst_drawdown": -0.15},
+        aggregate_metrics={
+            "evaluation_source": REAL,
+            "avg_total_return": 0.12,
+            "worst_drawdown": -0.15,
+        },
         walk_forward_metrics={
             "window_count": 3,
-            "avg_sharpe": 0.7,
             "pass_rate": 0.6,
             "stability_score": 0.5,
-            "evaluation_source": walk_forward_source,
+            "evaluation_source": REAL,
         },
         universe_metrics={},
         score=61.5,
@@ -76,34 +80,64 @@ def _evaluation(cid: str, *, source: str, walk_forward_source: str) -> Candidate
     )
 
 
-@pytest.fixture
-def evaluations() -> dict[str, CandidateEvaluation]:
-    return {
-        "real": _evaluation("cand_real", source=REAL, walk_forward_source=REAL),
-        "proxy": _evaluation("cand_proxy", source=PROXY, walk_forward_source="proxy_fallback"),
-    }
+def _store_a_research_loop_proxy_row(repo: Path) -> None:
+    """A backtest + walk-forward row shaped like the retired Research Loop's."""
+    from services.database.backend import connect_database
+    from services.database.config import load_database_config
+    from services.quant_schema.repository import insert_backtest_run, insert_walk_forward_run
+
+    with connect_database(load_database_config(repo_root=str(repo))) as db:
+        insert_backtest_run(
+            db,
+            backtest_run_id="bt_research_loop_old_cand_proxy_AMD",
+            experiment_id="research_loop_old",
+            symbol="AMD",
+            strategy_name="Strategy cand_proxy",
+            total_return=0.19,
+            sharpe=1.4,
+            max_drawdown=-0.1,
+            trade_count=30,
+            status="PASS",
+            metrics={"evaluation_source": PROXY, "profit_factor": 2.0, "data_quality": "PASS"},
+            commit=False,
+        )
+        insert_walk_forward_run(
+            db,
+            walk_forward_run_id="wf_research_loop_old_cand_proxy",
+            experiment_id="research_loop_old",
+            symbol="AMD",
+            strategy_name="Strategy cand_proxy",
+            window_count=3,
+            avg_sharpe=1.1,
+            pass_rate=0.8,
+            stability_score=0.7,
+            status="PASS",
+            metrics={"evaluation_source": "proxy_fallback", "window_count": 3, "avg_sharpe": 1.1},
+            commit=False,
+        )
+        db.commit()
 
 
 @pytest.fixture
-def sections(tmp_path: Path, evaluations) -> dict:
+def sections(tmp_path: Path) -> dict:
     (tmp_path / "Live" / "data" / "catalog").mkdir(parents=True)
-    evs = list(evaluations.values())
-    result = ResearchLoopResult(
-        loop_id="research_loop_provenance",
-        config=ResearchLoopConfig(symbols=["AMD"], repo_root=str(tmp_path)),
-        candidates=[ev.candidate for ev in evs],
-        evaluations=evs,
-        survivors=evs,
+    evaluations = [_real_evaluation("cand_real")]
+    result = ThemeRunResult(
+        run_id="theme_provenance",
+        config=ThemeRunConfig(symbols=["AMD"], live_root=str(tmp_path / "Live")),
+        candidates=[ev.candidate for ev in evaluations],
+        evaluations=evaluations,
+        survivors=evaluations,
         report_paths={},
         quant_persist_status="PENDING",
         feedback_path="",
         started_at="2026-12-26T10:00:00+00:00",
         finished_at="2026-12-26T10:05:00+00:00",
         status="PASS",
-        errors=[],
     )
-    status = _persist_to_quant_schema(tmp_path, result)
+    status = persist_theme_run(tmp_path, result)
     assert status.startswith("PASS"), status
+    _store_a_research_loop_proxy_row(tmp_path)
     payload = load_quant_dashboard(repo_root=tmp_path, limit=50).to_dict()
     return payload["sections"]
 
@@ -179,11 +213,15 @@ def test_tables_without_provenance_do_not_grow_an_empty_column(sections):
     assert "evaluation_source" not in headers
 
 
-def test_research_loop_report_badges_the_proxy_candidate(evaluations):
-    proxy_row = top_candidate_row(evaluations["proxy"])
-    real_row = top_candidate_row(evaluations["real"])
+def test_theme_run_report_badges_a_not_backtested_candidate_apart_from_a_real_one():
+    from ui.auto_lab_ui import theme_candidate_row
 
-    assert _badge_classes(proxy_row) == ["quant-native-eval-badge quant-native-eval-proxy"]
+    real_row = theme_candidate_row(_real_evaluation("cand_real"))
+    untested_row = theme_candidate_row(
+        not_evaluated(
+            _candidate("cand_untested"), status="UNTESTED", reasons=["engine did not run"]
+        )
+    )
+
     assert _badge_classes(real_row) == ["quant-native-eval-badge quant-native-eval-real"]
-    assert proxy_row.className == "quant-native-row-proxy"
-    assert not real_row.className
+    assert _badge_classes(untested_row) == ["quant-native-eval-badge quant-native-eval-other"]

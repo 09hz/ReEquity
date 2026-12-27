@@ -27,7 +27,7 @@ returns and never writes. Keep it that way (bd ReEquity-8ez).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from dash import dcc, html
 
@@ -71,13 +71,14 @@ SECTION_PREFERRED_COLUMNS: Mapping[str, Sequence[str]] = {
 
 MAX_SECTION_COLUMNS = 10
 
-#: Says whether a Research Loop row was scored by the real backtest engine or
-#: by the proxy. ``queries`` lifts it out of ``metrics_json``.
+#: Says whether a row was scored by the real backtest engine or by a proxy.
+#: Auto Lab Theme runs record it; rows stored by the retired Research Loop may
+#: still carry proxy values. ``queries`` lifts it out of ``metrics_json``.
 EVALUATION_SOURCE_COLUMN = "evaluation_source"
 
 #: The only value that means "the real engine produced this number". Every
-#: ``proxy*`` value is proxy-derived; anything else (``not_run``,
-#: ``real_required_failed``) is neither and is labelled as such.
+#: ``proxy*`` value is proxy-derived; anything else (``not_backtested``,
+#: ``not_run``) is neither and is labelled as such.
 REAL_EVALUATION_SOURCE = "real_backtest_engine_adapter"
 
 
@@ -260,21 +261,17 @@ def render_section_table(section_key: str, rows: Sequence[Mapping[str, Any]] | N
     )
 
 
-def build_quant_dashboard_layout(extra_panels: Iterable[Any] = ()) -> Any:
-    """Build the Quant Dashboard page body.
+def build_quant_dashboard_layout() -> Any:
+    """Build the Experiments page body: a read-only results browser.
 
-    ``extra_panels`` are placed after the controls card and before the status
-    panel. ``Live/app.py`` passes the Research Loop controls panel there.
-
-    That argument exists to replace DOM hunting. The previous ``_v24_9_1_``
-    block in ``app.py`` located this page by searching the whole layout for a
-    component whose className contained ``quant-native-page``, then spliced
-    itself into ``children`` at hardcoded index 2 - and when the search missed
-    it only printed a line while still reporting the subsystem as registered
-    (bd ReEquity-0e6). Composition is now explicit and checked by the import.
+    It used to take ``extra_panels`` so ``Live/app.py`` could place the
+    Research Loop run panel here. That panel and the argument were deleted
+    when the Research Loop was folded into Auto Lab as its Theme run mode (bd
+    ReEquity-3d0.7): launching runs is Auto Lab's job, and this page only
+    shows what they stored.
 
     The ``quant-native-page`` class is kept because the stylesheet keys off it.
-    It is no longer an injection anchor.
+    It is not an injection anchor.
     """
     return html.Div(
         className="quant-native-page",
@@ -317,7 +314,6 @@ def build_quant_dashboard_layout(extra_panels: Iterable[Any] = ()) -> Any:
                     dcc.Store(id="quant-dashboard-native-repo-root", data=str(find_repo_root())),
                 ],
             ),
-            *list(extra_panels),
             html.Div(id="quant-dashboard-native-status"),
             html.Div(id="quant-dashboard-native-counts"),
             html.Div(id="quant-dashboard-native-sections", className="quant-native-sections"),
