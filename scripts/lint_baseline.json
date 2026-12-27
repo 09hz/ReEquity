@@ -1,6 +1,6 @@
 {
  "_totals": {
-  "ruff": 121,
+  "ruff": 120,
   "ruff-format": 291,
   "mypy": 228
  },
@@ -10,9 +10,6 @@
   },
   "Live/callbacks_replay.py": {
    "W293": 1
-  },
-  "Live/callbacks_watch.py": {
-   "F841": 1
   },
   "Live/core/IndicatorEngine.py": {
    "W292": 1

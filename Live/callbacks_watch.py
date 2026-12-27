@@ -532,13 +532,17 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
     def render_watch_metrics_strip(
             _render_trigger,
             _load_request,
-            watch_timeframe,
+            _watch_timeframe,
             _ui_n,
             active_tab,
             symbol,
             price_source,
             replay_date,
     ):
+        # The interval is a redraw trigger only (bd ReEquity-tp1). The strip
+        # shows the last price, the change since the session open and the time
+        # of the latest bar; resampling keeps the first open and last close, and
+        # would only move "Updated" back to the start of the last bucket.
         if active_tab != "watch":
             return no_update
 
@@ -547,7 +551,6 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
 
         try:
             price_source = str(price_source or "replay").lower().strip()
-            display_timeframe = str(watch_timeframe or "1 min")
 
             use_live_watch_data = (
                     price_source == "live"
