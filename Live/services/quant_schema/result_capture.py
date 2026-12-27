@@ -293,14 +293,24 @@ def _capture_research_result_impl(
     context: dict[str, Any] | None = None,
     repo_root: str | Path | None = None,
     ingest_artifact: bool | None = True,
+    run_id: str | None = None,
 ) -> CaptureResult:
     """Capture one research result.
+
+    ``run_id`` is the caller's own id for the run. Given, it is the
+    ``experiment_id`` and is recorded in the capture document's context, so
+    the experiment row, the capture and the run's own files all carry the same
+    declared id (bd ReEquity-3d0.6). Omitted, the experiment id is derived
+    from the capture artifact's id.
 
     This function is intentionally best-effort. It should never be used for
     broker execution or live trading. It records research/simulation outputs.
     """
     repo = _repo_root(repo_root)
     context = context or {}
+    run_id = str(run_id or "").strip() or None
+    if run_id:
+        context = {**context, "run_id": run_id}
     document = _payload_document(category, payload, context)
     payload_dict = document["payload"] if isinstance(document.get("payload"), dict) else {}
 
@@ -343,7 +353,7 @@ def _capture_research_result_impl(
             with _db_connect(repo) as db:
                 exp_id = insert_experiment_run(
                     db,
-                    experiment_id=f"exp_{artifact.artifact_id}",
+                    experiment_id=run_id or f"exp_{artifact.artifact_id}",
                     module=str(context.get("module") or category),
                     experiment_name=str(context.get("experiment_name") or f"{category}_capture"),
                     status="captured",
@@ -505,6 +515,7 @@ def capture_research_result(
     context: dict[str, Any] | None = None,
     repo_root: str | Path | None = None,
     ingest_artifact: bool | None = True,
+    run_id: str | None = None,
 ) -> CaptureResult:
     """Guarded public capture function.
 
@@ -527,6 +538,7 @@ def capture_research_result(
             context=context,
             repo_root=repo_root,
             ingest_artifact=ingest_artifact,
+            run_id=run_id,
         )
     except RecursionError as exc:
         return CaptureResult(

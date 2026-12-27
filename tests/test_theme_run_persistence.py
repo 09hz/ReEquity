@@ -167,7 +167,7 @@ def test_data_quality_events_stay_conditional(persisted):
     assert row[2] == "auto_lab_theme_filter"
 
 
-def test_typed_columns_are_populated_not_just_present(persisted):
+def test_typed_columns_are_populated_not_just_present(persisted, tmp_path):
     """Rows must carry the typed identifiers the Data Library joins on."""
     _, conn = persisted
 
@@ -175,7 +175,14 @@ def test_typed_columns_are_populated_not_just_present(persisted):
         "SELECT experiment_id, artifact_id, module FROM experiment_runs"
     ).fetchone()
     assert experiment_id == RUN_ID
-    assert artifact_id == "reports/theme.json"
+    # Was ``== "reports/theme.json"``: that pinned the defect bd ReEquity-3d0.6
+    # fixes. A file path is not an id in any registry, so the Experiments
+    # detail pane could never join a Theme run's rows to its report. The row
+    # must carry the Data Catalog's id for that file.
+    from services.data_catalog.scanner import path_artifact_id
+
+    live_root = (tmp_path / "Live").resolve()
+    assert artifact_id == path_artifact_id(live_root / "reports" / "theme.json", live_root)
     assert module == "auto_lab_theme"
 
     rows = conn.execute(

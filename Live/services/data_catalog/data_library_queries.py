@@ -140,6 +140,58 @@ def query_artifacts(
     return [_row_to_artifact(row) for row in rows]
 
 
+def query_run_artifacts(
+    store: DataCatalogStore,
+    run_ids: list[str] | set[str] | tuple[str, ...],
+    artifact_ids: list[str] | set[str] | tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """The catalog rows that belong to one run: the Experiments detail pane.
+
+    ``run_ids`` are the run's own ids (its experiment_id); ``artifact_ids`` are
+    the ids its typed quant rows recorded. A row belongs to the run when
+
+    * its artifact_id is one the run recorded, or
+    * its run_id is one of the run's ids, or
+    * its run_id is the run id *declared by* a row matched above - one hop.
+
+    The hop is what joins a capture to its runner's files: a Universe run's
+    managed capture document is recorded by artifact_id and declares
+    ``universe_run_id``; the run directory's results and reports declare (or
+    inherit, see ``scanner.attach_inferred_run_ids``) that same id. Every link
+    is a declared id, never a name match or a guess (bd ReEquity-3d0.6).
+
+    Read-only, like every query here; a catalog with no data_artifacts table
+    reads as no artifacts.
+    """
+    wanted_runs = {str(item).strip() for item in run_ids if str(item or "").strip()}
+    wanted_ids = {str(item).strip() for item in artifact_ids if str(item or "").strip()}
+    if not (wanted_runs or wanted_ids) or "data_artifacts" not in store.tables():
+        return []
+
+    def select(column: str, values: set[str]) -> list[sqlite3.Row]:
+        if not values:
+            return []
+        marks = ",".join("?" for _ in values)
+        with store.session() as conn:
+            return conn.execute(
+                f"SELECT * FROM data_artifacts WHERE artifact_type != 'catalog_internal' "
+                f"AND {column} IN ({marks})",
+                sorted(values),
+            ).fetchall()
+
+    found: dict[str, sqlite3.Row] = {}
+    for row in select("artifact_id", wanted_ids) + select("run_id", wanted_runs):
+        found[row["artifact_id"]] = row
+    declared = {str(row["run_id"] or "").strip() for row in found.values()} - {""} - wanted_runs
+    for row in select("run_id", declared):
+        found[row["artifact_id"]] = row
+
+    artifacts = [_row_to_artifact(row) for row in found.values()]
+    artifacts.sort(key=lambda item: str(item.get("file_name") or ""))
+    artifacts.sort(key=lambda item: str(item.get("modified_at") or ""), reverse=True)
+    return artifacts
+
+
 def artifact_dropdown_options(artifacts: list[dict[str, Any]]) -> list[dict[str, str]]:
     options = []
     for item in artifacts:
