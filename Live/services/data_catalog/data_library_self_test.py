@@ -94,11 +94,13 @@ def main() -> int:
     # load_catalog_view never writes ROWS, which is what bd ReEquity-5ut.5 fixed.
     # (It was refresh_or_scan_catalog(do_scan=False); the scanning half of that
     # function is gone -- see bd ReEquity-5ut.7.)
-    # It does not follow that the call is side-effect free: opening the store
-    # creates the sqlite file and runs its schema DDL, so on a checkout where
-    # Live/data/catalog/data_catalog.sqlite is absent this line MANUFACTURED a
-    # 100 KB nine-table catalog for the user while printing "the real catalog
-    # was read but NOT written" (bd ReEquity-34h). Absent must stay absent.
+    # It used to open the store as a WRITER all the same: that created an absent
+    # file with its schema (bd ReEquity-34h), and on a catalog holding only the
+    # Research Loop's quant tables it added the catalog tables and switched the
+    # file to WAL while this script printed "read but NOT written"
+    # (bd ReEquity-ixx). The query layer now opens a read-only store
+    # (data_library_queries.read_catalog), so the guard below is belt and braces
+    # and keeps the message honest about which case ran.
     #
     # The test asks "is there a catalog?", not "is there a file?", and those
     # differ: a zero-byte data_catalog.sqlite is not a catalog, but it does

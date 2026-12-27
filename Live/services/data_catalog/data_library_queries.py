@@ -33,8 +33,22 @@ def _loads(value: str | None, default: Any = None) -> Any:
 
 
 def ensure_catalog(live_root: Path | None = None) -> DataCatalogStore:
+    """The catalog for WRITING: creates the file and its schema. Scanners only."""
     live_root = find_live_root(live_root)
     return DataCatalogStore(_db_path(live_root))
+
+
+def read_catalog(live_root: Path | None = None) -> DataCatalogStore:
+    """The catalog for READING. Every query below uses this, never ensure_catalog.
+
+    A read must not change the file: the catalog may be absent, zero bytes, or
+    hold only the Research Loop's quant tables, and opening it as a writer
+    would create it, or add the catalog schema and switch it to WAL
+    (bd ReEquity-ixx). Each query checks ``tables()`` and treats a missing
+    table as empty.
+    """
+    live_root = find_live_root(live_root)
+    return DataCatalogStore(_db_path(live_root), read_only=True)
 
 
 def _row_to_artifact(row: sqlite3.Row) -> dict[str, Any]:
@@ -45,7 +59,11 @@ def _row_to_artifact(row: sqlite3.Row) -> dict[str, Any]:
 
 
 def get_catalog_filter_options(live_root: Path | None = None) -> dict[str, list[dict[str, str]]]:
-    store = ensure_catalog(live_root)
+    store = read_catalog(live_root)
+    types: list[str] = []
+    exts: list[str] = []
+    if "data_artifacts" not in store.tables():
+        return _filter_options(types, exts)
     with store.session() as conn:
         types = [
             row[0]
@@ -61,7 +79,10 @@ def get_catalog_filter_options(live_root: Path | None = None) -> dict[str, list[
             ).fetchall()
             if row[0]
         ]
+    return _filter_options(types, exts)
 
+
+def _filter_options(types: list[str], exts: list[str]) -> dict[str, list[dict[str, str]]]:
     return {
         "artifact_types": [{"label": "All artifact types", "value": ""}]
         + [{"label": item.replace("_", " ").title(), "value": item} for item in types],
@@ -77,7 +98,9 @@ def query_artifacts(
     search: str = "",
     limit: int = 100,
 ) -> list[dict[str, Any]]:
-    store = ensure_catalog(live_root)
+    store = read_catalog(live_root)
+    if "data_artifacts" not in store.tables():
+        return []
     clauses = ["artifact_type != 'catalog_internal'"]
     values: list[Any] = []
 
@@ -152,6 +175,8 @@ def format_artifact_table_markdown(artifacts: list[dict[str, Any]]) -> str:
 
 
 def _get_artifact_by_id(store: DataCatalogStore, artifact_id: str) -> dict[str, Any] | None:
+    if "data_artifacts" not in store.tables():
+        return None
     with store.session() as conn:
         row = conn.execute("SELECT * FROM data_artifacts WHERE artifact_id = ?", [artifact_id]).fetchone()
     return _row_to_artifact(row) if row else None
@@ -171,9 +196,15 @@ def _read_text_preview(live_root: Path, artifact: dict[str, Any], max_chars: int
         return f"Could not read text preview: {exc}"
 
 
-def _format_json_preview(store: DataCatalogStore, artifact_id: str) -> str:
+def _preview_row(store: DataCatalogStore, table: str, artifact_id: str) -> sqlite3.Row | None:
+    if table not in store.tables():
+        return None
     with store.session() as conn:
-        row = conn.execute("SELECT * FROM artifact_json_payloads WHERE artifact_id = ?", [artifact_id]).fetchone()
+        return conn.execute(f"SELECT * FROM {table} WHERE artifact_id = ?", [artifact_id]).fetchone()
+
+
+def _format_json_preview(store: DataCatalogStore, artifact_id: str) -> str:
+    row = _preview_row(store, "artifact_json_payloads", artifact_id)
     if not row:
         return "No JSON preview indexed yet. Click **Rescan Live/data**."
     item = dict(row)
@@ -193,8 +224,7 @@ def _format_json_preview(store: DataCatalogStore, artifact_id: str) -> str:
 
 
 def _format_csv_preview(store: DataCatalogStore, artifact_id: str) -> str:
-    with store.session() as conn:
-        row = conn.execute("SELECT * FROM artifact_csv_datasets WHERE artifact_id = ?", [artifact_id]).fetchone()
+    row = _preview_row(store, "artifact_csv_datasets", artifact_id)
     if not row:
         return "No CSV preview indexed yet. Click **Rescan Live/data**."
     item = dict(row)
@@ -217,8 +247,7 @@ def _format_csv_preview(store: DataCatalogStore, artifact_id: str) -> str:
 
 
 def _format_markdown_preview(store: DataCatalogStore, artifact_id: str, live_root: Path, artifact: dict[str, Any]) -> str:
-    with store.session() as conn:
-        row = conn.execute("SELECT * FROM markdown_documents WHERE artifact_id = ?", [artifact_id]).fetchone()
+    row = _preview_row(store, "markdown_documents", artifact_id)
     if row:
         item = dict(row)
         headings = _loads(item.get("headings_json"), [])
@@ -239,7 +268,7 @@ def _format_markdown_preview(store: DataCatalogStore, artifact_id: str, live_roo
 
 def get_artifact_preview(live_root: Path | None = None, artifact_id: str = "") -> str:
     live_root = find_live_root(live_root)
-    store = ensure_catalog(live_root)
+    store = read_catalog(live_root)
     artifact = _get_artifact_by_id(store, artifact_id)
     if not artifact:
         return "No artifact selected."
@@ -295,7 +324,7 @@ def load_catalog_view(
     choice that should not exist on a callback path.
     """
     live_root = find_live_root(live_root)
-    store = ensure_catalog(live_root)
+    store = read_catalog(live_root)
 
     artifacts = query_artifacts(
         live_root=live_root,
