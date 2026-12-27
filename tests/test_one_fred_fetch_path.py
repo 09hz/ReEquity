@@ -39,7 +39,17 @@ DELEGATING_MODULES = (
 SERIES_FETCH_MODULE = "Live/services/research/series/fred_series.py"
 
 #: Endpoint spellings that mean "this file is fetching FRED itself".
-FRED_ENDPOINTS = ("fredgraph.csv", "api.stlouisfed.org/fred/series/observations")
+#:
+#: ``"series/observations"`` is the RELATIVE spelling. ``fred_connector`` built
+#: its observation URL as ``f"{FRED_API_BASE_URL}/{endpoint}"`` with
+#: ``_api_get_json("series/observations", ...)``, so the full-URL spelling never
+#: appeared in its source and the sweep below could not have caught it -- the
+#: known-exception entry it had was the only thing naming it (bd ReEquity-ul2).
+FRED_ENDPOINTS = (
+    "fredgraph.csv",
+    "api.stlouisfed.org/fred/series/observations",
+    "series/observations",
+)
 
 #: urllib call forms. Token-bounded so ``urlopen`` inside a WORD does not match
 #: and a comment mentioning the name does not either (comments are stripped).
@@ -131,18 +141,14 @@ def test_a_delegating_module_actually_calls_the_series_layer(repo_root: Path, re
 
 
 def test_the_series_layer_is_the_only_module_that_fetches_fred_observations(repo_root: Path) -> None:
-    """A whole-tree sweep, so a NEW module cannot quietly become the fifth.
+    """A whole-tree sweep, so a NEW module cannot quietly become the sixth.
 
-    ``fred_connector.py`` is a KNOWN exception and is listed explicitly rather
-    than excluded by a pattern: it is a fifth FRED observation path that this
-    slice did not fold in, because it takes an ``observation_start`` window
-    that ``fetch_fred_series`` does not yet accept. Listing it here means the
-    next person reads about it instead of discovering it.
+    The series layer is the ONLY exception. ``fred_connector.py`` used to be
+    listed here as a known fifth path; bd ReEquity-ul2 gave ``fetch_fred_series``
+    the observation window it needed and folded it in, so it is no longer
+    exempt.
     """
-    known = {
-        SERIES_FETCH_MODULE,
-        "Live/services/research/fred_connector.py",
-    }
+    known = {SERIES_FETCH_MODULE}
     live = repo_root / "Live"
     offenders: list[str] = []
     for path in sorted(live.rglob("*.py")):
