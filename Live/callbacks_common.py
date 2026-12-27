@@ -5,11 +5,23 @@ callback modules can import them without importing each other.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 import plotly.graph_objects as go
 from dash import html, no_update
+
+if TYPE_CHECKING:
+    from core.BackTestEngine import BackTestEngine
+    from core.StrategyEngine import StrategyEngine
+    from renderers.strategy_overlay_renderer import StrategyOverlayRenderer
+    from renderers.watch_chart_renderer import WatchChartRenderer
+    from services.bar_view_service import BarViewService
+    from services.chart_viewport_service import ChartViewportService
+    from services.strategy_overlay_service import StrategyOverlayService
 
 RANGE_DAYS = {
     "1D": 1,
@@ -457,3 +469,32 @@ def _default_chart_state(range_key="1D"):
         "x_range": None,
         "y_range": None,
     }
+
+
+@dataclass
+class CallbackContext:
+    """Everything a register_<surface>_callbacks(app, context) function may use.
+
+    Built once in callbacks.register_callbacks() and handed to every surface.
+    The services are shared, never rebuilt per surface: the renderers carry
+    caches. Callable fields are closure helpers used by more than one surface.
+
+    The parameter carrying it is named ``context``, not ``ctx``: the callback
+    modules import dash's ``ctx`` and their callbacks read ``ctx.triggered_id``.
+    """
+
+    rt: Any
+    replay_service: Any
+    symbol_options: Any
+    timeframe_map: Any
+    paper_trading_service: Any
+    paper_state_cache: Any
+    market_data_provider: Any
+    strategy_engine: StrategyEngine
+    strategy_overlay_service: StrategyOverlayService
+    bar_view_service: BarViewService
+    chart_viewport_service: ChartViewportService
+    watch_chart_renderer: WatchChartRenderer
+    strategy_overlay_renderer: StrategyOverlayRenderer
+    backtest_engine: BackTestEngine
+    paper_current_price_and_time: Callable[..., Any]
