@@ -1,7 +1,7 @@
 {
  "_totals": {
   "ruff": 122,
-  "ruff-format": 292,
+  "ruff-format": 293,
   "mypy": 232
  },
  "ruff": {
@@ -9,8 +9,10 @@
    "W292": 1
   },
   "Live/callbacks.py": {
-   "F841": 1,
    "W293": 1
+  },
+  "Live/callbacks_watch.py": {
+   "F841": 1
   },
   "Live/core/IndicatorEngine.py": {
    "W292": 1
@@ -224,6 +226,9 @@
    "unformatted": 1
   },
   "Live/callbacks_strategy.py": {
+   "unformatted": 1
+  },
+  "Live/callbacks_watch.py": {
    "unformatted": 1
   },
   "Live/core/BackTestEngine.py": {
@@ -1091,7 +1096,7 @@
    "misc": 3,
    "truthy-function": 3
   },
-  "Live/callbacks.py": {
+  "Live/callbacks_watch.py": {
    "assignment": 1
   },
   "Live/core/RealTime.py": {
