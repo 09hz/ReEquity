@@ -15,7 +15,7 @@ import time
 import pandas as pd
 import pytest
 
-from callbacks import _replay_job_display_percent, _replay_job_progress_children
+from callbacks_common import _replay_job_display_percent, _replay_job_progress_children
 from core.ReplayModule import ReplayEngine
 from services.bar_store import BarStore
 from services.replay.range_job_manager import (
