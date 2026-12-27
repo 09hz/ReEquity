@@ -715,6 +715,22 @@
     ]
   },
   {
+    "callback": "run_theme_from_browser",
+    "inputs": [
+      "main-autolab-run-theme.n_clicks"
+    ],
+    "outputs": [
+      "main-autolab-theme-status.children",
+      "main-autolab-theme-report.children"
+    ],
+    "state": [
+      "main-autolab-theme-input.value",
+      "main-autolab-symbols.value",
+      "main-autolab-theme-max-candidates.value",
+      "main-autolab-capital-store.data"
+    ]
+  },
+  {
     "callback": "save_dashboard_state",
     "inputs": [
       "symbol-dropdown.value",

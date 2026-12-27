@@ -352,7 +352,7 @@ def register_auto_lab_main_callbacks(app, paper_trading_service=None):
     from services.ai.auto_lab_orchestrator.walk_forward_reporter import (
         build_paper_review_overlay,
     )
-    from ui.auto_lab_ui import build_auto_lab_progress_children
+    from ui.auto_lab_ui import build_auto_lab_progress_children, register_theme_run_callbacks
 
     live_root = _live_root()
     package_dir = _package_dir()
@@ -1070,6 +1070,11 @@ def register_auto_lab_main_callbacks(app, paper_trading_service=None):
             universe_active,
             walk_active,
         )
+
+    # The Theme run mode (bd ReEquity-3d0.7), which replaced the Research Loop
+    # panel on the Experiments tab. Registered here so Auto Lab stays one
+    # subsystem in the startup health report.
+    register_theme_run_callbacks(app)
 
 
 # The "v24.6 direct producer wiring" block was DELETED on 2026-11-27.
