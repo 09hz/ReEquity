@@ -11,7 +11,7 @@ from services.database.config import SQLITE
 from .drawdown_gate import DRAWDOWN_LIMIT_FLOOR
 from .memory_feedback import write_memory_feedback
 from .models import ResearchLoopConfig, ResearchLoopResult, make_id, utc_now_iso
-from .evaluation_pipeline import evaluate_candidate_for_loop
+from .evaluation_pipeline import NOT_REAL_EVALUATED_STATUSES, evaluate_candidate_for_loop
 from .strategy_candidate_generator import generate_strategy_candidates
 
 
@@ -203,7 +203,10 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
                 f"{row.get('profit_factor')} | {', '.join(row.get('warnings', []))} |"
             )
         lines.append("")
-        if item.get("rejection_reasons"):
+        if item.get("status") in NOT_REAL_EVALUATED_STATUSES:
+            lines.append(f"Not backtested ({item.get('status')}): `{', '.join(item.get('rejection_reasons', []))}`")
+            lines.append("")
+        elif item.get("rejection_reasons"):
             lines.append(f"Rejected because: `{', '.join(item.get('rejection_reasons', []))}`")
             lines.append("")
         else:
