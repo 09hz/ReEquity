@@ -16,10 +16,9 @@ import time
 
 
 import pandas as pd
-from dash import Input, Output, State, html, no_update, ctx
+from dash import Input, Output, State, no_update, ctx
 
-from config import DEFAULT_SYMBOL, DEFAULT_TIMEFRAME
-from utils.chart_utils import create_candlestick_figure
+from config import DEFAULT_SYMBOL
 from core.StrategyEngine import StrategyEngine
 from core.BackTestEngine import BackTestEngine
 
@@ -39,13 +38,10 @@ from callbacks_common import (
     CallbackContext,
     REPLAY_ACTIVE_RENDER_BAR_LIMIT,
     WATCH_UI_REFRESH_MIN_SECONDS,
-    _apply_chart_view,
-    _build_metrics_strip,
     _build_stats_grid_from_bars,
     _build_watch_metrics_strip,
     _clean_relayout_range,
     _default_chart_state,
-    _empty_figure,
     _is_today_or_latest_replay_date,
     _range_key_from_button,
     _replay_background_range_jobs_enabled,
@@ -53,7 +49,11 @@ from callbacks_common import (
     _replay_job_display_percent,
     _replay_job_progress_children,
     _replay_job_snapshot_to_store,
-    _safe_range_key,
+)
+from callbacks_dashboard import (
+    register_dashboard_callbacks,
+    register_dashboard_chart_state_callbacks,
+    register_dashboard_symbol_callbacks,
 )
 from callbacks_paper import _add_trade_markers_to_fig, register_paper_callbacks
 from callbacks_strategy import register_strategy_callbacks, register_strategy_script_store_callbacks
@@ -149,80 +149,7 @@ def register_callbacks(
 
     # Strategy overlays are cached by StrategyOverlayService.
 
-    def _symbol_dropdown_options(selected_symbol=None, search_value=None, limit=80):
-        selected = (selected_symbol or DEFAULT_SYMBOL).upper().strip()
-        query = (search_value or "").strip().lower()
-        selected_option = None
-        scored_matches = []
-
-        for option in symbol_options or []:
-            value = str(option.get("value", "")).upper()
-            label = str(option.get("label", ""))
-            search = str(option.get("search", ""))
-            haystack = f"{value} {label} {search}".lower()
-
-            if value == selected:
-                selected_option = option
-
-            if not query:
-                continue
-
-            if value.lower().startswith(query):
-                score = 0
-            elif label.lower().startswith(query):
-                score = 1
-            elif query in haystack:
-                score = 2
-            else:
-                continue
-
-            scored_matches.append((score, value, option))
-
-        results = []
-        seen = set()
-
-        if selected_option is None and selected:
-            selected_option = {"label": selected, "value": selected, "search": selected}
-
-        if selected_option is not None:
-            selected_value = str(selected_option.get("value", "")).upper()
-            results.append(selected_option)
-            seen.add(selected_value)
-
-        for _, value, option in sorted(scored_matches, key=lambda item: (item[0], item[1])):
-            if value in seen:
-                continue
-            results.append(option)
-            seen.add(value)
-            if len(results) >= limit:
-                break
-
-        return results
-
-    @app.callback(
-        Output("symbol-dropdown", "options"),
-        Output("watch-symbol-dropdown", "options"),
-        Input("symbol-dropdown", "search_value"),
-        Input("watch-symbol-dropdown", "search_value"),
-        Input("symbol-dropdown", "value"),
-        Input("watch-symbol-dropdown", "value"),
-        Input("main-tabs", "value"),
-        prevent_initial_call=False,
-    )
-    def hydrate_symbol_dropdown_options(
-            dashboard_search,
-            watch_search,
-            dashboard_symbol,
-            watch_symbol,
-            active_tab,
-    ):
-        dashboard_query = dashboard_search if active_tab == "dashboard" else None
-        watch_query = watch_search if active_tab == "watch" else None
-        return (
-            _symbol_dropdown_options(dashboard_symbol, dashboard_query),
-            _symbol_dropdown_options(watch_symbol, watch_query),
-        )
-
+    register_dashboard_symbol_callbacks(app, context)
     def _trading_days_between(start_date, end_date):
         start = pd.to_datetime(start_date, errors="coerce")
         end = pd.to_datetime(end_date, errors="coerce")
@@ -245,63 +172,6 @@ def register_callbacks(
         return days
 
     @app.callback(
-        Output("pair-title", "children"),
-        Input("active-symbol", "data"),
-        Input("main-tabs", "value"),
-        Input("watch-symbol-dropdown", "value"),
-        Input("symbol-dropdown", "value"),
-        State("watch-state", "data"),
-        State("dashboard-state", "data"),
-    )
-    def update_pair_title(
-            active_symbol,
-            active_tab,
-            watch_symbol,
-            dashboard_symbol_dropdown,
-            watch_state,
-            dashboard_state,
-    ):
-        if active_tab == "watch":
-            symbol = (
-                    watch_symbol
-                    or (watch_state or {}).get("symbol")
-                    or DEFAULT_SYMBOL
-            )
-        else:
-            symbol = (
-                    active_symbol
-                    or dashboard_symbol_dropdown
-                    or (dashboard_state or {}).get("symbol")
-                    or DEFAULT_SYMBOL
-            )
-
-        symbol = str(symbol).upper().strip()
-        company = rt.get_company_name(symbol)
-        return f"{symbol} / {company}"
-
-    @app.callback(
-        Output("load-status-text", "children"),
-        Input("load-status", "data"),
-    )
-    def show_load_status(status):
-        return status
-
-    @app.callback(
-        Output("dashboard-state", "data"),
-        Input("symbol-dropdown", "value"),
-        Input("timeframe-dropdown", "value"),
-        State("dashboard-state", "data"),
-        prevent_initial_call=True,
-    )
-    def save_dashboard_state(symbol, timeframe, current_state):
-        state = dict(current_state or {})
-        if symbol:
-            state["symbol"] = symbol
-        if timeframe:
-            state["timeframe"] = timeframe
-        return state
-
-    @app.callback(
         Output("watch-state", "data"),
         Input("watch-symbol-dropdown", "value"),
         Input("replay-speed", "value"),
@@ -321,69 +191,7 @@ def register_callbacks(
         state["replay_date"] = replay_date
         return state
 
-    @app.callback(
-        Output("active-symbol", "data"),
-        Output("load-status", "data"),
-        Input("symbol-dropdown", "value"),
-        State("active-symbol", "data"),
-        prevent_initial_call=True,
-    )
-    def auto_load_symbol(symbol, current_active_symbol):
-        if not symbol:
-            return no_update, "No symbol selected"
-
-        try:
-            symbol = rt._sanitize_symbol(symbol)
-
-            if symbol == current_active_symbol:
-                return no_update, no_update
-
-            rt.request_symbol(symbol)
-            return symbol, f"Loading live data for {symbol}"
-        except Exception as exc:
-            return no_update, f"Error: {exc}"
-    # ------------------------------------------------------------
-    # Dashboard chart interaction state
-    # ------------------------------------------------------------
-    @app.callback(
-        Output("dashboard-chart-state", "data"),
-        Input("dashboard-live-mode", "n_clicks"),
-        Input("dashboard-reset-view", "n_clicks"),
-        Input("dashboard-range-1d", "n_clicks"),
-        Input("dashboard-range-1w", "n_clicks"),
-        Input("dashboard-range-1m", "n_clicks"),
-        Input("dashboard-range-3m", "n_clicks"),
-        Input("dashboard-range-1y", "n_clicks"),
-        Input("dashboard-range-5y", "n_clicks"),
-        Input("dashboard-range-max", "n_clicks"),
-        Input("live-chart", "relayoutData"),
-        State("dashboard-chart-state", "data"),
-        prevent_initial_call=True,
-    )
-    def update_dashboard_chart_state(*args):
-        current_state = dict(args[-1] or _default_chart_state())
-        relayout_data = args[-2]
-        trigger_id = ctx.triggered_id
-
-        if trigger_id in {"dashboard-live-mode", "dashboard-reset-view"}:
-            return _default_chart_state(current_state.get("range_key", "1D"))
-
-        if isinstance(trigger_id, str) and trigger_id.startswith("dashboard-range-"):
-            range_key = _range_key_from_button(trigger_id, "dashboard-range-", "1D")
-            return _default_chart_state(range_key)
-
-        if trigger_id == "live-chart":
-            parsed = _clean_relayout_range(relayout_data)
-            if parsed is no_update:
-                return no_update
-
-            new_state = dict(current_state)
-            new_state.update(parsed)
-            new_state["range_key"] = current_state.get("range_key", "1D")
-            return new_state
-
-        return no_update
-
+    register_dashboard_chart_state_callbacks(app, context)
     # ------------------------------------------------------------
     # Watch chart interaction state
     # ------------------------------------------------------------
@@ -1218,212 +1026,7 @@ def register_callbacks(
 
         return resampled.reset_index(drop=True)
 
-    # ------------------------------------------------------------
-    # Dashboard
-    # ------------------------------------------------------------
-    @app.callback(
-        Output("quote-strip", "children"),
-        Output("live-chart", "figure"),
-        Output("dashboard-metrics-strip", "children"),
-        Output("dashboard-stats-grid", "children"),
-        Input("ui-interval", "n_intervals"),
-        Input("active-symbol", "data"),
-        Input("timeframe-dropdown", "value"),
-        Input("dashboard-chart-state", "data"),
-        Input("main-tabs", "value"),
-        prevent_initial_call=False,
-    )
-    def render_dashboard_chart(
-            _n,
-            active_symbol,
-            timeframe,
-            dashboard_chart_state,
-            active_tab,
-    ):
-        """
-        Dashboard-only live renderer.
-
-        This intentionally does NOT touch Watch/replay/paper callbacks.
-        It requests the symbol defensively and waits cleanly if RealTimeIB
-        has not created the loaded state yet.
-        """
-        if active_tab != "dashboard":
-            # The quote strip quotes the Markets screen and nothing refreshes
-            # it anywhere else, so clear it on leaving rather than leave a
-            # frozen "LIVE" quote in the top bar (bd ReEquity-5yb). Only on
-            # the screen change: ticks elsewhere send nothing.
-            strip = "" if ctx.triggered_id == "main-tabs" else no_update
-            return strip, no_update, no_update, no_update
-
-        try:
-            trigger_id = ctx.triggered_id
-            symbol = (active_symbol or DEFAULT_SYMBOL).upper().strip()
-            timeframe = timeframe or DEFAULT_TIMEFRAME
-            company_name = rt.get_company_name(symbol)
-
-            # Request live data when the dashboard is entered or the symbol changes,
-            # not on every 500ms render tick.
-            if trigger_id in {None, "main-tabs", "active-symbol", "timeframe-dropdown"}:
-                try:
-                    rt.request_symbol(symbol)
-                except Exception as req_exc:
-                    print(f"[DASHBOARD REQUEST WARNING] {symbol}: {req_exc}", flush=True)
-
-            # RealTimeIB can briefly lag after a symbol switch.
-            # Instead of throwing "No loaded state", show a loading chart and retry
-            # on the next ui-interval tick.
-            try:
-                snap = rt.get_snapshot(symbol, timeframe)
-            except Exception as snapshot_exc:
-                msg = str(snapshot_exc)
-
-                if "No loaded state" in msg:
-                    try:
-                        rt.request_symbol(symbol)
-                    except Exception:
-                        pass
-
-                    fig = _empty_figure(f"{symbol} | Loading live candles...")
-                    quote_text = f"LIVE · {company_name} ({symbol}) · Loading live data..."
-
-                    metrics = [
-                        html.Div(f"{symbol} / {company_name}", className="metric-price"),
-                        html.Div("Waiting for live candles...", className="metric-muted"),
-                    ]
-
-                    stats = [
-                        html.Div(
-                            className="stat-card",
-                            children=[
-                                html.Div("Waiting for bars...", className="stat-label")
-                            ],
-                        )
-                    ]
-
-                    return quote_text, fig, metrics, stats
-
-                raise
-
-            bars = snap.bars.copy() if snap.bars is not None else pd.DataFrame()
-
-            if bars is not None and not bars.empty:
-                bars["time"] = pd.to_datetime(
-                    bars["time"],
-                    errors="coerce",
-                    format="mixed",
-                )
-                bars = bars.dropna(
-                    subset=["time", "open", "high", "low", "close"]
-                ).copy()
-
-            if bars is None or bars.empty:
-                fig = _empty_figure(f"{symbol} | Waiting for live candles...")
-                quote_text = f"LIVE · {company_name} ({symbol}) · Waiting for candles"
-                return quote_text, fig, [], []
-
-            latest_time = str(bars.iloc[-1]["time"])
-            latest_open = float(bars.iloc[-1]["open"])
-            latest_high = float(bars.iloc[-1]["high"])
-            latest_low = float(bars.iloc[-1]["low"])
-            latest_close = float(bars.iloc[-1]["close"])
-            current_price = float(snap.last) if snap.last is not None else latest_close
-
-            state = dashboard_chart_state or {}
-            range_key = _safe_range_key(state.get("range_key"), "1D")
-            mode = state.get("mode", "live")
-            redraw_key = (
-                f"{symbol}-{timeframe}-{mode}-{range_key}-"
-                f"{len(bars)}-{latest_time}-{latest_open}-{latest_high}-"
-                f"{latest_low}-{latest_close}"
-            )
-
-            if (
-                trigger_id == "ui-interval"
-                and getattr(render_dashboard_chart, "_last_redraw_key", None) == redraw_key
-            ):
-                updated = snap.updated_at.strftime("%H:%M:%S") if snap.updated_at else "--:--:--"
-                quote_text = (
-                    f"LIVE · {company_name} ({symbol}) · Updated {updated} · "
-                    f"Last {current_price:,.2f}"
-                )
-                open_val = float(bars.iloc[0]["open"])
-                metrics = _build_metrics_strip(
-                    symbol,
-                    company_name,
-                    current_price,
-                    open_val,
-                    snap.updated_at,
-                )
-                return quote_text, no_update, metrics, no_update
-
-            fig = create_candlestick_figure(
-                bars,
-                symbol,
-                timeframe,
-                current_price=current_price,
-            )
-
-            fig = _apply_chart_view(
-                fig,
-                bars,
-                dashboard_chart_state,
-                default_range="1D",
-            )
-
-            try:
-                if fig.data:
-                    for trace in fig.data:
-                        if hasattr(trace, "x") and trace.x is not None:
-                            trace.x = list(trace.x)
-                        if hasattr(trace, "open") and trace.open is not None:
-                            trace.open = [float(x) for x in trace.open]
-                        if hasattr(trace, "high") and trace.high is not None:
-                            trace.high = [float(x) for x in trace.high]
-                        if hasattr(trace, "low") and trace.low is not None:
-                            trace.low = [float(x) for x in trace.low]
-                        if hasattr(trace, "close") and trace.close is not None:
-                            trace.close = [float(x) for x in trace.close]
-            except Exception as trace_exc:
-                print(f"[DASHBOARD TRACE NORMALIZE WARNING] {trace_exc}", flush=True)
-
-            fig.update_layout(
-                uirevision=f"dashboard-{symbol}-{timeframe}-{mode}-{range_key}",
-                datarevision=redraw_key,
-                dragmode="pan",
-                title={
-                    "text": f"{symbol} · {timeframe}",
-                    "x": 0.02,
-                    "xanchor": "left",
-                },
-            )
-
-            updated = snap.updated_at.strftime("%H:%M:%S") if snap.updated_at else "--:--:--"
-            quote_text = (
-                f"LIVE · {company_name} ({symbol}) · Updated {updated} · "
-                f"Last {current_price:,.2f}"
-            )
-
-            open_val = float(bars.iloc[0]["open"])
-
-            metrics = _build_metrics_strip(
-                symbol,
-                company_name,
-                current_price,
-                open_val,
-                snap.updated_at,
-            )
-
-            stats = _build_stats_grid_from_bars(bars)
-
-            render_dashboard_chart._last_redraw_key = redraw_key
-            return quote_text, fig, metrics, stats
-
-        except Exception as exc:
-            print(f"[DASHBOARD RENDER ERROR] {exc}", flush=True)
-            fig = _empty_figure(f"Loading dashboard... {exc}")
-            return f"Loading dashboard... {exc}", fig, [], []
-
-
+    register_dashboard_callbacks(app, context)
     # ------------------------------------------------------------
     # Watch chart render
     # ------------------------------------------------------------
