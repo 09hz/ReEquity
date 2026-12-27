@@ -1,6 +1,6 @@
 {
  "_totals": {
-  "ruff": 123,
+  "ruff": 122,
   "ruff-format": 291,
   "mypy": 232
  },
@@ -9,7 +9,6 @@
    "W292": 1
   },
   "Live/callbacks.py": {
-   "F821": 1,
    "F841": 1,
    "W293": 1
   },

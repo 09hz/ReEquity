@@ -995,14 +995,6 @@ def register_callbacks(
                 idx = max(1, int(replay_service.info().get("current_index", 1)))
                 return f"Replay rewound to {idx}", render_trigger + 1
 
-                # Ignore programmatic slider updates from render_watch_tab.
-                # Only treat it as user input when the value actually changes.
-                if idx == current_idx:
-                    return no_update, no_update
-
-                replay_service.set_index(idx)
-                return f"Replay moved to {idx}", render_trigger + 1
-
             return no_update, no_update
 
         except Exception as exc:
