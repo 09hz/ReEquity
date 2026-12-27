@@ -40,7 +40,11 @@ def loop_run(tmp_path):
 
 def test_every_candidate_is_generated_and_evaluated(loop_run):
     _, result = loop_run
-    assert result.status in {"PASS", "WARN"}, result.status
+    # The temp repo caches no bars, so every candidate is proxy-scored and the
+    # run is blocked as NO_REAL_BARS rather than reported as a normal PASS/WARN
+    # (bd ReEquity-1nh). It is still generated, evaluated, written and persisted.
+    assert result.status == "NO_REAL_BARS", result.status
+    assert result.missing_bars_symbols == ["AMD", "NVDA", "SMH"]
     assert len(result.candidates) == 10
     assert len(result.evaluations) == 10
 

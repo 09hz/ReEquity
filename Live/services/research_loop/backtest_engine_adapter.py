@@ -9,7 +9,7 @@ import inspect
 import os
 import traceback
 
-from .bars_adapter import build_engine_bars
+from .bars_adapter import BarsPayload, build_engine_bars
 from .drawdown_gate import buy_and_hold_max_drawdown, evaluate_drawdown_gate
 from .models import CandidateEvaluation, ResearchLoopConfig, StrategyCandidate, SymbolBacktestResult
 from .strategy_script_builder import build_strategy_script
@@ -676,6 +676,10 @@ class SafeBackTestEngineAdapter:
     def __init__(self, repo_root: str | Path):
         self.repo_root = str(Path(repo_root).resolve())
         self.attempts: list[EngineCallAttempt] = []
+        # Symbols with no cached bars on the last evaluate_candidate call. The
+        # pipeline reads this to mark the run NO_REAL_BARS instead of letting a
+        # proxy fallback pass for a real result (bd ReEquity-1nh).
+        self.missing_bars_symbols: list[str] = []
 
     def _record(self, name: str, status: str, message: str) -> None:
         self.attempts.append(EngineCallAttempt(name=name, status=status, message=message))
@@ -788,17 +792,14 @@ class SafeBackTestEngineAdapter:
         os.environ["ALGOTRADER_DISABLE_BROKER"] = "1"
         os.environ["ALGOTRADER_ENABLE_LIVE_TRADING"] = "0"
 
+        self.missing_bars_symbols = []
         try:
-            module, message = _load_backtest_engine_module(self.repo_root)
-            if module is None:
-                self._record("BackTestEngine", "skip", message)
-                return None, self.attempts
-
-            functions = _candidate_functions_from_module(module)
-
-            symbol_results: list[SymbolBacktestResult] = []
             symbols = candidate.symbols or config.normalized_symbols()
 
+            # Bars first, for EVERY symbol, before anything else can fail: a
+            # run with no data must say which symbols are missing, all of them,
+            # whatever state the engine is in (bd ReEquity-1nh).
+            payloads: dict[str, BarsPayload] = {}
             for symbol in symbols:
                 # bd ReEquity-7ti.6: real data or nothing. allow_synthetic stays
                 # at its False default so a missing CSV can never become 250
@@ -809,14 +810,29 @@ class SafeBackTestEngineAdapter:
                     timeframe=config.timeframe,
                 )
                 if payload is None:
+                    self.missing_bars_symbols.append(symbol)
                     self._record(
                         "bars_adapter",
                         "skip",
                         f"{symbol}: no bars available — no CSV found and synthetic "
                         f"data is refused for real evaluations",
                     )
-                    return None, self.attempts
+                    continue
+                payloads[symbol] = payload
+            if self.missing_bars_symbols:
+                return None, self.attempts
 
+            module, message = _load_backtest_engine_module(self.repo_root)
+            if module is None:
+                self._record("BackTestEngine", "skip", message)
+                return None, self.attempts
+
+            functions = _candidate_functions_from_module(module)
+
+            symbol_results: list[SymbolBacktestResult] = []
+
+            for symbol in symbols:
+                payload = payloads[symbol]
                 bars_frame = payload.engine_input
                 self._record(
                     "bars_adapter",

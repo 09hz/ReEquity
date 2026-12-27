@@ -82,6 +82,10 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("Research/simulation only. No broker calls or live orders.")
     lines.append("")
+    missing = list(payload.get("missing_bars_symbols") or [])
+    if missing:
+        lines.append(f"> **{NO_REAL_BARS_STATUS.replace('_', ' ')} — RESULTS BLOCKED.** {no_real_bars_message(missing)}")
+        lines.append("")
     lines.append("## Executive summary")
     lines.append("")
     lines.append(f"- Theme: `{config.get('theme')}`")
@@ -89,6 +93,9 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append(f"- Backend: `{config.get('backend')}`")
     lines.append(f"- Mode: `{config.get('mode', 'simulation_only')}`")
     lines.append(f"- Status: `{payload.get('status')}`")
+    lines.append(f"- Evaluation basis: `{payload.get('evaluation_basis', 'unknown')}`")
+    if missing:
+        lines.append(f"- Symbols with no cached bars: `{', '.join(missing)}`")
     lines.append(f"- Quant persist: `{payload.get('quant_persist_status')}`")
     lines.append(f"- Candidates tested: `{len(evaluations)}`")
     lines.append(f"- Survivors: `{len(survivors)}`")
@@ -100,7 +107,10 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("Auto Lab is the experiment worker. The target architecture is for this loop to call Auto Lab, BackTestEngine, walk-forward validation, and universe testing as worker tools.")
     lines.append("")
-    lines.append("Current status: deterministic proxy evaluation is active. This report is useful for testing the orchestration and scoring path, but it is not a real historical backtest.")
+    if payload.get("evaluation_basis") == "real":
+        lines.append("Current status: every candidate was backtested by the real StrategyEngine + BackTestEngine on cached bars. Walk-forward and universe figures are still derived from those backtest metrics, not separate out-of-sample runs.")
+    else:
+        lines.append("Current status: deterministic proxy evaluation is active. This report is useful for testing the orchestration and scoring path, but it is not a real historical backtest.")
     lines.append("")
 
     lines.append("## Research gates")
@@ -200,7 +210,10 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
 
     lines.append("## Next recommended action")
     lines.append("")
-    if survivors:
+    if missing:
+        lines.append("1. Cache bars for the missing symbols through Auto Lab (bootstrap_bars_csv).")
+        lines.append("2. Rerun the loop; nothing from this run should be promoted or treated as rejected.")
+    elif survivors:
         lines.append("1. Run the top survivor candidates through a real BackTestEngine adapter.")
         lines.append("2. Then run walk-forward validation on only the survivors.")
         lines.append("3. Promote only candidates that remain stable out-of-sample.")
@@ -211,12 +224,19 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("## Evaluation approach")
     lines.append("")
-    lines.append(
-        "This evaluation uses deterministic proxy scoring, not the real "
-        "BackTestEngine. Treat the results as screening signals rather than "
-        "backtest performance; validate promising candidates with the real "
-        "simulator and walk-forward analysis before drawing performance conclusions."
-    )
+    if payload.get("evaluation_basis") == "real":
+        lines.append(
+            "Every candidate was evaluated by the real BackTestEngine on cached bars. "
+            "Walk-forward and universe figures are derived from those metrics; validate "
+            "survivors with true out-of-sample walk-forward runs before drawing conclusions."
+        )
+    else:
+        lines.append(
+            "This evaluation uses deterministic proxy scoring, not the real "
+            "BackTestEngine. Treat the results as screening signals rather than "
+            "backtest performance; validate promising candidates with the real "
+            "simulator and walk-forward analysis before drawing performance conclusions."
+        )
     lines.append("")
     lines.append("## Safety note")
     lines.append("")
@@ -472,6 +492,45 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
         return f"WARN: quant schema persist skipped: {type(exc).__name__}: {exc}"
 
 
+#: Run status when any symbol had no cached bars (bd ReEquity-1nh).
+NO_REAL_BARS_STATUS = "NO_REAL_BARS"
+
+
+def no_real_bars_message(missing: list[str]) -> str:
+    """The one wording of the no-bars warning, shared by report, feedback and UI."""
+    return (
+        f"No real bars for {', '.join(missing)}: no cached CSV under "
+        f"Live/data/market_bars. Every candidate was scored by the deterministic "
+        f"hash proxy instead of being backtested, so its rankings and rejections are "
+        f"not evidence about these strategies. Cache the bars through Auto Lab "
+        f"(bootstrap_bars_csv) and rerun; the Research Loop never downloads data."
+    )
+
+
+def _missing_bars_symbols(config: ResearchLoopConfig, evaluations: list) -> list[str]:
+    found: set[str] = set()
+    for evaluation in evaluations:
+        found.update(evaluation.aggregate_metrics.get("missing_bars_symbols") or [])
+    ordered = [symbol for symbol in config.normalized_symbols() if symbol in found]
+    return ordered + sorted(found.difference(ordered))
+
+
+def _evaluation_basis(evaluations: list) -> str:
+    """real / proxy / mixed / none, from each candidate's evaluation_source."""
+    kinds = set()
+    for evaluation in evaluations:
+        source = str(evaluation.aggregate_metrics.get("evaluation_source") or "")
+        if source == "real_backtest_engine_adapter":
+            kinds.add("real")
+        elif source.startswith("proxy"):
+            kinds.add("proxy")
+        else:
+            kinds.add("none")
+    if not kinds:
+        return "none"
+    return kinds.pop() if len(kinds) == 1 else "mixed"
+
+
 def run_research_loop(config: ResearchLoopConfig) -> ResearchLoopResult:
     started_at = utc_now_iso()
     repo = _repo_root(config.repo_root)
@@ -489,6 +548,16 @@ def run_research_loop(config: ResearchLoopConfig) -> ResearchLoopResult:
 
     status = "PASS" if survivors else "WARN"
 
+    # bd ReEquity-1nh: a run whose real evaluation never happened because bars
+    # are missing must not come back as an ordinary PASS/WARN with a list of
+    # proxy-scored rejections (or survivors). It is blocked, says which
+    # symbols are missing, and promotes nothing.
+    missing_bars = _missing_bars_symbols(config, evaluations)
+    if missing_bars:
+        status = NO_REAL_BARS_STATUS
+        survivors = []
+        errors.append(no_real_bars_message(missing_bars))
+
     temp_result = ResearchLoopResult(
         loop_id=loop_id,
         config=config,
@@ -502,6 +571,8 @@ def run_research_loop(config: ResearchLoopConfig) -> ResearchLoopResult:
         finished_at=utc_now_iso(),
         status=status,
         errors=errors,
+        evaluation_basis=_evaluation_basis(evaluations),
+        missing_bars_symbols=missing_bars,
     )
 
     report_paths = _write_reports(repo, temp_result.to_dict(), loop_id, config.theme)
@@ -560,6 +631,8 @@ def main() -> int:
 
     summary = {
         "status": result.status,
+        "evaluation_basis": result.evaluation_basis,
+        "missing_bars_symbols": result.missing_bars_symbols,
         "loop_id": result.loop_id,
         "theme": result.config.theme,
         "symbols": result.config.normalized_symbols(),

@@ -143,6 +143,12 @@ class ResearchLoopResult:
     finished_at: str
     status: str
     errors: list[str] = field(default_factory=list)
+    # What the run's numbers are (bd ReEquity-1nh): "real" (every candidate
+    # backtested on cached bars), "proxy", "mixed", or "none" (nothing
+    # evaluated). missing_bars_symbols lists symbols with no cached bars; when
+    # it is non-empty the run status is NO_REAL_BARS and there are no survivors.
+    evaluation_basis: str = "unknown"
+    missing_bars_symbols: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -158,4 +164,6 @@ class ResearchLoopResult:
             "finished_at": self.finished_at,
             "status": self.status,
             "errors": list(self.errors),
+            "evaluation_basis": self.evaluation_basis,
+            "missing_bars_symbols": list(self.missing_bars_symbols),
         }

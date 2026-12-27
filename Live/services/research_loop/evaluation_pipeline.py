@@ -53,6 +53,19 @@ def _make_real_required_failure(config: ResearchLoopConfig, candidate: StrategyC
     )
 
 
+def _mark_missing_bars(evaluation: CandidateEvaluation, missing: list[str]) -> None:
+    """Record that the real path never ran because bars are missing.
+
+    bd ReEquity-1nh. The orchestrator reads ``missing_bars_symbols`` to mark
+    the whole run NO_REAL_BARS; without it a proxy fallback caused by absent
+    data is indistinguishable from one caused by an inexpressible family.
+    """
+    if not missing:
+        return
+    evaluation.aggregate_metrics["missing_bars_symbols"] = list(missing)
+    evaluation.warnings.append(f"no_real_bars:{','.join(missing)}")
+
+
 def evaluate_candidate_for_loop(config: ResearchLoopConfig, candidate: StrategyCandidate) -> CandidateEvaluation:
     mode = str(getattr(config, "evaluation_mode", "hybrid_safe") or "hybrid_safe").strip().lower()
 
@@ -71,8 +84,11 @@ def evaluate_candidate_for_loop(config: ResearchLoopConfig, candidate: StrategyC
             return real_evaluation
 
         attempt_summary = "; ".join(f"{a.name}:{a.status}:{a.message}" for a in attempts[-5:]) or "no attempts"
+        missing = list(adapter.missing_bars_symbols)
         if mode == "real_required":
-            return _make_real_required_failure(config, candidate, f"real_backtest_engine_unavailable: {attempt_summary}")
+            failure = _make_real_required_failure(config, candidate, f"real_backtest_engine_unavailable: {attempt_summary}")
+            _mark_missing_bars(failure, missing)
+            return failure
 
         fallback = score_candidate(config, candidate)
         fallback.aggregate_metrics["evaluation_source"] = "proxy_fallback_after_real_adapter"
@@ -81,6 +97,7 @@ def evaluate_candidate_for_loop(config: ResearchLoopConfig, candidate: StrategyC
         fallback.universe_metrics["evaluation_source"] = "proxy_fallback"
         fallback.warnings.append("evaluation_source:proxy_fallback_after_real_adapter")
         fallback.warnings.append(f"real_adapter_unavailable:{attempt_summary}")
+        _mark_missing_bars(fallback, missing)
         return fallback
 
     fallback = score_candidate(config, candidate)
