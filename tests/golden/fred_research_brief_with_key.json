@@ -1,0 +1,103 @@
+{
+  "api_configured": true,
+  "candidates": [
+    {
+      "reason": "short-rate policy context",
+      "relevance": "high",
+      "series_id": "FEDFUNDS",
+      "source_url": "https://fred.stlouisfed.org/series/FEDFUNDS",
+      "title": "Effective Federal Funds Rate",
+      "topic": "rates"
+    },
+    {
+      "reason": "front-end Treasury yield context",
+      "relevance": "high",
+      "series_id": "DGS2",
+      "source_url": "https://fred.stlouisfed.org/series/DGS2",
+      "title": "Market Yield on U.S. Treasury Securities at 2-Year Constant Maturity",
+      "topic": "rates"
+    },
+    {
+      "reason": "long-rate Treasury yield context",
+      "relevance": "high",
+      "series_id": "DGS10",
+      "source_url": "https://fred.stlouisfed.org/series/DGS10",
+      "title": "Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity",
+      "topic": "rates"
+    },
+    {
+      "reason": "yield curve slope context",
+      "relevance": "high",
+      "series_id": "T10Y2Y",
+      "source_url": "https://fred.stlouisfed.org/series/T10Y2Y",
+      "title": "10-Year Treasury Constant Maturity Minus 2-Year Treasury Constant Maturity",
+      "topic": "rates"
+    }
+  ],
+  "generated_at": "<timestamp>",
+  "query": "treasury yields",
+  "series_summaries": [
+    {
+      "change": -0.20999999999999996,
+      "error": null,
+      "fetched_at": "<timestamp>",
+      "frequency": "Monthly",
+      "latest_date": "2025-11-01",
+      "latest_value": 3.88,
+      "observation_count": 7,
+      "previous_date": "2025-10-01",
+      "previous_value": 4.09,
+      "series_id": "FEDFUNDS",
+      "source_url": "https://fred.stlouisfed.org/series/FEDFUNDS",
+      "title": "Federal Funds Effective Rate",
+      "units": "Percent"
+    },
+    {
+      "change": -0.020000000000000018,
+      "error": null,
+      "fetched_at": "<timestamp>",
+      "frequency": "Daily",
+      "latest_date": "2025-12-29",
+      "latest_value": 3.45,
+      "observation_count": 5,
+      "previous_date": "2025-12-26",
+      "previous_value": 3.47,
+      "series_id": "DGS2",
+      "source_url": "https://fred.stlouisfed.org/series/DGS2",
+      "title": "Market Yield on U.S. Treasury Securities at 2-Year Constant Maturity",
+      "units": "Percent"
+    },
+    {
+      "change": 0.009999999999999787,
+      "error": null,
+      "fetched_at": "<timestamp>",
+      "frequency": "Daily",
+      "latest_date": "2025-12-26",
+      "latest_value": 4.14,
+      "observation_count": 5,
+      "previous_date": "2025-12-24",
+      "previous_value": 4.13,
+      "series_id": "DGS10",
+      "source_url": "https://fred.stlouisfed.org/series/DGS10",
+      "title": "Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity",
+      "units": "Percent"
+    },
+    {
+      "change": null,
+      "error": null,
+      "fetched_at": "<timestamp>",
+      "frequency": "Daily",
+      "latest_date": null,
+      "latest_value": null,
+      "observation_count": 0,
+      "previous_date": null,
+      "previous_value": null,
+      "series_id": "T10Y2Y",
+      "source_url": "https://fred.stlouisfed.org/series/T10Y2Y",
+      "title": "10-Year Treasury Constant Maturity Minus 2-Year Treasury Constant Maturity",
+      "units": "Percent"
+    }
+  ],
+  "source": "FRED",
+  "warnings": []
+}

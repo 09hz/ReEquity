@@ -23,6 +23,7 @@ The layout source is the real ``app.layout``: every screen is built eagerly
 into it (see the module docstring of the layout-id test), so there is no lazily
 rendered tab layout to add.
 """
+
 from __future__ import annotations
 
 import inspect
@@ -93,7 +94,9 @@ def _label(key: str, entry) -> str:
 
 def _dependencies(entry) -> list[tuple[str, object, str]]:
     """``(kind, parsed id, property)`` for every Output, Input and State."""
-    deps = [("output", _parse_id(o.component_id_str()), o.component_property) for o in _outputs(entry)]
+    deps = [
+        ("output", _parse_id(o.component_id_str()), o.component_property) for o in _outputs(entry)
+    ]
     deps += [("input", _parse_id(d["id"]), d["property"]) for d in entry.get("inputs") or []]
     deps += [("state", _parse_id(d["id"]), d["property"]) for d in entry.get("state") or []]
     return deps
@@ -136,7 +139,9 @@ def conflicting_outputs(callback_map) -> dict[str, list[str]]:
     for key, entry in callback_map.items():
         for out in _outputs(entry):
             if not getattr(out, "allow_duplicate", False):
-                plain[f"{out.component_id_str()}.{out.component_property}"].append(_label(key, entry))
+                plain[f"{out.component_id_str()}.{out.component_property}"].append(
+                    _label(key, entry)
+                )
     return {target: owners for target, owners in plain.items() if len(owners) > 1}
 
 
@@ -152,7 +157,9 @@ def arity_mismatches(callback_map) -> list[str]:
         indices = entry.get("inputs_state_indices")
         flat = indices if isinstance(indices, list) else [indices]
         if any(not isinstance(i, int) for i in flat):
-            problems.append(f"{label}: flexible (dict/grouped) callback signature -- extend this test to cover it")
+            problems.append(
+                f"{label}: flexible (dict/grouped) callback signature -- extend this test to cover it"
+            )
             continue
         supplied = len(entry.get("inputs") or []) + len(entry.get("state") or [])
         if entry.get("background") and (entry["background"] or {}).get("progress"):
@@ -215,7 +222,9 @@ def test_the_number_of_registered_callbacks_is_pinned(dash_app):
 
 def test_every_callback_dependency_is_a_real_property_of_a_real_component(dash_app):
     problems = wiring_problems(dash_app.layout, dash_app.callback_map)
-    assert not problems, "callbacks wired to ids or properties that do not exist:\n" + "\n".join(problems)
+    assert not problems, "callbacks wired to ids or properties that do not exist:\n" + "\n".join(
+        problems
+    )
 
 
 def test_no_output_is_claimed_twice_without_allow_duplicate(dash_app):
@@ -238,7 +247,9 @@ def test_the_auto_lab_wiring_the_old_self_test_checked_is_registered(dash_app):
         for kind, cid, prop in _dependencies(entry)
     }
     missing = [dep for dep in REQUIRED_WIRING if dep not in present]
-    assert not missing, f"no registered callback has these (kind, id, property) dependencies: {missing}"
+    assert not missing, (
+        f"no registered callback has these (kind, id, property) dependencies: {missing}"
+    )
 
 
 def test_the_full_callback_wiring_matches_the_golden_record(dash_app, golden):

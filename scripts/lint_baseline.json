@@ -1,17 +1,18 @@
 {
  "_totals": {
-  "ruff": 123,
+  "ruff": 121,
   "ruff-format": 291,
-  "mypy": 232
+  "mypy": 228
  },
  "ruff": {
   "Live/app.py": {
    "W292": 1
   },
-  "Live/callbacks.py": {
-   "F821": 1,
-   "F841": 1,
+  "Live/callbacks_replay.py": {
    "W293": 1
+  },
+  "Live/callbacks_watch.py": {
+   "F841": 1
   },
   "Live/core/IndicatorEngine.py": {
    "W292": 1
@@ -123,7 +124,6 @@
    "F401": 1
   },
   "Live/services/research/newsroom_callbacks.py": {
-   "F821": 1,
    "F841": 1
   },
   "Live/services/research/newsroom_evidence_bridge.py": {
@@ -218,10 +218,19 @@
   "Live/callbacks_common.py": {
    "unformatted": 1
   },
+  "Live/callbacks_dashboard.py": {
+   "unformatted": 1
+  },
   "Live/callbacks_paper.py": {
    "unformatted": 1
   },
+  "Live/callbacks_replay.py": {
+   "unformatted": 1
+  },
   "Live/callbacks_strategy.py": {
+   "unformatted": 1
+  },
+  "Live/callbacks_watch.py": {
    "unformatted": 1
   },
   "Live/core/BackTestEngine.py": {
@@ -512,16 +521,7 @@
   "Live/services/database/config.py": {
    "unformatted": 1
   },
-  "Live/services/database/migrations.py": {
-   "unformatted": 1
-  },
   "Live/services/database/status.py": {
-   "unformatted": 1
-  },
-  "Live/services/exports_service/export_manager.py": {
-   "unformatted": 1
-  },
-  "Live/services/exports_service/report_writer.py": {
    "unformatted": 1
   },
   "Live/services/jobs/background_job_manager.py": {
@@ -1089,7 +1089,7 @@
    "misc": 3,
    "truthy-function": 3
   },
-  "Live/callbacks.py": {
+  "Live/callbacks_watch.py": {
    "assignment": 1
   },
   "Live/core/RealTime.py": {
@@ -1155,10 +1155,6 @@
   "Live/services/ai/research_aware_advisor.py": {
    "attr-defined": 1
   },
-  "Live/services/ai/strategy_context_callbacks.py": {
-   "assignment": 1,
-   "call-arg": 1
-  },
   "Live/services/artifacts/artifact_writer.py": {
    "var-annotated": 1
   },
@@ -1186,9 +1182,6 @@
    "index": 1,
    "operator": 4,
    "var-annotated": 2
-  },
-  "Live/services/exports_service/export_manager.py": {
-   "arg-type": 1
   },
   "Live/services/jobs/background_job_manager.py": {
    "arg-type": 1
@@ -1224,7 +1217,6 @@
   "Live/services/research/newsroom_callbacks.py": {
    "assignment": 6,
    "misc": 2,
-   "name-defined": 1,
    "no-redef": 2
   },
   "Live/services/research/newsroom_evidence_bridge.py": {

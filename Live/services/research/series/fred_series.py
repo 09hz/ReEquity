@@ -10,7 +10,11 @@ It replaces three:
   fredgraph.csv again, different timeout, different column fallback.
 
 All three now delegate here. Keeping any of them would leave two
-implementations of one concept, which AGENTS.md rule 6 calls a bug.
+implementations of one concept, which AGENTS.md rule 6 calls a bug. So do
+``research_analyst_macro_anchors`` and, since bd ReEquity-ul2,
+``fred_connector.fetch_series_observations`` (the JSON API with
+``sort_order=desc`` and an ``observation_start`` window, which is why this
+module now takes an observation window).
 
 Transport: fredgraph.csv first, always
 --------------------------------------
@@ -25,9 +29,21 @@ The request is made by ``transport.read_url``, the package's one HTTP seam,
 which builds the identity headers at call time and sends them through the
 shared client in ``services.net.http_client``.
 
+Observation window
+------------------
+``observation_start`` / ``observation_end`` bound the observations by date,
+inclusive on both ends, either side optional. They are sent to FRED as
+fredgraph.csv's ``cosd`` / ``coed`` and ALSO enforced on the parsed rows, so
+the result does not depend on the server honouring them. The window is applied
+before ``limit``: ``limit=n`` is the last n numeric observations inside it.
+With no window the request URL is exactly what it was before the window
+existed (bd ReEquity-ul2, which folded ``fred_connector``'s own windowed fetch
+into this module).
+
 Caching
 -------
-Keyed, 24h, in-process, keyed on ``(series_id, limit)``. The implementation now
+Keyed, 24h, in-process, keyed on ``(series_id, limit, observation_start,
+observation_end)``. The implementation now
 lives in ``transport.SeriesCache``, shared with the slice B fetchers, rather
 than being a private dict here -- five copies of one cache is the mechanism
 AGENTS.md rule 6 names. Pass ``cache_ttl_seconds=0`` to bypass it;
@@ -74,7 +90,8 @@ DEFAULT_CACHE_TTL_SECONDS = 24 * 60 * 60
 #: neighbour, because ``transforms.yoy`` picks its lag from this value.
 _FREQUENCY_MAP = {"D": "D", "W": "W", "BW": "", "M": "M", "Q": "Q", "SA": "", "A": "A"}
 
-_CACHE: SeriesCache[tuple[str, int | None], tuple[Observation, ...]] = SeriesCache(CACHE_MAX_ENTRIES)
+_CacheKey = tuple[str, int | None, str, str]
+_CACHE: SeriesCache[_CacheKey, tuple[Observation, ...]] = SeriesCache(CACHE_MAX_ENTRIES)
 
 
 class FredSeriesError(SeriesFetchError):
@@ -110,6 +127,8 @@ def fetch_fred_series(
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     api_key: str = "",
     cache_ttl_seconds: float = DEFAULT_CACHE_TTL_SECONDS,
+    observation_start: str | None = None,
+    observation_end: str | None = None,
 ) -> EconomicSeries:
     """One FRED series, observations ALWAYS ascending by date.
 
@@ -117,6 +136,10 @@ def fetch_fred_series(
     LAST n observations -- still ascending. The descending order one call site
     used to get from ``sort_order=desc`` was an implementation detail of its
     transport, not a contract, and it is gone.
+
+    ``observation_start`` / ``observation_end`` are ISO dates bounding the
+    observations, inclusive; see the module docstring. A malformed or inverted
+    window raises ``ValueError`` before any request.
 
     Raises ``FredSeriesError`` when FRED returns no numeric observations, which
     is what all three replaced fetchers did (two as ``RuntimeError``, which this
@@ -126,10 +149,13 @@ def fetch_fred_series(
     if not normalized:
         raise ValueError("Missing FRED series id.")
     bound = _limit(limit)
+    start, end = _window(observation_start, observation_end)
 
     observations = _observations(
         normalized,
         limit=bound,
+        start=start,
+        end=end,
         timeout_seconds=timeout_seconds,
         cache_ttl_seconds=cache_ttl_seconds,
     )
@@ -155,6 +181,8 @@ def fetch_fred_observation_rows(
     limit: int | None = None,
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     cache_ttl_seconds: float = DEFAULT_CACHE_TTL_SECONDS,
+    observation_start: str | None = None,
+    observation_end: str | None = None,
 ) -> list[dict[str, Any]]:
     """Ascending ``{"date", "value"}`` rows, for call sites that want no model.
 
@@ -165,9 +193,13 @@ def fetch_fred_observation_rows(
     normalized = str(series_id or "").upper().strip()
     if not normalized:
         raise ValueError("Missing FRED series id.")
+    bound = _limit(limit)
+    start, end = _window(observation_start, observation_end)
     observations = _observations(
         normalized,
-        limit=_limit(limit),
+        limit=bound,
+        start=start,
+        end=end,
         timeout_seconds=timeout_seconds,
         cache_ttl_seconds=cache_ttl_seconds,
     )
@@ -187,18 +219,28 @@ def _observations(
     series_id: str,
     *,
     limit: int | None,
+    start: str,
+    end: str,
     timeout_seconds: float,
     cache_ttl_seconds: float,
 ) -> tuple[Observation, ...]:
-    key = (series_id, limit)
+    key = (series_id, limit, start, end)
     ttl = float(cache_ttl_seconds or 0)
     cached = _CACHE.get(key, ttl_seconds=ttl)
     if cached is not None:
         return cached
 
     url = f"{GRAPH_CSV_URL}?id={quote(series_id, safe='')}"
+    if start:
+        url += f"&cosd={start}"
+    if end:
+        url += f"&coed={end}"
     payload = _read_url(url, accept="text/csv,*/*", timeout_seconds=timeout_seconds)
-    rows = _parse_graph_csv(payload, series_id)
+    rows = [
+        row
+        for row in _parse_graph_csv(payload, series_id)
+        if (not start or row.date >= start) and (not end or row.date <= end)
+    ]
 
     if not rows:
         raise FredSeriesError(f"No numeric FRED observations returned for {series_id}.")
@@ -286,6 +328,18 @@ def _limit(limit: int | None) -> int | None:
     if bound < 1:
         raise ValueError(f"limit must be at least 1 or None for full history, got {limit!r}")
     return bound
+
+
+def _window(observation_start: str | None, observation_end: str | None) -> tuple[str, str]:
+    """The window as two ISO dates, ``""`` for an open side. Validated."""
+    start = str(observation_start or "").strip()
+    end = str(observation_end or "").strip()
+    for name, text in (("observation_start", start), ("observation_end", end)):
+        if text and not _is_iso_date(text):
+            raise ValueError(f"{name} must be an ISO date (YYYY-MM-DD), got {text!r}")
+    if start and end and start > end:
+        raise ValueError(f"observation_start {start!r} is after observation_end {end!r}")
+    return start, end
 
 
 def _clean(value: Any) -> str:

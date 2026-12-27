@@ -290,3 +290,67 @@ def test_observation_rows_never_ask_for_metadata(monkeypatch) -> None:
     seen = _stub(monkeypatch, {"fredgraph.csv": CSV_BODY})
     fetch_fred_observation_rows("CPIAUCSL")
     assert len(seen) == 1
+
+
+# --------------------------------------------------------------------------
+# observation window (bd ReEquity-ul2)
+# --------------------------------------------------------------------------
+
+def test_no_window_requests_the_same_url_as_before(monkeypatch) -> None:
+    """Existing callers pass no window and must see no change on the wire."""
+    seen = _stub(monkeypatch, {"fredgraph.csv": CSV_BODY})
+    fetch_fred_series("CPIAUCSL")
+    assert seen[0]["url"] == "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL"
+
+
+def test_the_window_is_sent_as_cosd_and_coed(monkeypatch) -> None:
+    seen = _stub(monkeypatch, {"fredgraph.csv": CSV_BODY})
+    fetch_fred_series("CPIAUCSL", observation_start="2025-08-01", observation_end="2025-11-01")
+    assert "cosd=2025-08-01" in seen[0]["url"]
+    assert "coed=2025-11-01" in seen[0]["url"]
+
+
+def test_the_window_is_enforced_even_if_fred_ignores_it(monkeypatch) -> None:
+    """Inclusive on both ends, and applied before ``limit``."""
+    _stub(monkeypatch, {"fredgraph.csv": CSV_BODY})
+    series = fetch_fred_series("CPIAUCSL", observation_start="2025-08-01", observation_end="2025-11-01")
+    assert series.dates == ("2025-08-01", "2025-10-01", "2025-11-01")
+    limited = fetch_fred_observation_rows(
+        "CPIAUCSL", limit=2, observation_start="2025-07-01", observation_end="2025-11-01"
+    )
+    assert [row["date"] for row in limited] == ["2025-10-01", "2025-11-01"]
+
+
+def test_an_open_ended_window_is_allowed(monkeypatch) -> None:
+    _stub(monkeypatch, {"fredgraph.csv": CSV_BODY})
+    assert fetch_fred_series("CPIAUCSL", observation_start="2025-11-01").dates == ("2025-11-01", "2025-12-01")
+    assert fetch_fred_series("CPIAUCSL", observation_end="2025-08-01").dates == ("2025-07-01", "2025-08-01")
+
+
+def test_a_window_with_no_numeric_observations_raises(monkeypatch) -> None:
+    _stub(monkeypatch, {"fredgraph.csv": CSV_BODY})
+    with pytest.raises(FredSeriesError):
+        fetch_fred_series("CPIAUCSL", observation_start="2026-01-01")
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        {"observation_start": "2025/01/01"},
+        {"observation_end": "yesterday"},
+        {"observation_start": "2025-12-01", "observation_end": "2025-01-01"},
+    ],
+)
+def test_a_malformed_or_inverted_window_is_rejected_before_any_request(monkeypatch, window) -> None:
+    seen = _stub(monkeypatch, {"fredgraph.csv": CSV_BODY})
+    with pytest.raises(ValueError):
+        fetch_fred_series("CPIAUCSL", **window)
+    assert seen == []
+
+
+def test_the_cache_is_keyed_on_the_window(monkeypatch) -> None:
+    seen = _stub(monkeypatch, {"fredgraph.csv": CSV_BODY})
+    fetch_fred_series("CPIAUCSL", cache_ttl_seconds=3600)
+    windowed = fetch_fred_series("CPIAUCSL", observation_start="2025-11-01", cache_ttl_seconds=3600)
+    assert len(seen) == 2, "a windowed fetch must not be served the full-history entry"
+    assert windowed.dates == ("2025-11-01", "2025-12-01")

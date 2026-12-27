@@ -36,8 +36,17 @@ pytest does not run the ratchet over the repo.
 `tests/test_lint_ratchet_fails_only_on_new_violations.py` tests the ratchet's
 counting logic with canned output. Three of its tests also run the real tools
 on a throwaway file to confirm the parsers still match what the pinned versions
-print. Those three skip when ruff/mypy are absent, as they are in the stock dev
-venv.
+print. Those three skip when ruff/mypy are absent. The gate interpreter must
+therefore have `requirements-dev.txt` installed, or nothing in the gate notices
+when the parsers drift from the tools (bd ReEquity-0ei). For a uv-created venv,
+which has no pip of its own:
+
+```bash
+uv pip install --python .venv/bin/python -r requirements-dev.txt
+```
+
+With the tools present the suite reports those three as passed, not skipped,
+and `.venv/bin/python scripts/lint_ratchet.py` runs the ratchet directly.
 
 ## Baseline at adoption (2026-12-26)
 

@@ -12,6 +12,7 @@ except Exception:  # pragma: no cover - keep Newsroom usable if optional helper 
 
 import hashlib
 import json
+import re
 from datetime import datetime
 from typing import Any
 

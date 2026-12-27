@@ -8,6 +8,7 @@ name now comes from the candidate's ``evaluation_source``.
 Goes through the real save path (``_persist_to_quant_schema``) into a
 throwaway SQLite catalog and reads the rows back.
 """
+
 from __future__ import annotations
 
 import json
@@ -30,7 +31,7 @@ PROXY = "proxy_fallback_after_real_adapter"
 
 
 def _evaluation(cid: str, source: str | None) -> CandidateEvaluation:
-    aggregate = {"avg_sharpe": 0.4}
+    aggregate: dict[str, float | str] = {"avg_sharpe": 0.4}
     if source is not None:
         aggregate["evaluation_source"] = source
     return CandidateEvaluation(

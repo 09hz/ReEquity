@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 
 from services.net import http_client
 from services.research.http_identity import research_headers
+from services.research.series import FredSeriesError, fetch_fred_observation_rows
 
 
 FRED_API_BASE_URL = "https://api.stlouisfed.org/fred"
@@ -426,25 +427,40 @@ def fetch_series_observations(
     api_key: Optional[str] = None,
     limit: int = 12,
     observation_start: Optional[str] = None,
+    observation_end: Optional[str] = None,
     timeout_seconds: Optional[float] = None,
 ) -> List[Dict[str, Any]]:
-    """Fetch recent observations for one FRED series."""
+    """Recent observations for one FRED series, NEWEST FIRST.
+
+    A projection of ``services.research.series``, the one FRED observation
+    fetch path (bd ReEquity-ul2); this module makes no observation request of
+    its own. Returns ``{"date", "value"}`` dicts with float values, newest
+    first, which is the order ``summarize_fred_series`` reads ``[0]`` as latest.
+    FRED's ``"."`` missing prints are never returned, and ``limit`` is the last
+    ``limit`` NUMERIC observations inside the optional inclusive date window.
+    No numeric observations is ``[]``, not an error.
+
+    The key is still required, as it always was here: this connector is the
+    key-gated surface (``build_fred_research_brief`` shows links only without
+    one), even though the series layer itself needs no key for observations.
+    """
 
     key = api_key or get_fred_api_key()
     if not key:
         raise RuntimeError("FRED_API_KEY is not configured.")
 
-    params: Dict[str, Any] = {
-        "api_key": key,
-        "series_id": str(series_id or "").upper().strip(),
-        "limit": max(1, int(limit or 12)),
-        "sort_order": "desc",
-    }
-    if observation_start:
-        params["observation_start"] = observation_start
-
-    data = _api_get_json("series/observations", params, timeout_seconds=timeout_seconds)
-    return list(data.get("observations", []) or [])
+    timeout = float(timeout_seconds or os.environ.get("RESEARCH_FRED_TIMEOUT_SECONDS", 8) or 8)
+    try:
+        rows = fetch_fred_observation_rows(
+            series_id,
+            limit=max(1, int(limit or 12)),
+            observation_start=observation_start,
+            observation_end=observation_end,
+            timeout_seconds=timeout,
+        )
+    except FredSeriesError:
+        return []
+    return list(reversed(rows))
 
 
 def _float_or_none(value: Any) -> Optional[float]:

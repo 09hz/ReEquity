@@ -7,6 +7,7 @@ fallback, so every export and AI-context attach shipped API keys verbatim.
 These tests drive the real export callback bodies (captured from
 ``register_strategy_ai_context_callbacks``) and the attach path's merge step.
 """
+
 from __future__ import annotations
 
 import json
