@@ -61,7 +61,7 @@ class TestReadPathCreatesNothing:
 
         before = _files_under(tmp_path)
 
-        load_quant_dashboard(repo_root=str(tmp_path), backend="sqlite", limit=5)
+        load_quant_dashboard(repo_root=str(tmp_path), limit=5)
 
         created = sorted(str(p.relative_to(tmp_path)) for p in _files_under(tmp_path) - before)
         assert not created, (
@@ -78,7 +78,7 @@ class TestReadPathCreatesNothing:
         """Opening read-only must not turn a missing DB into a crashed screen."""
         from services.quant_dashboard.queries import load_quant_dashboard
 
-        payload = load_quant_dashboard(repo_root=str(tmp_path), backend="sqlite", limit=5)
+        payload = load_quant_dashboard(repo_root=str(tmp_path), limit=5)
 
         assert payload is not None
         assert payload.backend == "sqlite"
@@ -90,7 +90,7 @@ class TestReadPathCreatesNothing:
         from services.quant_dashboard.queries import MISSING_TABLE, load_quant_dashboard
         from services.quant_schema.migrations import QUANT_TABLES
 
-        payload = load_quant_dashboard(repo_root=str(tmp_path), backend="sqlite", limit=5)
+        payload = load_quant_dashboard(repo_root=str(tmp_path), limit=5)
 
         # PASS would be a lie; FAIL is reserved for unexpected connection
         # errors and carries a traceback.
@@ -136,7 +136,7 @@ class TestExistingDatabaseIsStillRead:
         finally:
             conn.close()
 
-        payload = load_quant_dashboard(repo_root=str(tmp_path), backend="sqlite", limit=5)
+        payload = load_quant_dashboard(repo_root=str(tmp_path), limit=5)
 
         assert payload.counts["experiment_runs"] == 2, payload.errors
         assert len(payload.sections["recent_experiments"]) == 2
@@ -161,7 +161,7 @@ class TestExistingDatabaseIsStillRead:
 
         before = catalog.read_bytes()
 
-        load_quant_dashboard(repo_root=str(tmp_path), backend="sqlite", limit=5)
+        load_quant_dashboard(repo_root=str(tmp_path), limit=5)
 
         assert catalog.read_bytes() == before, (
             "reading the dashboard mutated the catalog file"

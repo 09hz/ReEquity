@@ -41,7 +41,6 @@ def _capture(repo: Path, payload: dict, category: str = "strategy"):
         reason="pytest symbols producer",
         source="tests.test_symbols_producer",
         repo_root=repo,
-        preferred_backend="sqlite",
     )
     assert result is not None and result.status == "captured", result
     return result

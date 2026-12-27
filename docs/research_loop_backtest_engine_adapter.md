@@ -42,7 +42,6 @@ $PY = "<venv>\Scripts\python.exe"
   --symbols "AMD,NVDA,SMH" `
   --max-candidates 10 `
   --max-loops 1 `
-  --backend sqlite `
   --evaluation-mode hybrid_safe
 ```
 

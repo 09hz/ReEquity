@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from services.database.config import SQLITE
+
 from .memory_feedback import write_memory_feedback
 from .models import ResearchLoopConfig, ResearchLoopResult, make_id, utc_now_iso
 from .evaluation_pipeline import evaluate_candidate_for_loop
@@ -85,7 +87,7 @@ def _build_report_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append(f"- Theme: `{config.get('theme')}`")
     lines.append(f"- Symbols: `{', '.join(config.get('symbols', []))}`")
-    lines.append(f"- Backend: `{config.get('backend')}`")
+    lines.append(f"- Backend: `{SQLITE}`")
     lines.append(f"- Mode: `{config.get('mode', 'simulation_only')}`")
     lines.append(f"- Status: `{payload.get('status')}`")
     lines.append(f"- Quant persist: `{payload.get('quant_persist_status')}`")
@@ -297,7 +299,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
             insert_walk_forward_run,
         )
 
-        db_config = load_database_config(repo_root=str(repo), backend=result.config.backend)
+        db_config = load_database_config(repo_root=str(repo))
         artifact_id = result.report_paths.get("json", result.loop_id)
 
         messages: list[str] = []
@@ -523,7 +525,6 @@ def main() -> int:
     parser.add_argument("--min-trades", type=int, default=10)
     parser.add_argument("--max-drawdown-limit", type=float, default=-0.20)
     parser.add_argument("--min-sharpe", type=float, default=0.25)
-    parser.add_argument("--backend", choices=["sqlite"], default="sqlite")
     parser.add_argument("--timeframe", type=str, default="1d")
     parser.add_argument("--evaluation-mode", choices=["proxy", "hybrid_safe", "real_required"], default="hybrid_safe")
     args = parser.parse_args()
@@ -536,7 +537,6 @@ def main() -> int:
         min_trades=args.min_trades,
         max_drawdown_limit=args.max_drawdown_limit,
         min_sharpe=args.min_sharpe,
-        backend=args.backend,
         timeframe=args.timeframe,
         evaluation_mode=args.evaluation_mode,
         repo_root=args.repo_root,

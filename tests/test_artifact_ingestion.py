@@ -219,11 +219,15 @@ class TestNoHardcodedBackend:
         server backend. That selection was removed by owner decision; a stale
         request for another backend must fail loudly rather than be honoured
         or silently redirected.
+
+        bd ReEquity-r8i removed the ``backend`` argument itself, so "fails
+        loudly" is now Python's own TypeError for an unknown keyword -- for
+        ``"sqlite"`` too, since a selector with one value is not a selector.
         """
         from services.database.config import load_database_config
 
         cfg = load_database_config(repo_root=str(fake_repo))
         assert cfg.sqlite_path.endswith("data_catalog.sqlite")
-        assert load_database_config(repo_root=str(fake_repo), backend="sqlite") == cfg
-        with pytest.raises(ValueError, match="SQLite only"):
-            load_database_config(repo_root=str(fake_repo), backend="mysql")
+        for name in ("mysql", "sqlite"):
+            with pytest.raises(TypeError, match="backend"):
+                load_database_config(repo_root=str(fake_repo), backend=name)

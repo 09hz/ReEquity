@@ -28,18 +28,16 @@ def _db_imports():
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check/migrate typed quant research schema.")
     parser.add_argument("--repo-root", type=Path, default=None)
-    parser.add_argument("--backend", choices=["sqlite"], default=None)
     parser.add_argument("--migrate", action="store_true")
     args = parser.parse_args()
 
     repo = _repo_root(args.repo_root or Path.cwd())
 
     load_database_config, connect_database = _db_imports()
-    config = load_database_config(repo_root=str(repo), backend=args.backend)
+    config = load_database_config(repo_root=str(repo))
 
     out = {
         "repo_root": str(repo),
-        "backend_requested": args.backend,
         "migrated": False,
         "counts": {},
         "status": "UNKNOWN",

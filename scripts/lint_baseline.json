@@ -1,7 +1,7 @@
 {
  "_totals": {
   "ruff": 120,
-  "ruff-format": 291,
+  "ruff-format": 289,
   "mypy": 228
  },
  "ruff": {
@@ -515,9 +515,6 @@
   "Live/services/database/backend.py": {
    "unformatted": 1
   },
-  "Live/services/database/config.py": {
-   "unformatted": 1
-  },
   "Live/services/database/status.py": {
    "unformatted": 1
   },
@@ -612,9 +609,6 @@
    "unformatted": 1
   },
   "Live/services/research/evidence_recency.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/fred_connector.py": {
    "unformatted": 1
   },
   "Live/services/research/fred_newsroom_adapter.py": {

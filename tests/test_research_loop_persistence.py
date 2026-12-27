@@ -109,7 +109,6 @@ def loop_result(tmp_path: Path) -> ResearchLoopResult:
         symbols=["AMD", "NVDA"],
         max_candidates=2,
         repo_root=str(tmp_path),
-        backend="sqlite",
     )
     evaluations = [
         _evaluation("cand_a", ["AMD", "NVDA"], with_warnings=False),

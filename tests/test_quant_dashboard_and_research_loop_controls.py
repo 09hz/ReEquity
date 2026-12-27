@@ -102,11 +102,15 @@ class TestQuantDashboardNativeTab:
         )
 
     def test_native_controls_are_present(self, app_module):
-        """The refresh button and backend selector the native tab is driven by."""
+        """The refresh button and row limit the native tab is driven by.
+
+        The single-option "SQLite" backend dropdown is gone (bd ReEquity-r8i);
+        tests/test_no_database_backend_selector.py pins its absence.
+        """
         ids = _ids(app_module.app.layout)
         required = {
             "quant-dashboard-native-refresh",
-            "quant-dashboard-native-backend",
+            "quant-dashboard-row-limit",
         }
         missing = sorted(required - ids)
         assert not missing, f"native Quant Dashboard controls missing: {missing}"
@@ -150,7 +154,6 @@ class TestResearchLoopControls:
             "research-loop-theme",
             "research-loop-symbols",
             "research-loop-max-candidates",
-            "research-loop-backend",
             "research-loop-evaluation-mode",
         }
         missing = sorted(required - ids)
@@ -306,7 +309,6 @@ class TestTabsAreDeclaredNotInjected:
         page_ids = _ids(page)
         required = {
             "quant-dashboard-native-refresh",
-            "quant-dashboard-native-backend",
             "quant-dashboard-row-limit",
             "quant-dashboard-native-repo-root",
             "quant-dashboard-native-status",

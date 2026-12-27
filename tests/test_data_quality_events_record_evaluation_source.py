@@ -77,7 +77,7 @@ def events(tmp_path: Path) -> dict[str, tuple[str, dict]]:
     ]
     result = ResearchLoopResult(
         loop_id="research_loop_dq_source",
-        config=ResearchLoopConfig(symbols=["AMD"], repo_root=str(tmp_path), backend="sqlite"),
+        config=ResearchLoopConfig(symbols=["AMD"], repo_root=str(tmp_path)),
         candidates=[ev.candidate for ev in evaluations],
         evaluations=evaluations,
         survivors=[],
