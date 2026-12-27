@@ -19,7 +19,11 @@ from urllib.parse import urlencode
 
 from services.net import http_client
 from services.research.http_identity import research_headers
-from services.research.series import FredSeriesError, fetch_fred_observation_rows
+from services.research.series import (
+    FredSeriesError,
+    fetch_fred_observation_rows,
+    fetch_fred_series_metadata,
+)
 
 
 FRED_API_BASE_URL = "https://api.stlouisfed.org/fred"
@@ -349,6 +353,12 @@ def curated_fred_candidates(query: str, limit: int = 8) -> List[FredSeriesCandid
     return candidates
 
 
+def _timeout(timeout_seconds: Optional[float]) -> float:
+    """The caller's timeout, else ``RESEARCH_FRED_TIMEOUT_SECONDS``, else 8s."""
+
+    return float(timeout_seconds or os.environ.get("RESEARCH_FRED_TIMEOUT_SECONDS", 8) or 8)
+
+
 def _api_get_json(
     endpoint: str,
     params: Dict[str, Any],
@@ -357,7 +367,7 @@ def _api_get_json(
 ) -> Dict[str, Any]:
     """Call a FRED API endpoint and return parsed JSON."""
 
-    timeout = float(timeout_seconds or os.environ.get("RESEARCH_FRED_TIMEOUT_SECONDS", 8) or 8)
+    timeout = _timeout(timeout_seconds)
     url = f"{FRED_API_BASE_URL}/{endpoint.lstrip('/')}"
     query = dict(params or {})
     query["file_type"] = "json"
@@ -397,30 +407,6 @@ def search_fred_series(
     return list(data.get("seriess", []) or [])
 
 
-def fetch_series_metadata(
-    series_id: str,
-    *,
-    api_key: Optional[str] = None,
-    timeout_seconds: Optional[float] = None,
-) -> Dict[str, Any]:
-    """Fetch metadata for one FRED series."""
-
-    key = api_key or get_fred_api_key()
-    if not key:
-        raise RuntimeError("FRED_API_KEY is not configured.")
-
-    series_id = str(series_id or "").upper().strip()
-    data = _api_get_json(
-        "series",
-        {"api_key": key, "series_id": series_id},
-        timeout_seconds=timeout_seconds,
-    )
-    series_list = list(data.get("seriess", []) or [])
-    if not series_list:
-        raise RuntimeError(f"No FRED metadata returned for {series_id}.")
-    return dict(series_list[0])
-
-
 def fetch_series_observations(
     series_id: str,
     *,
@@ -449,7 +435,7 @@ def fetch_series_observations(
     if not key:
         raise RuntimeError("FRED_API_KEY is not configured.")
 
-    timeout = float(timeout_seconds or os.environ.get("RESEARCH_FRED_TIMEOUT_SECONDS", 8) or 8)
+    timeout = _timeout(timeout_seconds)
     try:
         rows = fetch_fred_observation_rows(
             series_id,
@@ -481,13 +467,24 @@ def summarize_fred_series(
     observation_limit: int = 24,
     timeout_seconds: Optional[float] = None,
 ) -> FredObservationSummary:
-    """Fetch metadata and observations and return an AI-safe summary."""
+    """Fetch metadata and observations and return an AI-safe summary.
+
+    Metadata comes from ``services.research.series.fetch_fred_series_metadata``,
+    the one FRED metadata request (bd ReEquity-5nm). It raises on any failure,
+    and so does this summary's metadata step: the failure becomes ``error`` and
+    no observations are fetched.
+    """
 
     series_id = str(series_id or "").upper().strip()
     fetched_at = _utc_now_iso()
 
     try:
-        metadata = fetch_series_metadata(series_id, api_key=api_key, timeout_seconds=timeout_seconds)
+        key = api_key or get_fred_api_key()
+        if not key:
+            raise RuntimeError("FRED_API_KEY is not configured.")
+        metadata = fetch_fred_series_metadata(
+            series_id, api_key=key, timeout_seconds=_timeout(timeout_seconds)
+        )
         observations = fetch_series_observations(
             series_id,
             api_key=api_key,
@@ -519,9 +516,9 @@ def summarize_fred_series(
 
         return FredObservationSummary(
             series_id=series_id,
-            title=str(metadata.get("title") or title or series_id),
-            units=str(metadata.get("units") or ""),
-            frequency=str(metadata.get("frequency") or ""),
+            title=metadata.title or title or series_id,
+            units=metadata.units,
+            frequency=metadata.frequency,
             latest_date=latest.get("date"),
             latest_value=latest_value,
             previous_date=previous.get("date"),

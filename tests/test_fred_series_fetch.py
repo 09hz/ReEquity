@@ -14,8 +14,13 @@ import pytest
 from fake_http import FakeResponse, install_fake_session
 
 from services.research.http_identity import DEFAULT_USER_AGENT
-from services.research.series import EconomicSeries, FredSeriesError, fred_series
-from services.research.series import clear_series_cache, fetch_fred_observation_rows, fetch_fred_series
+from services.research.series import EconomicSeries, FredSeriesError, FredSeriesMetadata, fred_series
+from services.research.series import (
+    clear_series_cache,
+    fetch_fred_observation_rows,
+    fetch_fred_series,
+    fetch_fred_series_metadata,
+)
 
 
 CSV_BODY = """observation_date,CPIAUCSL
@@ -208,6 +213,52 @@ def test_a_frequency_this_layer_cannot_lag_becomes_empty(monkeypatch) -> None:
     series = fetch_fred_series("CPIAUCSL", api_key="k")
     assert series.frequency == ""
     assert series.title == "T"
+
+
+def test_metadata_alone_keeps_the_long_frequency_and_the_code(monkeypatch) -> None:
+    body = json.dumps({"seriess": [{"id": "CPIAUCSL", "title": "  Consumer  Price Index ", "units": "U",
+                                    "seasonal_adjustment": "SA", "frequency": "Monthly",
+                                    "frequency_short": "m"}]})
+    seen = _stub(monkeypatch, {"api.stlouisfed.org/fred/series?": body})
+
+    metadata = fetch_fred_series_metadata("cpiaucsl", api_key="k", timeout_seconds=4)
+
+    assert metadata == FredSeriesMetadata(
+        series_id="CPIAUCSL",
+        title="Consumer Price Index",
+        units="U",
+        seasonal_adjustment="SA",
+        frequency="Monthly",
+        frequency_short="M",
+    )
+    assert len(seen) == 1 and seen[0]["accept"] == "application/json"
+    assert seen[0]["timeout_seconds"] == 4
+
+
+@pytest.mark.parametrize(
+    "body, message",
+    [
+        ("<html>down</html>", "FRED returned a body that is not JSON"),
+        (json.dumps({"error_code": 400, "error_message": "Bad"}), "FRED API error 400: Bad"),
+        (json.dumps({"seriess": []}), "No FRED metadata returned for CPIAUCSL."),
+    ],
+)
+def test_metadata_alone_raises_where_the_series_degrades(monkeypatch, body, message) -> None:
+    """One request, two contracts: raise for metadata alone, empty strings for a series."""
+    _stub(monkeypatch, {"api.stlouisfed.org/fred/series?": body, "fredgraph.csv": CSV_BODY})
+
+    with pytest.raises(FredSeriesError, match=message):
+        fetch_fred_series_metadata("CPIAUCSL", api_key="k")
+    series = fetch_fred_series("CPIAUCSL", api_key="k")
+    assert (series.title, series.units, series.frequency) == ("", "", "")
+    assert len(series.observations) == 5
+
+
+def test_metadata_alone_needs_a_key_and_sends_nothing_without_one(monkeypatch) -> None:
+    seen = _stub(monkeypatch, {})
+    with pytest.raises(FredSeriesError, match="FRED_API_KEY is not configured"):
+        fetch_fred_series_metadata("CPIAUCSL", api_key="  ")
+    assert seen == []
 
 
 # --------------------------------------------------------------------------

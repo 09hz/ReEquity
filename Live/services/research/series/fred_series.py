@@ -25,6 +25,11 @@ adjustment, frequency) and only when a key is present. A missing or rejected
 key degrades to empty metadata strings -- never to an exception and never to
 zero observations. Getting the numbers must not depend on a credential.
 
+That metadata request is also the only one in ReEquity:
+``fetch_fred_series_metadata`` makes it and raises on failure, for callers
+that want metadata alone (``fred_connector``'s brief, bd ReEquity-5nm);
+``fetch_fred_series`` wraps it in the degrade-to-empty contract above.
+
 The request is made by ``transport.read_url``, the package's one HTTP seam,
 which builds the identity headers at call time and sends them through the
 shared client in ``services.net.http_client``.
@@ -56,7 +61,7 @@ from __future__ import annotations
 
 import csv
 import io
-import json
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -69,6 +74,7 @@ from .transport import (
     CACHE_MAX_ENTRIES,
     SeriesCache,
     SeriesFetchError,
+    json_payload,
     probe_url,
     read_url,
 )
@@ -92,6 +98,23 @@ _FREQUENCY_MAP = {"D": "D", "W": "W", "BW": "", "M": "M", "Q": "Q", "SA": "", "A
 
 _CacheKey = tuple[str, int | None, str, str]
 _CACHE: SeriesCache[_CacheKey, tuple[Observation, ...]] = SeriesCache(CACHE_MAX_ENTRIES)
+
+
+@dataclass(frozen=True)
+class FredSeriesMetadata:
+    """One FRED ``/fred/series`` entry, as ``fetch_fred_series_metadata`` returns it.
+
+    Whitespace inside each field is collapsed; nothing else is rewritten.
+    """
+
+    series_id: str
+    title: str
+    units: str
+    seasonal_adjustment: str
+    #: FRED's long form, e.g. ``"Monthly"``.
+    frequency: str
+    #: FRED's code, upper-cased, e.g. ``"M"``.
+    frequency_short: str
 
 
 class FredSeriesError(SeriesFetchError):
@@ -288,32 +311,79 @@ def _parse_graph_csv(payload: str, series_id: str) -> list[Observation]:
     return list(ascending(rows))
 
 
-def _metadata(series_id: str, *, api_key: str, timeout_seconds: float) -> dict[str, str]:
-    """Title/units/seasonal adjustment/frequency, or empty strings.
+def fetch_fred_series_metadata(
+    series_id: str,
+    *,
+    api_key: str,
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+) -> FredSeriesMetadata:
+    """FRED's own metadata for one series. The one metadata request (bd ReEquity-5nm).
 
-    Never raises. Metadata is a nicety; the observations are the data, and a
-    stock install has no FRED key at all.
+    Unlike ``fetch_fred_series``, which treats metadata as a nicety and
+    degrades to empty strings, this RAISES, because a caller that asks for
+    metadata alone has nothing else to show:
+
+    * ``FredSeriesError`` -- no key, a body that is not JSON, FRED's own JSON
+      error body (``error_code``/``error_message``), or no ``seriess`` entry;
+    * ``http_client``'s ``StatusError`` / ``NetworkError`` /
+      ``RetriesExhausted`` -- the request itself failed.
+
+    ``frequency`` is FRED's long form (``"Monthly"``), which is what
+    ``fred_connector``'s brief shows; ``frequency_short`` is FRED's code, which
+    ``fetch_fred_series`` maps onto this layer's five frequencies. Uncached.
     """
+    normalized = str(series_id or "").upper().strip()
+    if not normalized:
+        raise ValueError("Missing FRED series id.")
     key = str(api_key or "").strip()
     if not key:
-        return {}
-    params = {"series_id": series_id, "api_key": key, "file_type": "json"}
-    try:
-        payload = _read_url(
-            f"{SERIES_METADATA_URL}?{urlencode(params)}",
-            accept="application/json",
-            timeout_seconds=timeout_seconds,
+        raise FredSeriesError("FRED_API_KEY is not configured.")
+
+    params = {"api_key": key, "series_id": normalized, "file_type": "json"}
+    payload = _read_url(
+        f"{SERIES_METADATA_URL}?{urlencode(params)}",
+        accept="application/json",
+        timeout_seconds=timeout_seconds,
+    )
+    data = json_payload(payload, source="FRED", error=FredSeriesError)
+    if isinstance(data, dict) and data.get("error_code"):
+        raise FredSeriesError(
+            f"FRED API error {data.get('error_code')}: {data.get('error_message')}"
         )
-        entries = json.loads(payload).get("seriess") or []
-        entry = entries[0] if entries and isinstance(entries[0], dict) else {}
+    entries = data.get("seriess") if isinstance(data, dict) else None
+    entry = entries[0] if entries and isinstance(entries[0], dict) else None
+    if entry is None:
+        raise FredSeriesError(f"No FRED metadata returned for {normalized}.")
+    return FredSeriesMetadata(
+        series_id=normalized,
+        title=_clean(entry.get("title")),
+        units=_clean(entry.get("units")),
+        seasonal_adjustment=_clean(entry.get("seasonal_adjustment")),
+        frequency=_clean(entry.get("frequency")),
+        frequency_short=_clean(entry.get("frequency_short")).upper(),
+    )
+
+
+def _metadata(series_id: str, *, api_key: str, timeout_seconds: float) -> dict[str, str]:
+    """Title/units/seasonal adjustment/frequency for ``fetch_fred_series``, or ``{}``.
+
+    Never raises. Metadata is a nicety; the observations are the data, and a
+    stock install has no FRED key at all. A projection of
+    ``fetch_fred_series_metadata``, not a second request path.
+    """
+    if not str(api_key or "").strip():
+        return {}
+    try:
+        metadata = fetch_fred_series_metadata(
+            series_id, api_key=api_key, timeout_seconds=timeout_seconds
+        )
     except Exception:
         return {}
-    frequency_short = _clean(entry.get("frequency_short")).upper()
     return {
-        "title": _clean(entry.get("title")),
-        "units": _clean(entry.get("units")),
-        "seasonal_adjustment": _clean(entry.get("seasonal_adjustment")),
-        "frequency": _FREQUENCY_MAP.get(frequency_short, ""),
+        "title": metadata.title,
+        "units": metadata.units,
+        "seasonal_adjustment": metadata.seasonal_adjustment,
+        "frequency": _FREQUENCY_MAP.get(metadata.frequency_short, ""),
     }
 
 

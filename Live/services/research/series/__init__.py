@@ -30,9 +30,11 @@ from .bls_series import (
 )
 from .fred_series import (
     FredSeriesError,
+    FredSeriesMetadata,
     clear_series_cache,
     fetch_fred_observation_rows,
     fetch_fred_series,
+    fetch_fred_series_metadata,
 )
 from .models import FREQUENCIES, REVISED_LATEST, EconomicSeries, Observation
 from .ordering import ascending, frequency_from_dates
@@ -70,6 +72,7 @@ __all__ = [
     "BlsSeriesError",
     "EconomicSeries",
     "FredSeriesError",
+    "FredSeriesMetadata",
     "Observation",
     "SeriesCache",
     "SeriesFetchError",
@@ -90,6 +93,7 @@ __all__ = [
     "fetch_bls_series_batch",
     "fetch_fred_observation_rows",
     "fetch_fred_series",
+    "fetch_fred_series_metadata",
     "fetch_treasury_series",
     "fetch_worldbank_series",
     "frequency_from_dates",
