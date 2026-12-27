@@ -70,7 +70,6 @@ def _category(row: dict[str, Any]) -> str:
 def promote_managed_artifacts(
     repo_root_arg: str | Path | None = None,
     *,
-    preferred_backend: str | None = None,
     limit: int | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
@@ -105,17 +104,17 @@ def promote_managed_artifacts(
         try:
             payload = _load_payload(row)
             if category == "backtest":
-                result = capture_backtest_result(payload, context=context, repo_root=root, preferred_backend=preferred_backend)
+                result = capture_backtest_result(payload, context=context, repo_root=root)
             elif category == "auto_lab":
-                result = capture_auto_lab_result(payload, context=context, repo_root=root, preferred_backend=preferred_backend)
+                result = capture_auto_lab_result(payload, context=context, repo_root=root)
             elif category == "walk_forward":
-                result = capture_walk_forward_result(payload, context=context, repo_root=root, preferred_backend=preferred_backend)
+                result = capture_walk_forward_result(payload, context=context, repo_root=root)
             elif category == "universe":
-                result = capture_universe_result(payload, context=context, repo_root=root, preferred_backend=preferred_backend)
+                result = capture_universe_result(payload, context=context, repo_root=root)
             elif category == "strategy":
-                result = capture_strategy_result(payload, context=context, repo_root=root, preferred_backend=preferred_backend)
+                result = capture_strategy_result(payload, context=context, repo_root=root)
             else:
-                result = capture_research_result(category="research", payload=payload, context=context, repo_root=root, preferred_backend=preferred_backend)
+                result = capture_research_result(category="research", payload=payload, context=context, repo_root=root)
 
             if result.status == "captured":
                 summary["promoted"] += 1
@@ -137,14 +136,12 @@ def promote_managed_artifacts(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Promote managed artifacts into typed quant schema.")
     parser.add_argument("--repo-root", type=Path, default=None)
-    parser.add_argument("--backend", choices=["sqlite"], default=None)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
     summary = promote_managed_artifacts(
         repo_root_arg=args.repo_root,
-        preferred_backend=args.backend,
         limit=args.limit,
         dry_run=args.dry_run,
     )

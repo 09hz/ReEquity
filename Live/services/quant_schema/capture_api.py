@@ -81,7 +81,6 @@ def capture_research_run(
     source: str,
     extra: dict[str, Any] | None = None,
     repo_root: str | Path | None = None,
-    preferred_backend: str | None = None,
 ) -> CaptureResult | None:
     """Persist one deliberate research result. Returns None when disabled.
 
@@ -137,7 +136,6 @@ def capture_research_run(
             payload=payload,
             context=context,
             repo_root=repo_root,
-            preferred_backend=preferred_backend,
         )
     except Exception as exc:  # pragma: no cover - defensive
         print(

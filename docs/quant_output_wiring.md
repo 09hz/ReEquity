@@ -28,7 +28,6 @@ $PY = "<venv>\Scripts\python.exe"
 
 & $PY -m services.quant_schema.promote_artifacts `
   --repo-root "<repo-root>" `
-  --backend sqlite `
   --dry-run `
   --limit 25
 ```

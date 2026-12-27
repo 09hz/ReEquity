@@ -1,7 +1,7 @@
 {
  "_totals": {
   "ruff": 121,
-  "ruff-format": 290,
+  "ruff-format": 289,
   "mypy": 228
  },
  "ruff": {
@@ -516,9 +516,6 @@
    "unformatted": 1
   },
   "Live/services/database/backend.py": {
-   "unformatted": 1
-  },
-  "Live/services/database/config.py": {
    "unformatted": 1
   },
   "Live/services/database/status.py": {

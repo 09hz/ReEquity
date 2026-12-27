@@ -54,15 +54,13 @@ def register_quant_dashboard_callbacks(app) -> None:
         Output("quant-dashboard-native-counts", "children"),
         Output("quant-dashboard-native-sections", "children"),
         Input("quant-dashboard-native-refresh", "n_clicks"),
-        Input("quant-dashboard-native-backend", "value"),
         Input("quant-dashboard-row-limit", "value"),
         Input("quant-dashboard-native-repo-root", "data"),
         prevent_initial_call=False,
     )
-    def refresh_quant_dashboard(_n_clicks, selected_backend, selected_limit, selected_repo_root):
+    def refresh_quant_dashboard(_n_clicks, selected_limit, selected_repo_root):
         payload = load_quant_dashboard(
             repo_root=selected_repo_root or str(find_repo_root()),
-            backend=selected_backend or "sqlite",
             limit=selected_limit or 10,
         )
         data = coerce_payload(payload)

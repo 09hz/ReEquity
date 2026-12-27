@@ -50,8 +50,7 @@ $PY = "<venv>\Scripts\python.exe"
   --theme "AI infrastructure semiconductors" `
   --symbols "AMD,NVDA,SMH" `
   --max-candidates 10 `
-  --max-loops 1 `
-  --backend sqlite
+  --max-loops 1
 ```
 
 ## What to look for in Quant Dashboard

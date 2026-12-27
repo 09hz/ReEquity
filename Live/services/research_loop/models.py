@@ -23,7 +23,6 @@ class ResearchLoopConfig:
     min_trades: int = 10
     max_drawdown_limit: float = -0.20
     min_sharpe: float = 0.25
-    backend: str = "sqlite"
     mode: str = "simulation_only"
     evaluation_mode: str = "hybrid_safe"
     timeframe: str = "1d"

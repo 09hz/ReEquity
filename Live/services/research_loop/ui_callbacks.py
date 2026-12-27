@@ -22,7 +22,6 @@ from services.quant_dashboard.ui import (
 from services.research_loop.models import ResearchLoopConfig
 from services.research_loop.orchestrator import run_research_loop
 from services.research_loop.ui import (
-    BACKENDS,
     DEFAULT_THEME,
     EVALUATION_MODES,
     parse_symbols,
@@ -79,7 +78,6 @@ def register_research_loop_callbacks(app) -> None:
         State("research-loop-theme", "value"),
         State("research-loop-symbols", "value"),
         State("research-loop-max-candidates", "value"),
-        State("research-loop-backend", "value"),
         State("research-loop-evaluation-mode", "value"),
         State("quant-dashboard-native-repo-root", "data"),
         State("quant-dashboard-native-refresh", "n_clicks"),
@@ -90,7 +88,6 @@ def register_research_loop_callbacks(app) -> None:
         theme,
         symbols_text,
         max_candidates,
-        backend,
         evaluation_mode,
         repo_root,
         current_refresh_clicks,
@@ -99,8 +96,7 @@ def register_research_loop_callbacks(app) -> None:
             return "Ready.", "", current_refresh_clicks or 0
 
         symbols = parse_symbols(symbols_text)
-        backend = backend if backend in BACKENDS else "sqlite"
-        # Guard the same way as backend: evaluation_pipeline.py degrades an
+        # evaluation_pipeline.py degrades an
         # unrecognised mode to proxy scoring with only a warning, so an
         # invalid value here would silently change what the run means.
         if evaluation_mode not in EVALUATION_MODES:
@@ -119,7 +115,6 @@ def register_research_loop_callbacks(app) -> None:
             min_trades=10,
             max_drawdown_limit=-0.20,
             min_sharpe=0.25,
-            backend=backend,
             mode="simulation_only",
             evaluation_mode=evaluation_mode,
             timeframe="1d",

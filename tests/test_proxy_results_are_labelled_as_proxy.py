@@ -90,7 +90,7 @@ def sections(tmp_path: Path, evaluations) -> dict:
     evs = list(evaluations.values())
     result = ResearchLoopResult(
         loop_id="research_loop_provenance",
-        config=ResearchLoopConfig(symbols=["AMD"], repo_root=str(tmp_path), backend="sqlite"),
+        config=ResearchLoopConfig(symbols=["AMD"], repo_root=str(tmp_path)),
         candidates=[ev.candidate for ev in evs],
         evaluations=evs,
         survivors=evs,
@@ -104,7 +104,7 @@ def sections(tmp_path: Path, evaluations) -> dict:
     )
     status = _persist_to_quant_schema(tmp_path, result)
     assert status.startswith("PASS"), status
-    payload = load_quant_dashboard(repo_root=tmp_path, backend="sqlite", limit=50).to_dict()
+    payload = load_quant_dashboard(repo_root=tmp_path, limit=50).to_dict()
     return payload["sections"]
 
 

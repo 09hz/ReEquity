@@ -52,13 +52,13 @@ def _run(monkeypatch, module_main, prog: str, *argv: str) -> int:
 def _database_status(monkeypatch, root: Path, *extra: str) -> int:
     from services.database.status import main
 
-    return _run(monkeypatch, main, "status", "--repo-root", str(root), "--backend", "sqlite", *extra)
+    return _run(monkeypatch, main, "status", "--repo-root", str(root), *extra)
 
 
 def _quant_schema_status(monkeypatch, root: Path, *extra: str) -> int:
     from services.quant_schema.status import main
 
-    return _run(monkeypatch, main, "status", "--repo-root", str(root), "--backend", "sqlite", *extra)
+    return _run(monkeypatch, main, "status", "--repo-root", str(root), *extra)
 
 
 class TestDatabaseStatusProbe:

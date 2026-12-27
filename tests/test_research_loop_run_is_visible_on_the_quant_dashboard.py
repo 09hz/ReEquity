@@ -32,7 +32,6 @@ def loop_run(tmp_path):
         min_trades=10,
         max_drawdown_limit=-0.20,
         min_sharpe=0.25,
-        backend="sqlite",
         repo_root=str(repo),
     )
     return repo, run_research_loop(config)
@@ -56,7 +55,7 @@ def test_reports_and_the_feedback_note_are_written(loop_run):
 
 def test_the_run_is_visible_on_the_quant_dashboard(loop_run):
     repo, _ = loop_run
-    payload = load_quant_dashboard(repo_root=repo, backend="sqlite", limit=20)
+    payload = load_quant_dashboard(repo_root=repo, limit=20)
 
     assert payload.status in {"PASS", "WARN"}, payload
     assert payload.counts["experiment_runs"] >= 1

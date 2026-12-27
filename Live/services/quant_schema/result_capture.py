@@ -17,7 +17,6 @@ class CaptureResult:
     category: str
     artifact_id: str | None = None
     artifact_path: str | None = None
-    quant_backend: str | None = None
     typed_rows: dict[str, str] | None = None
     error: str | None = None
 
@@ -258,7 +257,7 @@ def _repo_root(start: str | Path | None = None) -> Path:
 
 
 @contextmanager
-def _db_connect(repo: Path, backend: str):
+def _db_connect(repo: Path):
     """Open the configured database and migrate the quant schema.
 
     connect_database returns a context manager. Earlier code tried to migrate
@@ -269,7 +268,7 @@ def _db_connect(repo: Path, backend: str):
     from services.database.config import load_database_config
     from services.quant_schema.migrations import migrate_quant_schema
 
-    config = load_database_config(repo_root=str(repo), backend=backend)
+    config = load_database_config(repo_root=str(repo))
     with connect_database(config) as db:
         migrate_quant_schema(db)
         yield db
@@ -293,7 +292,6 @@ def _capture_research_result_impl(
     payload: Any,
     context: dict[str, Any] | None = None,
     repo_root: str | Path | None = None,
-    preferred_backend: str | None = None,
     ingest_artifact: bool | None = True,
 ) -> CaptureResult:
     """Capture one research result.
@@ -323,9 +321,6 @@ def _capture_research_result_impl(
         )
 
         typed_rows: dict[str, str] = {}
-        from services.database.config import require_sqlite
-
-        backend = require_sqlite(preferred_backend)
 
         try:
             from services.quant_schema.repository import (
@@ -345,7 +340,7 @@ def _capture_research_result_impl(
                 payload if isinstance(payload, dict) else payload_dict, context
             )
             reference = lookup_symbols(repo, researched)
-            with _db_connect(repo, backend) as db:
+            with _db_connect(repo) as db:
                 exp_id = insert_experiment_run(
                     db,
                     experiment_id=f"exp_{artifact.artifact_id}",
@@ -483,7 +478,6 @@ def _capture_research_result_impl(
                 category=category,
                 artifact_id=artifact.artifact_id,
                 artifact_path=artifact.path,
-                quant_backend=backend,
                 typed_rows=typed_rows,
             )
         except Exception as typed_exc:
@@ -492,7 +486,6 @@ def _capture_research_result_impl(
                 category=category,
                 artifact_id=artifact.artifact_id,
                 artifact_path=artifact.path,
-                quant_backend=backend,
                 typed_rows=typed_rows,
                 error=f"typed_schema_error: {type(typed_exc).__name__}: {typed_exc}",
             )
@@ -511,7 +504,6 @@ def capture_research_result(
     payload: Any,
     context: dict[str, Any] | None = None,
     repo_root: str | Path | None = None,
-    preferred_backend: str | None = None,
     ingest_artifact: bool | None = True,
 ) -> CaptureResult:
     """Guarded public capture function.
@@ -534,7 +526,6 @@ def capture_research_result(
             payload=payload,
             context=context,
             repo_root=repo_root,
-            preferred_backend=preferred_backend,
             ingest_artifact=ingest_artifact,
         )
     except RecursionError as exc:

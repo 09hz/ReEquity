@@ -24,7 +24,6 @@ $PY = "<venv>\Scripts\python.exe"
 
 & $PY -m services.quant_schema.status `
   --repo-root "<repo-root>" `
-  --backend sqlite `
   --migrate
 ```
 
