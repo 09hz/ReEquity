@@ -105,7 +105,7 @@ def _ask(check: HealthCheck, key: str) -> _Answer:
     try:
         response = check.send(key)
     except http_client.NetworkError as exc:
-        cause = type(exc.__cause__ or exc).__name__
+        cause = exc.cause_name or type(exc).__name__
         return _Answer(
             UNREACHABLE,
             f"Cannot reach the host (outage or network): {exc}",
