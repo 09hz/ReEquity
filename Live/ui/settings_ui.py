@@ -12,6 +12,7 @@ from services.market_data.provider_factory import (
     IBKRSettingsError,
     get_ibkr_connection_settings,
 )
+from services.net.redaction import redact_url_secrets
 
 
 TRUE_VALUES = {"1", "true", "yes", "y", "on", "enabled"}
@@ -162,7 +163,8 @@ def build_settings_tab() -> html.Div:
         ibkr_client = _env("IBKR_CLIENT_ID", "") or "random per session"
 
     llm_provider = _env("LLM_PROVIDER", "none")
-    llm_base_url = _env("LLM_BASE_URL", "not configured")
+    # A hosted endpoint can carry its key in the URL (``?key=``); the browser must not see it.
+    llm_base_url = redact_url_secrets(_env("LLM_BASE_URL", "not configured"))
     llm_model = _env("LLM_MODEL", "not configured")
     token_param = _env("LLM_CHAT_TOKEN_PARAM", "auto")
     send_temp = _env("LLM_SEND_TEMPERATURE", "auto")

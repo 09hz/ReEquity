@@ -20,6 +20,7 @@ from typing import Any
 
 from services.llm.base import LLMMessage, LLMProvider, LLMResponse, normalize_messages
 from services.net import http_client
+from services.net.redaction import redact_url_secrets
 
 
 @dataclass
@@ -34,6 +35,7 @@ class LLMProviderHTTPError(RuntimeError):
     error_message: str = ""
 
     def __post_init__(self) -> None:
+        self.endpoint = redact_url_secrets(self.endpoint)
         RuntimeError.__init__(
             self,
             f"LLM HTTP error {self.status_code} from {self.endpoint}. {self.detail}",
@@ -69,6 +71,11 @@ class OpenAICompatibleLLMProvider(LLMProvider):
         if self.base_url.endswith("/chat/completions"):
             return self.base_url
         return f"{self.base_url}/chat/completions"
+
+    @property
+    def _shown_endpoint(self) -> str:
+        """The endpoint as it may appear in a message: a key in LLM_BASE_URL is masked."""
+        return redact_url_secrets(self.endpoint)
 
     def generate(
         self,
@@ -111,8 +118,8 @@ class OpenAICompatibleLLMProvider(LLMProvider):
             provider=self.name,
             model=self.model,
             metadata={
-                "endpoint": self.endpoint,
-                "base_url": self.base_url,
+                "endpoint": self._shown_endpoint,
+                "base_url": redact_url_secrets(self.base_url),
                 "token_limit_parameter": self._token_limit_parameter(),
             },
             raw=raw,
@@ -122,8 +129,8 @@ class OpenAICompatibleLLMProvider(LLMProvider):
         return {
             "name": self.name,
             "class": self.__class__.__name__,
-            "base_url": self.base_url,
-            "endpoint": self.endpoint,
+            "base_url": redact_url_secrets(self.base_url),
+            "endpoint": self._shown_endpoint,
             "model": self.model,
             "api_key_configured": bool(self.api_key),
             "timeout": self.timeout,
@@ -169,7 +176,7 @@ class OpenAICompatibleLLMProvider(LLMProvider):
             )
             return response.content.decode("utf-8")
         except http_client.NetworkError as exc:
-            raise RuntimeError(f"LLM connection failed for {self.endpoint}: {exc}") from exc
+            raise RuntimeError(f"LLM connection failed for {self._shown_endpoint}: {exc}") from exc
         except http_client.HttpError as exc:
             detail = exc.body.decode("utf-8", errors="replace")[:2000]
 
