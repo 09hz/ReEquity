@@ -524,7 +524,7 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
     def render_watch_stats_grid(
             _render_trigger,
             _load_request,
-            watch_timeframe,
+            _watch_timeframe,
             _ui_n,
             active_tab,
             symbol,
@@ -539,7 +539,6 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
 
         try:
             price_source = str(price_source or "replay").lower().strip()
-            display_timeframe = str(watch_timeframe or "1 min")
 
             use_live_watch_data = (
                     price_source == "live"
@@ -549,11 +548,16 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
             if trigger_id == "ui-interval" and not use_live_watch_data:
                 return no_update
 
+            # The grid shows whole-session numbers (first open, max high, min
+            # low, last close, summed volume), which are the same at every
+            # interval, so the selected interval is not read: its Input only
+            # redraws the grid with the rest of the tab. The resample it used
+            # to drive changed nothing on screen (bd ReEquity-ej2, as for the
+            # metrics strip in bd ReEquity-tp1).
             stats_bars = _watch_stats_bars(
                 symbol=symbol,
                 price_source=price_source,
                 replay_date=replay_date,
-                display_timeframe=display_timeframe,
                 replay_visible_limit=(
                     REPLAY_ACTIVE_RENDER_BAR_LIMIT
                     if not use_live_watch_data
@@ -659,9 +663,9 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
             symbol: str,
             price_source: str,
             replay_date,
-            display_timeframe: str,
             replay_visible_limit: int | None = None,
     ) -> pd.DataFrame:
+        """The active session's 1-minute bars, unresampled."""
         symbol = (symbol or DEFAULT_SYMBOL).upper().strip()
         source = str(price_source or "replay").lower().strip()
 
@@ -677,14 +681,12 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
                 pass
 
             snap = market_data_provider.get_snapshot(symbol, "1 min")
-            live_bars = bar_view_service.clean_bars(getattr(snap, "bars", None))
-            return bar_view_service.resample_bars(live_bars, display_timeframe)
+            return bar_view_service.clean_bars(getattr(snap, "bars", None))
 
         visible = bar_view_service.clean_bars(
             replay_service.visible_bars(limit=replay_visible_limit)
         )
-        visible = _slice_replay_bars_to_active_session(visible)
-        return bar_view_service.resample_bars(visible, display_timeframe)
+        return _slice_replay_bars_to_active_session(visible)
 
 
 
