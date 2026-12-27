@@ -1,8 +1,8 @@
 {
  "_totals": {
-  "ruff": 123,
+  "ruff": 122,
   "ruff-format": 288,
-  "mypy": 229
+  "mypy": 228
  },
  "ruff": {
   "Live/app.py": {
@@ -123,7 +123,6 @@
    "F401": 1
   },
   "Live/services/research/newsroom_callbacks.py": {
-   "F821": 1,
    "F841": 1
   },
   "Live/services/research/newsroom_evidence_bridge.py": {
@@ -1208,7 +1207,6 @@
   "Live/services/research/newsroom_callbacks.py": {
    "assignment": 6,
    "misc": 2,
-   "name-defined": 1,
    "no-redef": 2
   },
   "Live/services/research/newsroom_evidence_bridge.py": {
