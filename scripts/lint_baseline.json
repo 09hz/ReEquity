@@ -1,7 +1,7 @@
 {
  "_totals": {
   "ruff": 125,
-  "ruff-format": 295,
+  "ruff-format": 296,
   "mypy": 233
  },
  "ruff": {
@@ -219,6 +219,9 @@
    "unformatted": 1
   },
   "Live/callbacks.py": {
+   "unformatted": 1
+  },
+  "Live/callbacks_common.py": {
    "unformatted": 1
   },
   "Live/core/BackTestEngine.py": {
