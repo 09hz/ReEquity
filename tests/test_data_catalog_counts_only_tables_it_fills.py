@@ -11,6 +11,7 @@ disk (no destructive migration) but must never be counted or re-keyed.
 
 ISOLATION: every catalog here lives in a TemporaryDirectory.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -39,10 +40,7 @@ def live_root():
 
 def _tables(db_path: Path) -> set[str]:
     with sqlite3.connect(db_path) as conn:
-        return {
-            row[0]
-            for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-        }
+        return {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
 
 def test_every_counted_table_is_filled_by_one_scan(live_root):
