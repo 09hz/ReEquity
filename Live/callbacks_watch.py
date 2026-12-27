@@ -427,84 +427,6 @@ def register_watch_callbacks(app, context: CallbackContext):
             fig.update_layout(uirevision=f"watch-{symbol or DEFAULT_SYMBOL}-error")
             return fig
 
-    def _resample_watch_bars(bars, timeframe):
-        """
-        Convert 1-minute replay/live bars into larger chart intervals for Watch.
-        Replay still runs on the original data; this only changes chart display.
-        """
-
-        if bars is None or bars.empty:
-            return pd.DataFrame()
-
-        timeframe = str(timeframe or "1 min").lower().strip()
-
-        rule_map = {
-            "1 min": None,
-            "1m": None,
-            "5 min": "5min",
-            "5m": "5min",
-            "15 min": "15min",
-            "15m": "15min",
-            "30 min": "30min",
-            "30m": "30min",
-            "1 hour": "1h",
-            "1h": "1h",
-            "1 day": "1D",
-            "1d": "1D",
-        }
-
-        rule = rule_map.get(timeframe)
-
-        clean = bars.copy()
-
-        if "time" not in clean.columns:
-            return clean
-
-        clean["time"] = pd.to_datetime(
-            clean["time"],
-            errors="coerce",
-            format="mixed",
-        )
-
-        clean = clean.dropna(
-            subset=["time", "open", "high", "low", "close"]
-        ).copy()
-
-        if clean.empty:
-            return clean
-
-        for col in ["open", "high", "low", "close"]:
-            clean[col] = pd.to_numeric(clean[col], errors="coerce")
-
-        if "volume" in clean.columns:
-            clean["volume"] = pd.to_numeric(clean["volume"], errors="coerce").fillna(0)
-        else:
-            clean["volume"] = 0
-
-        clean = clean.dropna(subset=["open", "high", "low", "close"]).copy()
-        clean = clean.sort_values("time").copy()
-
-        if rule is None:
-            return clean.reset_index(drop=True)
-
-        resampled = (
-            clean.set_index("time")
-            .resample(rule)
-            .agg(
-                {
-                    "open": "first",
-                    "high": "max",
-                    "low": "min",
-                    "close": "last",
-                    "volume": "sum",
-                }
-            )
-            .dropna(subset=["open", "high", "low", "close"])
-            .reset_index()
-        )
-
-        return resampled.reset_index(drop=True)
-
 
 
 def register_watch_metrics_callbacks(app, context: CallbackContext):
@@ -532,13 +454,17 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
     def render_watch_metrics_strip(
             _render_trigger,
             _load_request,
-            watch_timeframe,
+            _watch_timeframe,
             _ui_n,
             active_tab,
             symbol,
             price_source,
             replay_date,
     ):
+        # The interval is a redraw trigger only (bd ReEquity-tp1). The strip
+        # shows the last price, the change since the session open and the time
+        # of the latest bar; resampling keeps the first open and last close, and
+        # would only move "Updated" back to the start of the last bucket.
         if active_tab != "watch":
             return no_update
 
@@ -547,7 +473,6 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
 
         try:
             price_source = str(price_source or "replay").lower().strip()
-            display_timeframe = str(watch_timeframe or "1 min")
 
             use_live_watch_data = (
                     price_source == "live"
