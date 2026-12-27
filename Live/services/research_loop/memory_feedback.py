@@ -25,6 +25,7 @@ def build_feedback_markdown(result: ResearchLoopResult) -> str:
     lines.append(f"- Theme: `{result.config.theme}`")
     lines.append(f"- Symbols: `{', '.join(result.config.normalized_symbols())}`")
     lines.append(f"- Status: `{result.status}`")
+    lines.append(f"- Evaluation basis: `{result.evaluation_basis}`")
     lines.append(f"- Candidates tested: `{len(result.evaluations)}`")
     lines.append(f"- Survivors: `{len(result.survivors)}`")
     lines.append(f"- Quant persist: `{result.quant_persist_status}`")
@@ -51,7 +52,15 @@ def build_feedback_markdown(result: ResearchLoopResult) -> str:
 
     lines.append("## Lessons for next loop")
     lines.append("")
-    if result.survivors:
+    if result.missing_bars_symbols:
+        # bd ReEquity-1nh: proxy scores from a no-data run are not evidence, so
+        # they must not become "avoid this" lessons for the next iteration.
+        lines.append(
+            f"- NO REAL BARS for `{', '.join(result.missing_bars_symbols)}`. No lessons drawn: "
+            f"every score above is the hash proxy, not a backtest. Cache the bars through "
+            f"Auto Lab (bootstrap_bars_csv) and rerun."
+        )
+    elif result.survivors:
         for item in result.survivors[:5]:
             lines.append(
                 f"- Strengthen hypothesis: `{item.candidate.strategy_family}` showed proxy robustness "
@@ -60,7 +69,7 @@ def build_feedback_markdown(result: ResearchLoopResult) -> str:
     else:
         lines.append("- No survivors. Improve candidate diversity or relax proxy gates only if justified by real backtest results.")
 
-    rejected = [item for item in ranked if item.status != "PASS"]
+    rejected = [] if result.missing_bars_symbols else [item for item in ranked if item.status != "PASS"]
     common_reasons: dict[str, int] = {}
     for item in rejected:
         for reason in item.rejection_reasons:
@@ -71,7 +80,9 @@ def build_feedback_markdown(result: ResearchLoopResult) -> str:
     lines.append("")
     lines.append("## Next recommended action")
     lines.append("")
-    if result.survivors:
+    if result.missing_bars_symbols:
+        lines.append("- Cache bars for the missing symbols through Auto Lab, then rerun the loop.")
+    elif result.survivors:
         lines.append("- Run real BackTestEngine adapter for the top survivor candidates, then walk-forward validation.")
     else:
         lines.append("- Generate a wider candidate set or adjust theme/symbol universe, then rerun the loop.")
@@ -98,6 +109,9 @@ def write_memory_feedback(result: ResearchLoopResult) -> str:
                 "theme": result.config.theme,
                 "symbols": result.config.normalized_symbols(),
                 "survivor_count": len(result.survivors),
+                "status": result.status,
+                "evaluation_basis": result.evaluation_basis,
+                "missing_bars_symbols": list(result.missing_bars_symbols),
                 "quant_persist_status": result.quant_persist_status,
                 "top_scores": [
                     {

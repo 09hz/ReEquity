@@ -4,6 +4,7 @@ from hashlib import sha256
 from statistics import mean
 from typing import Any
 
+from .drawdown_gate import evaluate_drawdown_gate
 from .models import CandidateEvaluation, ResearchLoopConfig, StrategyCandidate, SymbolBacktestResult
 
 
@@ -35,6 +36,12 @@ def evaluate_symbol_proxy(config: ResearchLoopConfig, candidate: StrategyCandida
     u2 = _stable_unit(config.seed, config.theme, candidate.candidate_id, symbol, "risk")
     u3 = _stable_unit(config.seed, config.theme, candidate.candidate_id, symbol, "trades")
     u4 = _stable_unit(config.seed, config.theme, candidate.candidate_id, symbol, "win")
+    # The proxy has no bars, so it has no real buy-and-hold either. It gets a
+    # synthetic one in the same hashed style, keyed on the SYMBOL only (not the
+    # candidate): buy-and-hold is a property of the instrument, and every
+    # candidate on that symbol must be measured against the same reference.
+    # Range -0.15..-0.70. bd ReEquity-e0i.
+    u5 = _stable_unit(config.seed, symbol, "buy_hold_drawdown")
 
     family_bias = FAMILY_BIAS.get(candidate.strategy_family, 0.0)
     theme_bias = 0.05 if any(token in config.theme.lower() for token in ["ai", "semiconductor", "infrastructure", "chip"]) else 0.0
@@ -45,13 +52,12 @@ def evaluate_symbol_proxy(config: ResearchLoopConfig, candidate: StrategyCandida
     win_rate = round(_bounded(0.34 + (u4 * 0.34) + (family_bias / 3.0), 0.20, 0.82), 4)
     trade_count = int(3 + (u3 * 55))
     profit_factor = round(_bounded(0.65 + (u1 * 1.65) + family_bias, 0.2, 4.0), 4)
+    buy_hold_max_drawdown = round(-1.0 * (0.15 + (u5 * 0.55)), 4)
 
     warnings: list[str] = []
     data_quality = "PASS"
     if trade_count < config.min_trades:
         warnings.append("too_few_trades")
-    if max_drawdown < config.max_drawdown_limit:
-        warnings.append("drawdown_limit_breach")
     if sharpe < config.min_sharpe:
         warnings.append("low_sharpe")
     if not symbol or not symbol.isalpha():
@@ -68,6 +74,7 @@ def evaluate_symbol_proxy(config: ResearchLoopConfig, candidate: StrategyCandida
         profit_factor=profit_factor,
         data_quality=data_quality,
         warnings=warnings,
+        buy_hold_max_drawdown=buy_hold_max_drawdown,
     )
 
 
@@ -89,10 +96,15 @@ def score_candidate(config: ResearchLoopConfig, candidate: StrategyCandidate) ->
     avg_win_rate = round(_avg(win_rates), 4)
     avg_profit_factor = round(_avg(profit_factors), 4)
 
+    drawdown_gate, drawdown_reasons = evaluate_drawdown_gate(
+        symbol_results, config.max_drawdown_vs_buy_hold
+    )
+    drawdown_passes = {row["symbol"] for row in drawdown_gate if row["passes"]}
+
     pass_symbols = [
         item.symbol for item in symbol_results
         if item.trade_count >= config.min_trades
-        and item.max_drawdown >= config.max_drawdown_limit
+        and item.symbol in drawdown_passes
         and item.sharpe >= config.min_sharpe
         and item.total_return > 0
     ]
@@ -110,8 +122,7 @@ def score_candidate(config: ResearchLoopConfig, candidate: StrategyCandidate) ->
     rejection_reasons: list[str] = []
     if total_trades < config.min_trades:
         rejection_reasons.append("aggregate_too_few_trades")
-    if worst_drawdown < config.max_drawdown_limit:
-        rejection_reasons.append("aggregate_drawdown_limit_breach")
+    rejection_reasons.extend(drawdown_reasons)
     if avg_sharpe < config.min_sharpe:
         rejection_reasons.append("aggregate_low_sharpe")
     if avg_return <= 0:
@@ -146,6 +157,7 @@ def score_candidate(config: ResearchLoopConfig, candidate: StrategyCandidate) ->
         "avg_win_rate": avg_win_rate,
         "avg_profit_factor": avg_profit_factor,
         "total_trades": total_trades,
+        "drawdown_gate": drawdown_gate,
     }
     walk_forward_metrics = {
         "window_count": 3,

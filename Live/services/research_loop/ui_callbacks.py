@@ -20,14 +20,22 @@ from services.quant_dashboard.ui import (
     render_evaluation_source,
 )
 from services.research_loop.models import ResearchLoopConfig
-from services.research_loop.orchestrator import run_research_loop
+from services.research_loop.orchestrator import (
+    NO_REAL_BARS_STATUS,
+    no_real_bars_message,
+    run_research_loop,
+)
 from services.research_loop.ui import (
     DEFAULT_THEME,
     EVALUATION_MODES,
     parse_symbols,
 )
 
-__all__ = ["register_research_loop_callbacks"]
+__all__ = [
+    "register_research_loop_callbacks",
+    "run_status_message",
+    "run_warning_banner",
+]
 
 _REGISTERED_FLAG = "_research_loop_callbacks_registered"
 
@@ -62,6 +70,40 @@ def top_candidate_row(item) -> html.Tr:
             html.Td(", ".join(item.rejection_reasons[:3])),
         ],
         className="quant-native-row-proxy" if is_proxy_evaluation_source(source) else None,
+    )
+
+
+def run_warning_banner(result):
+    """Blocking banner for a run with no real bars, else None.
+
+    bd ReEquity-1nh: without it a no-data run rendered as an ordinary table of
+    proxy-scored REJECT rows, which reads like strategies that were tested and
+    lost.
+    """
+    if not result.missing_bars_symbols:
+        return None
+    return html.Div(
+        className="research-loop-blocking-warning",
+        role="alert",
+        children=[
+            html.Strong("NO REAL BARS — results blocked. "),
+            html.Span(no_real_bars_message(result.missing_bars_symbols)),
+        ],
+    )
+
+
+def run_status_message(result) -> str:
+    """The one-line status shown next to the Run button."""
+    if result.status == NO_REAL_BARS_STATUS:
+        return (
+            f"BLOCKED: no real bars for {', '.join(result.missing_bars_symbols)}. "
+            f"The {len(result.candidates)} candidates below are proxy-scored, not backtested; "
+            "cache the bars via Auto Lab and rerun."
+        )
+    return (
+        f"Research loop complete. Status={result.status}; "
+        f"candidates={len(result.candidates)}; survivors={len(result.survivors)}. "
+        "Experiments refresh triggered."
     )
 
 
@@ -113,7 +155,7 @@ def register_research_loop_callbacks(app) -> None:
             max_candidates=max_candidates,
             max_loops=1,
             min_trades=10,
-            max_drawdown_limit=-0.20,
+            max_drawdown_vs_buy_hold=ResearchLoopConfig.max_drawdown_vs_buy_hold,
             min_sharpe=0.25,
             mode="simulation_only",
             evaluation_mode=evaluation_mode,
@@ -130,12 +172,15 @@ def register_research_loop_callbacks(app) -> None:
         ranked = sorted(result.evaluations, key=lambda item: item.score, reverse=True)
         top_rows = [top_candidate_row(item) for item in ranked[:5]]
 
+        banner = run_warning_banner(result)
         report_children = [
+            *([banner] if banner is not None else []),
             html.Div(
                 className="research-loop-summary",
                 children=[
                     html.Div(f"Loop ID: {result.loop_id}"),
                     html.Div(f"Status: {result.status}"),
+                    html.Div(f"Evaluation basis: {result.evaluation_basis}"),
                     html.Div(f"Candidates: {len(result.candidates)}"),
                     html.Div(f"Survivors: {len(result.survivors)}"),
                     html.Div(f"Quant persist: {result.quant_persist_status}"),
@@ -169,11 +214,7 @@ def register_research_loop_callbacks(app) -> None:
             ),
         ]
 
-        status = (
-            f"Research loop complete. Status={result.status}; "
-            f"candidates={len(result.candidates)}; survivors={len(result.survivors)}. "
-            "Experiments refresh triggered."
-        )
+        status = run_status_message(result)
         return status, report_children, int(current_refresh_clicks or 0) + 1
 
     setattr(app, _REGISTERED_FLAG, True)
