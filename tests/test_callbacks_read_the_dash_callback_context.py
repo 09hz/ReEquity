@@ -51,5 +51,11 @@ def test_callbacks_that_read_ctx_resolve_it_to_the_dash_callback_context(app_mod
 
     assert not wrong, "callbacks whose `ctx` is not dash.ctx:\n" + "\n".join(wrong)
     # The surfaces this lane moves must actually be covered, or the check is vacuous.
-    for name in ("handle_manual_paper_trade", "control_replay"):
+    for name in (
+        "handle_manual_paper_trade",
+        "render_paper_trading_panels",
+        "render_strategy_help_content",
+        "update_strategy_script_store",
+        "control_replay",
+    ):
         assert name in readers, f"{name} no longer reads ctx; update this test deliberately"
