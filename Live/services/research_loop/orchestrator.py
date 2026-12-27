@@ -296,6 +296,19 @@ def _db_imports():
 # repository.py.
 
 
+def _run_scoped_id(prefix: str, loop_id: str, *parts: str) -> str:
+    """A persisted row id unique to ONE run of the loop.
+
+    bd ReEquity-9yl. Candidate ids are deterministic per theme
+    (``cand_<theme>_<family>_<n>``), so ids built from the candidate id alone
+    collided on the second run of a theme: the insert hit a UNIQUE constraint,
+    the persist step reported WARN, and the run was never stored. Scoping by
+    ``loop_id`` stores every run. Upserting was rejected on purpose — it would
+    overwrite the earlier run's results without a trace.
+    """
+    return "_".join([prefix, loop_id, *parts])
+
+
 def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
     """Persist a research loop through the TYPED repository helpers.
 
@@ -362,7 +375,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
                 primary_symbol = (
                     candidate.symbols or result.config.normalized_symbols() or ["MULTI"]
                 )[0]
-                strategy_run_id = f"strat_{candidate.candidate_id}"
+                strategy_run_id = _run_scoped_id("strat", result.loop_id, candidate.candidate_id)
 
                 insert_strategy_run(
                     db,
@@ -383,7 +396,9 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
                 for symbol_result in evaluation.symbol_results:
                     insert_backtest_run(
                         db,
-                        backtest_run_id=f"bt_{candidate.candidate_id}_{symbol_result.symbol}",
+                        backtest_run_id=_run_scoped_id(
+                            "bt", result.loop_id, candidate.candidate_id, symbol_result.symbol
+                        ),
                         strategy_run_id=strategy_run_id,
                         experiment_id=result.loop_id,
                         artifact_id=artifact_id,
@@ -414,7 +429,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
 
                 insert_walk_forward_run(
                     db,
-                    walk_forward_run_id=f"wf_{candidate.candidate_id}",
+                    walk_forward_run_id=_run_scoped_id("wf", result.loop_id, candidate.candidate_id),
                     experiment_id=result.loop_id,
                     artifact_id=artifact_id,
                     symbol=primary_symbol,
@@ -438,7 +453,7 @@ def _persist_to_quant_schema(repo: Path, result: ResearchLoopResult) -> str:
                     evaluation_source = evaluation.aggregate_metrics.get("evaluation_source")
                     insert_data_quality_event(
                         db,
-                        event_id=f"dq_{candidate.candidate_id}",
+                        event_id=_run_scoped_id("dq", result.loop_id, candidate.candidate_id),
                         artifact_id=artifact_id,
                         symbol=",".join(candidate.symbols),
                         dataset_name=_data_quality_dataset_name(evaluation_source),

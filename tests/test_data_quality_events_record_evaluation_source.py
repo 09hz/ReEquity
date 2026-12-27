@@ -28,6 +28,8 @@ from services.research_loop.orchestrator import _persist_to_quant_schema
 
 REAL = "real_backtest_engine_adapter"
 PROXY = "proxy_fallback_after_real_adapter"
+# Event ids are scoped by the run (bd ReEquity-9yl): dq_<loop_id>_<candidate_id>.
+LOOP_ID = "research_loop_dq_source"
 
 
 def _evaluation(cid: str, source: str | None) -> CandidateEvaluation:
@@ -76,7 +78,7 @@ def events(tmp_path: Path) -> dict[str, tuple[str, dict]]:
         _evaluation("cand_unrecorded", None),
     ]
     result = ResearchLoopResult(
-        loop_id="research_loop_dq_source",
+        loop_id=LOOP_ID,
         config=ResearchLoopConfig(symbols=["AMD"], repo_root=str(tmp_path)),
         candidates=[ev.candidate for ev in evaluations],
         evaluations=evaluations,
@@ -103,19 +105,19 @@ def events(tmp_path: Path) -> dict[str, tuple[str, dict]]:
 
 
 def test_real_engine_candidate_is_not_recorded_as_proxy(events):
-    name, details = events["dq_cand_real"]
+    name, details = events[f"dq_{LOOP_ID}_cand_real"]
     assert name == "research_loop_real_backtest_engine_adapter"
     assert "proxy" not in name
     assert details["evaluation_source"] == REAL
 
 
 def test_proxy_candidate_is_still_recorded_as_proxy(events):
-    name, details = events["dq_cand_proxy"]
+    name, details = events[f"dq_{LOOP_ID}_cand_proxy"]
     assert name == "research_loop_proxy_fallback_after_real_adapter"
     assert name.startswith("research_loop_proxy")
     assert details["evaluation_source"] == PROXY
 
 
 def test_candidate_without_provenance_is_not_guessed_into_either_kind(events):
-    name, _ = events["dq_cand_unrecorded"]
+    name, _ = events[f"dq_{LOOP_ID}_cand_unrecorded"]
     assert name == "research_loop_unknown"
