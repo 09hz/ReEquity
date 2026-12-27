@@ -3,6 +3,7 @@ from __future__ import annotations
 from .backtest_engine_adapter import SafeBackTestEngineAdapter
 from .models import CandidateEvaluation, ResearchLoopConfig, StrategyCandidate, SymbolBacktestResult
 from .scoring import score_candidate
+from .strategy_script_builder import build_strategy_script
 
 
 def _make_real_required_failure(config: ResearchLoopConfig, candidate: StrategyCandidate, message: str) -> CandidateEvaluation:
@@ -66,6 +67,39 @@ def _mark_missing_bars(evaluation: CandidateEvaluation, missing: list[str]) -> N
     evaluation.warnings.append(f"no_real_bars:{','.join(missing)}")
 
 
+#: Honest statuses for a candidate the real engine never tested in a hybrid run
+#: (bd ReEquity-ygs). Neither is PASS, so neither can be a survivor or lift the
+#: run status; memory feedback draws no lessons from either.
+NOT_BACKTESTABLE_STATUS = "NOT_BACKTESTABLE"
+UNTESTED_STATUS = "UNTESTED"
+NOT_REAL_EVALUATED_STATUSES = frozenset({NOT_BACKTESTABLE_STATUS, UNTESTED_STATUS})
+
+NOT_EXPRESSIBLE_REASON = (
+    "family not expressible as a single-symbol script; proxy score shown for reference only"
+)
+UNTESTED_REASON = "real backtest did not run; proxy score shown for reference only"
+
+
+def _demote_proxy_verdict(evaluation: CandidateEvaluation, candidate: StrategyCandidate) -> None:
+    """Replace a hybrid-run proxy verdict with an honest status.
+
+    bd ReEquity-ygs. The hash proxy's PASS/REJECT is fabricated, so in a
+    hybrid run it must never read as a real result: a proxy PASS used to be
+    counted as a survivor beside real-engine survivors, and a proxy REJECT
+    became an "avoid this" lesson. The proxy's verdict and reasons are kept in
+    ``aggregate_metrics`` for reference; the score stays visible but carries
+    no status. Explicit ``evaluation_mode="proxy"`` never reaches here.
+    """
+    evaluation.aggregate_metrics["proxy_status"] = evaluation.status
+    evaluation.aggregate_metrics["proxy_rejection_reasons"] = list(evaluation.rejection_reasons)
+    if build_strategy_script(candidate).supported:
+        evaluation.status = UNTESTED_STATUS
+        evaluation.rejection_reasons = [UNTESTED_REASON]
+    else:
+        evaluation.status = NOT_BACKTESTABLE_STATUS
+        evaluation.rejection_reasons = [NOT_EXPRESSIBLE_REASON]
+
+
 def evaluate_candidate_for_loop(config: ResearchLoopConfig, candidate: StrategyCandidate) -> CandidateEvaluation:
     mode = str(getattr(config, "evaluation_mode", "hybrid_safe") or "hybrid_safe").strip().lower()
 
@@ -98,6 +132,7 @@ def evaluate_candidate_for_loop(config: ResearchLoopConfig, candidate: StrategyC
         fallback.warnings.append("evaluation_source:proxy_fallback_after_real_adapter")
         fallback.warnings.append(f"real_adapter_unavailable:{attempt_summary}")
         _mark_missing_bars(fallback, missing)
+        _demote_proxy_verdict(fallback, candidate)
         return fallback
 
     fallback = score_candidate(config, candidate)

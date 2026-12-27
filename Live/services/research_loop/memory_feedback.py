@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import json
 
+from .evaluation_pipeline import NOT_REAL_EVALUATED_STATUSES
 from .models import ResearchLoopResult
 
 
@@ -45,7 +46,9 @@ def build_feedback_markdown(result: ResearchLoopResult) -> str:
             f"trades `{m.get('total_trades')}` universe_pass `{u.get('pass_rate')}` "
             f"wf_sharpe `{w.get('avg_sharpe')}`"
         )
-        if item.rejection_reasons:
+        if item.status in NOT_REAL_EVALUATED_STATUSES:
+            lines.append(f"  - Not backtested: {', '.join(item.rejection_reasons)}")
+        elif item.rejection_reasons:
             lines.append(f"  - Rejection reasons: {', '.join(item.rejection_reasons)}")
         lines.append(f"  - Parameters: `{json.dumps(item.candidate.parameters, sort_keys=True)}`")
     lines.append("")
@@ -69,7 +72,12 @@ def build_feedback_markdown(result: ResearchLoopResult) -> str:
     else:
         lines.append("- No survivors. Improve candidate diversity or relax proxy gates only if justified by real backtest results.")
 
-    rejected = [] if result.missing_bars_symbols else [item for item in ranked if item.status != "PASS"]
+    # bd ReEquity-ygs: a candidate the real engine never tested has a proxy
+    # verdict only, which is not evidence either way.
+    rejected = [] if result.missing_bars_symbols else [
+        item for item in ranked
+        if item.status != "PASS" and item.status not in NOT_REAL_EVALUATED_STATUSES
+    ]
     common_reasons: dict[str, int] = {}
     for item in rejected:
         for reason in item.rejection_reasons:
