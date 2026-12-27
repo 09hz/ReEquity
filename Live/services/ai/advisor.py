@@ -17,18 +17,11 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 import os
-import re
 from typing import Any
 
 from services.llm.provider_factory import build_llm_provider, describe_llm_provider
+from services.net.redaction import redact_text_secrets
 from services.safety.ai_policy import AISafetyDecision, get_ai_safety_policy
-
-
-_SECRET_PATTERNS = [
-    re.compile(r"(sk-[A-Za-z0-9_\-]{20,})"),
-    re.compile(r"(?i)(api[_\- ]?key\s*[:=]\s*)([^\s,;]+)"),
-    re.compile(r"(?i)(bearer\s+)([A-Za-z0-9_\-\.]+)"),
-]
 
 
 DEFAULT_SYSTEM_PROMPT = """You are an advisory-only assistant inside a trading research app.
@@ -109,8 +102,8 @@ class AIAdvisorService:
                 metadata={"decision": _decision_to_dict(decision)},
             )
 
-        cleaned_prompt = _redact_secrets(str(prompt or "").strip())
-        cleaned_context = _redact_secrets(str(context or "").strip())
+        cleaned_prompt = redact_text_secrets(str(prompt or "").strip())
+        cleaned_context = redact_text_secrets(str(context or "").strip())
 
         if not cleaned_prompt:
             return AIAdvisorResult(
@@ -228,16 +221,6 @@ def _build_messages(prompt: str, context: str) -> list[dict[str, str]]:
         ]
 
     return [{"role": "user", "content": prompt}]
-
-
-def _redact_secrets(value: str) -> str:
-    redacted = value
-    for pattern in _SECRET_PATTERNS:
-        if pattern.groups >= 2:
-            redacted = pattern.sub(lambda m: f"{m.group(1)}[REDACTED]", redacted)
-        else:
-            redacted = pattern.sub("[REDACTED]", redacted)
-    return redacted
 
 
 def _friendly_llm_exception_message(exc: Exception) -> str:

@@ -3,27 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
 import json
-import re
 from pathlib import Path
 from typing import Any
 
+from services.net.redaction import redact_text_secrets
+
 from .research_brief import ResearchBrief, ResearchBriefBuilder
-
-
-_SECRET_PATTERNS = [
-    (re.compile(r"(?i)(api[_-]?key\s*[:=]\s*)[^\s]+"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(token\s*[:=]\s*)[^\s]+"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(authorization\s*[:=]\s*bearer\s+)[^\s]+"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(password\s*[:=]\s*)[^\s]+"), r"\1[REDACTED]"),
-    (re.compile(r"sk-[A-Za-z0-9_\-]{20,}"), "[REDACTED_OPENAI_KEY]"),
-]
-
-
-def redact_secrets(text: str) -> str:
-    value = str(text or "")
-    for pattern, replacement in _SECRET_PATTERNS:
-        value = pattern.sub(replacement, value)
-    return value
 
 
 @dataclass
@@ -42,12 +27,12 @@ class ResearchContextPack:
             f"Created at: {self.created_at}",
             "",
             "## User Prompt",
-            redact_secrets(self.user_prompt),
+            redact_text_secrets(self.user_prompt),
             "",
         ]
 
         if self.strategy_context:
-            lines.extend(["## Attached Strategy / Backtest Context", redact_secrets(self.strategy_context), ""])
+            lines.extend(["## Attached Strategy / Backtest Context", redact_text_secrets(self.strategy_context), ""])
 
         if self.research_brief is not None:
             lines.extend(["## Trusted Research Brief", self.research_brief.to_ai_context(), ""])

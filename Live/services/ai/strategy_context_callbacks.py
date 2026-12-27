@@ -7,7 +7,7 @@ from typing import Any
 from dash import Input, Output, State, dcc
 from dash.exceptions import PreventUpdate
 
-from services.ai.current_strategy_context import redact_secrets
+from services.net.redaction import redact_text_secrets
 
 
 def _children_to_text(value: Any) -> str:
@@ -68,8 +68,8 @@ def _build_context_text(
     dashboard_chart_state: Any,
     watch_chart_state: Any,
 ) -> str:
-    script_text = redact_secrets(str(strategy_script or "").strip())
-    backtest_text = redact_secrets(_children_to_text(backtest_results).strip())
+    script_text = redact_text_secrets(str(strategy_script or "").strip())
+    backtest_text = redact_text_secrets(_children_to_text(backtest_results).strip())
 
     parts = [
         "# Current Strategy Context",
@@ -107,8 +107,8 @@ def _build_context_text(
 
 def _merge_context_text(existing_context: Any, new_context: Any, *, max_chars: int = 24000) -> str:
     # Append strategy/research context instead of replacing the current AI context box.
-    existing = redact_secrets(str(existing_context or "").strip())
-    new = redact_secrets(str(new_context or "").strip())
+    existing = redact_text_secrets(str(existing_context or "").strip())
+    new = redact_text_secrets(str(new_context or "").strip())
 
     if not new:
         return existing
@@ -150,8 +150,8 @@ def _build_payload(
         "replay_end": replay_end,
         "initial_cash": initial_cash,
         "quantity": quantity,
-        "strategy_script": redact_secrets(str(strategy_script or "")),
-        "backtest_results_text": redact_secrets(_children_to_text(backtest_results)),
+        "strategy_script": redact_text_secrets(str(strategy_script or "")),
+        "backtest_results_text": redact_text_secrets(_children_to_text(backtest_results)),
         "dashboard_chart_state_summary": _summarize_chart_state(dashboard_chart_state),
         "watch_chart_state_summary": _summarize_chart_state(watch_chart_state),
         "safety": {
