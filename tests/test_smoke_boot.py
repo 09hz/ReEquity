@@ -237,7 +237,9 @@ def test_startup_health_covers_the_known_subsystems(app_module):
         "AI AUTO LAB",
         "DATA LIBRARY",
         "QUANT DASHBOARD",
-        "RESEARCH LOOP CONTROLS",
+        # "RESEARCH LOOP CONTROLS" removed deliberately (bd ReEquity-3d0.7): the
+        # Research Loop was folded into Auto Lab as its Theme run mode, which
+        # registers inside "AI AUTO LAB". Boot now reports 14 of 14, not 15.
         "LEAVE GUARD",
     }
 

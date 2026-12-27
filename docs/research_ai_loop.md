@@ -105,23 +105,12 @@ The score should not mean "trade this." It should mean:
 This is a better candidate for more research.
 ```
 
-## Next implementation patch
+## Where this lives now
 
-Recommended next patch:
-
-```text
-v24.9.0 Research Loop Orchestrator
-```
-
-Scope:
-
-- Add a read-only/simulation-only orchestrator service.
-- Take the theme and symbols from the loop config.
-- Build a research queue.
-- Run only local backtest/walk-forward/universe functions that already exist.
-- Capture all outputs through Artifact Writer and Quant Schema.
-- Write a loop report to managed artifacts.
-- Show loop runs in Quant Dashboard.
+The orchestrator this document once proposed was built as the Research Loop
+(`services/research_loop`) and later folded into Auto Lab as its **Theme run**
+mode (bd ReEquity-3d0.7, owner decision option b). See
+[auto_lab_theme_run.md](auto_lab_theme_run.md) for the current design.
 
 No broker integration.
 No live orders.

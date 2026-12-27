@@ -119,8 +119,9 @@ class StartupHealth:
     def degrade(self, name: str, detail: str) -> None:
         """Mark a subsystem as registered-but-partly-unavailable.
 
-        Distinct from ``failed`` on purpose: the Research Loop registers fine
-        yet cannot do real evaluation without bars data, and collapsing those
+        Distinct from ``failed`` on purpose: a subsystem can register fine
+        yet be unable to do real work without its data (the Research Loop,
+        before it was folded into Auto Lab, could not evaluate without bars), and collapsing those
         two states would either hide a real failure or cry wolf about a
         working one.
         """

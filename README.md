@@ -80,9 +80,9 @@ subsystem was skipped is a failure, not a notice.
 | Dashboard | Symbol/timeframe charting with quote metrics and session statistics. |
 | Watch | Live and replay charting, single-day and range loading, playback controls, plus sub-tabs for **Strategy Lab** (script editor, backtest, AI advisor, help), **Paper Trading** and **Trade Analytics**. |
 | Newsroom | Research search across official sources, source routing and relevance checks, evidence hydration and quality gates, structured research briefs exportable as JSON or Markdown. |
-| AI Auto Lab | Symbol discovery, multi-symbol universe runs, strategy mutation and ranking, walk-forward settings, capital assumptions, run limits, run reports and a manual Paper Review step. |
+| AI Auto Lab | Symbol discovery, multi-symbol universe runs, strategy mutation and ranking, walk-forward settings, capital assumptions, run limits, run reports, a Theme run mode and a manual Paper Review step. |
 | Data Library | Artifact scanning, catalog search, metadata filtering, previews and ingestion status. |
-| Quant Dashboard | Read-only tables over the persisted research schema: Recent Experiments, Recent Strategies, Best Backtests, Walk-Forward Runs, Universe Runs, Data Quality Events. Also hosts the Research Loop panel. |
+| Quant Dashboard | Read-only tables over the persisted research schema: Recent Experiments, Recent Strategies, Best Backtests, Walk-Forward Runs, Universe Runs, Data Quality Events. Results only; runs are launched from AI Auto Lab. |
 | Settings | Read-only configuration and safety diagnostics: subsystem health, market-data provider, LLM/AI settings and the AI safety locks. Values are changed in the environment and read at startup. |
 
 ## Research sources
@@ -200,14 +200,16 @@ One capability, several surfaces.
   walk-forward validation that separates training, unseen test, rolling windows,
   fee/slippage stress and a final holdout. Promoted candidates require an
   explicit manual Paper Review before they become a visual simulation.
-- **Research Loop.** `Live/services/research_loop/` generates strategy
-  candidates, evaluates them and persists experiments and results. Its default
-  evaluation mode is `hybrid_safe` (`models.py:28`): it attempts the real
-  backtest adapter and falls back to proxy scoring, stamping each result with an
-  `evaluation_source` value — `proxy`, `proxy_fallback_after_real_adapter` or the
-  real engine. Note that `evaluation_source` is written but is not currently
-  visible in the Quant Dashboard tables (see bd ReEquity-7ti.4), so read it from
-  the persisted rows rather than the UI.
+- **Theme run.** An Auto Lab run mode
+  (`Live/services/ai/auto_lab_orchestrator/theme_runner.py`) that turns a theme
+  and a symbol list into candidates from five strategy families, backtests each
+  on Auto Lab's StrategyEngine/BackTestEngine path over cached bars, gates them
+  on drawdown relative to each symbol's buy-and-hold (0.75x), persists the run
+  to the Experiments tab and writes a memory-feedback note. It never downloads:
+  a symbol without cached bars blocks the run (`NO_REAL_BARS`), and a candidate
+  the engine could not run is `NOT_BACKTESTABLE` or `UNTESTED`, never scored
+  and never a survivor. It replaced the separate Research Loop (bd
+  ReEquity-3d0.7).
 
 ## Market data
 
@@ -353,9 +355,8 @@ ReEquity/
     |   |-- structured_evidence_preview_ui.py
     |   `-- research_autolab_ui.py
     |-- services/
-    |   |-- ai/                  # AI providers, advisor, Auto Lab orchestrator
+    |   |-- ai/                  # AI providers, advisor, Auto Lab (incl. Theme runs)
     |   |-- research/            # Sources, routing, evidence, briefs
-    |   |-- research_loop/       # Candidate generation and evaluation
     |   |-- replay/              # Range jobs, safety policy, timeframe routing
     |   |-- market_data/         # Provider factory, IBKR and CSV providers
     |   |-- market_calendar/     # Trading-session helpers
@@ -421,8 +422,8 @@ and be imported declaratively by `Live/app.py` rather than appended to it.
   candidates are exhausted.
 - Auto Lab runtime grows with symbols, date range, candidate count, rolling
   windows and stress configurations.
-- Research Loop results may be proxy-evaluated rather than engine-evaluated; check
-  `evaluation_source` on the persisted row.
+- Rows stored by the retired Research Loop may be proxy-evaluated; the
+  Experiments tab badges each row's `evaluation_source` as REAL or PROXY.
 - The platform targets equities.
 
 ## Safety and disclaimer
@@ -431,7 +432,7 @@ This project is for education and research. It is not financial, investment or
 trading advice. Historical and simulated performance does not guarantee future
 results.
 
-All strategy, backtest, paper-trading, walk-forward, Auto Lab and Research Loop
+All strategy, backtest, paper-trading, walk-forward and Auto Lab
 output is simulation. The application does not place orders and has no order
 path. Do not connect research-generated signals to real-money execution without
 an independent audit of broker integration, position sizing, risk controls,

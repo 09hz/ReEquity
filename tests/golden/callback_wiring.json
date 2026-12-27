@@ -624,25 +624,6 @@
     ]
   },
   {
-    "callback": "run_loop_from_browser",
-    "inputs": [
-      "research-loop-run-button.n_clicks"
-    ],
-    "outputs": [
-      "research-loop-run-status.children",
-      "research-loop-last-report.children",
-      "quant-dashboard-native-refresh.n_clicks"
-    ],
-    "state": [
-      "research-loop-theme.value",
-      "research-loop-symbols.value",
-      "research-loop-max-candidates.value",
-      "research-loop-evaluation-mode.value",
-      "quant-dashboard-native-repo-root.data",
-      "quant-dashboard-native-refresh.n_clicks"
-    ]
-  },
-  {
     "callback": "run_or_refresh",
     "inputs": [
       "main-autolab-run-universe.n_clicks",

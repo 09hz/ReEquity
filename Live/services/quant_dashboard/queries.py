@@ -98,8 +98,9 @@ def _rows_to_dicts(cursor: Any) -> list[dict[str, Any]]:
 def _lift_evaluation_source(row: dict[str, Any]) -> None:
     """Copy ``evaluation_source`` out of ``metrics_json`` onto the row itself.
 
-    bd ReEquity-7ti.4: the Research Loop records whether a backtest or
-    walk-forward row came from the real engine or from the proxy, but only
+    bd ReEquity-7ti.4: Auto Lab Theme runs (and, before them, the Research
+    Loop) record whether a backtest or walk-forward row came from the real
+    engine, but only
     inside the ``metrics_json`` blob, which the dashboard shows (if at all) as
     truncated text. Lifting it to a real column is what lets the table show it
     and badge the proxy rows. Rows without it are left untouched, so tables

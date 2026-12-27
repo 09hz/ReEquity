@@ -72,7 +72,6 @@ from ui.navigation import (
     screens_of,
 )
 from services.quant_dashboard.ui import build_quant_dashboard_layout
-from services.research_loop.ui import build_research_loop_panel
 from services.jobs.leave_guard import build_leave_guard_layout
 
 try:
@@ -222,15 +221,10 @@ app.layout = html.Div(
                     className=screen_tab_class("experiments"),
                     selected_className="main-tab-selected",
                     children=[
-                        # The Research Loop panel is passed in, not injected.
-                        # The old v24.9.1 block found this page by searching
-                        # the layout for className "quant-native-page" and
-                        # splicing itself into children[2]; on a miss it only
-                        # printed, while still reporting "registered"
-                        # (bd ReEquity-0e6).
-                        build_quant_dashboard_layout(
-                            extra_panels=[build_research_loop_panel()],
-                        ),
+                        # A read-only results browser. The Research Loop run
+                        # panel that used to sit here moved into the AI Auto
+                        # Lab tab as its Theme run mode (bd ReEquity-3d0.7).
+                        build_quant_dashboard_layout(),
                     ],
                 ),
                 dcc.Tab(
@@ -416,10 +410,10 @@ with STARTUP_HEALTH.guard("QUANT DASHBOARD"):
 
     register_quant_dashboard_callbacks(app)
 
-with STARTUP_HEALTH.guard("RESEARCH LOOP CONTROLS"):
-    from services.research_loop.ui_callbacks import register_research_loop_callbacks
-
-    register_research_loop_callbacks(app)
+# The "RESEARCH LOOP CONTROLS" registration was DELETED (bd ReEquity-3d0.7):
+# the Research Loop was folded into Auto Lab as its Theme run mode, whose
+# callback registers inside "AI AUTO LAB" above. Its cross-feature write to
+# quant-dashboard-native-refresh went with it.
 
 with STARTUP_HEALTH.guard("SOURCE HEALTH"):
     from services.research.source_health_callbacks import register_source_health_callbacks
@@ -467,8 +461,8 @@ with STARTUP_HEALTH.guard("LEAVE GUARD"):
 
 # The v24.8.3 Quant Dashboard and v24.9.1 Research Loop controls blocks were
 # DELETED here: 630 lines of generated code, moved out to
-# services/quant_dashboard/{ui,callbacks}.py and
-# services/research_loop/{ui,ui_callbacks}.py (bd ReEquity-3d0.1,
+# services/quant_dashboard/{ui,callbacks}.py and the Research Loop package's
+# ui modules (bd ReEquity-3d0.1,
 # bd ReEquity-0e6, bd ReEquity-68o.1).
 #
 # They were the working implementation of both screens, which is why they
@@ -490,10 +484,11 @@ with STARTUP_HEALTH.guard("LEAVE GUARD"):
 # read green with the UI absent. The Research Loop panel also called
 # _v24_8_3_find_repo_root(), reaching into the other block's private helper.
 #
-# Both are now ordinary dcc.Tab children declared in the layout above, with
-# the Research Loop panel passed to build_quant_dashboard_layout() as an
-# explicit argument. A wiring mistake is now an ImportError or a TypeError at
-# import time instead of a silent omission at render time.
+# The Quant Dashboard is now an ordinary dcc.Tab child declared in the layout
+# above. The Research Loop panel was later deleted outright when the Research
+# Loop was folded into Auto Lab as its Theme run mode (bd ReEquity-3d0.7). A
+# wiring mistake is an ImportError or a TypeError at import time instead of a
+# silent omission at render time.
 
 
 # bd ReEquity-37j.3. Printed immediately before the __main__ guard so it is the

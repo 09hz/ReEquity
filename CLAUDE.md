@@ -164,8 +164,8 @@ of this repository; a reader without it should treat `docs/` as the reference.
 - **Typing.** `from __future__ import annotations` at module top; modern hints
   (`str | None`, `list[dict[str, Any]]`).
 - **Simulation-only is a product guarantee, not a default.** `RiskGuard` is
-  constructed with `live_trading_enabled=False`, and `safety/ai_policy.py` plus
-  `research_loop/sim_guard.py` enforce the boundary. Never add a live-order
+  constructed with `live_trading_enabled=False`, and `safety/ai_policy.py`
+  enforces the boundary. Never add a live-order
   path, even behind a flag.
 - **Naming.** ReEquity is the product name and the default everywhere. "Quant
   Lab" and "AlgoTrader" are being retired — but *"quantitative"* as an English
