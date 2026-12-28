@@ -162,6 +162,16 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                                             ),
                                         ],
                                     ),
+                                ],
+                            ),
+                            # Own row, not a cell of .research-analyst-controls
+                            # (bd ReEquity-3d0.9): that grid is auto-fit over
+                            # FIELDS, so the button took a whole 1fr column --
+                            # 441px for a 160px label -- and would stretch to
+                            # the field height the day align-items changes.
+                            html.Div(
+                                className="research-analyst-actions",
+                                children=[
                                     html.Button(
                                         "Ask Research Analyst",
                                         id="research-analyst-ask",
