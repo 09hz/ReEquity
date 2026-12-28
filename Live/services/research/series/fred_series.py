@@ -6,7 +6,7 @@ It replaces three:
   history, ascending, raised on no numeric rows.
 * ``research_analyst_gap_fill._fetch_fred_observations`` -- the JSON API with
   ``sort_order=desc``, last 6, returned ``[]`` with no API key.
-* ``research_autolab.download_fred_macro.download_fred_graph_csv`` --
+* ``macro_overlay.download_fred_macro.download_fred_graph_csv`` --
   fredgraph.csv again, different timeout, different column fallback.
 
 All three now delegate here. Keeping any of them would leave two

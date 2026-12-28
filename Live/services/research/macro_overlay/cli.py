@@ -11,7 +11,7 @@ from .sim_guard import assert_no_broker_modules_loaded, assert_safe_output_path,
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Research autolab planning/backtest smoke test.")
+    parser = argparse.ArgumentParser(description="Macro Overlay planning/backtest smoke test.")
     parser.add_argument("--series-ids", default="", help="Comma-separated FRED series IDs.")
     parser.add_argument("--symbols", default="SPY,QQQ,XLK,SMH,XLI,IWM", help="Comma-separated symbols to test.")
     parser.add_argument("--out", type=Path, default=None, help="Optional JSON output path.")

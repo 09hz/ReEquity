@@ -101,7 +101,7 @@ the runtime coverage walk before any verdict:
 - `services.ai.auto_lab_orchestrator.universe_reporter`
 - `services.ai.auto_lab_orchestrator.universe_runner`
 - `services.ai.auto_lab_orchestrator.walk_forward_runner`
-- `services.ai.research_autolab.runner_stub`
+- `services.research.macro_overlay.runner_stub`
 - `services.ai.research_aware_advisor`
 - `services.ai.strategy_context`
 - `services.artifacts.output_router`
@@ -263,7 +263,7 @@ Zero lines executed, not a tool, not an empty file. **Candidate, not a verdict.*
                                                provider_health (99),
                                                research_analyst_gap_fill (91),
                                                research_aware_advisor (36),
-                                               research_autolab.runner_stub (8),
+                                               macro_overlay.runner_stub (8),
                                                artifacts.pending_ingestion (25)
 
 ## What this does and does not license

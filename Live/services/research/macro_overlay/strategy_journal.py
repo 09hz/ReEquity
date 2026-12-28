@@ -22,6 +22,7 @@ def strategy_id_from_request(request: dict[str, Any]) -> str:
         'macro_filters': request.get('macro_filters') or [],
     }
     digest = hashlib.sha256(_stable_json(material).encode('utf-8')).hexdigest()[:16]
+    # Historical id prefix, kept so existing journal rows stay matchable.
     return f'autolab-{digest}'
 
 

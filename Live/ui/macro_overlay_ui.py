@@ -10,34 +10,37 @@ DEFAULT_SERIES_IDS = (
 )
 
 
-def build_research_autolab_panel(*args, **kwargs):
+# The bars/macro directory defaults below keep their historical "autolab_"
+# names on purpose: the owner has data there, and renaming the on-disk
+# directories would orphan it (bd ReEquity-1lg).
+def build_macro_overlay_panel(*args, **kwargs):
     return html.Div(
-        className="research-autolab-page",
+        className="macro-overlay-page",
         children=[
             html.Div(
-                className="research-autolab-hero",
+                className="macro-overlay-hero",
                 children=[
-                    html.Div("Research Autolab", className="surfaceTextWhite"),
+                    html.Div("Macro Overlay", className="surfaceTextWhite"),
                     html.Div(
                         "Simulation-only macro hypothesis testing from approved research evidence. "
                         "No broker access. No order placement.",
-                        className="research-autolab-subtitle",
+                        className="macro-overlay-subtitle",
                     ),
                 ],
             ),
             html.Div(
-                className="research-autolab-controls",
+                className="macro-overlay-controls",
                 children=[
                     html.Div(
                         className="control-box",
                         children=[
                             html.Label("Bars directory"),
                             dcc.Input(
-                                id="autolab-bars-dir",
+                                id="macro-overlay-bars-dir",
                                 value="data/autolab_bars",
                                 type="text",
                                 debounce=True,
-                                className="research-autolab-input",
+                                className="macro-overlay-input",
                             ),
                         ],
                     ),
@@ -46,11 +49,11 @@ def build_research_autolab_panel(*args, **kwargs):
                         children=[
                             html.Label("Macro directory"),
                             dcc.Input(
-                                id="autolab-macro-dir",
+                                id="macro-overlay-macro-dir",
                                 value="data/autolab_macro",
                                 type="text",
                                 debounce=True,
-                                className="research-autolab-input",
+                                className="macro-overlay-input",
                             ),
                         ],
                     ),
@@ -59,44 +62,44 @@ def build_research_autolab_panel(*args, **kwargs):
                         children=[
                             html.Label("Symbols"),
                             dcc.Input(
-                                id="autolab-symbols",
+                                id="macro-overlay-symbols",
                                 value="SPY,QQQ,XLK,SMH,XLI,IWM",
                                 type="text",
                                 debounce=True,
-                                className="research-autolab-input",
+                                className="macro-overlay-input",
                             ),
                         ],
                     ),
                     html.Div(
-                        className="control-box research-autolab-series-box",
+                        className="control-box macro-overlay-series-box",
                         children=[
                             html.Label("FRED series IDs"),
                             dcc.Textarea(
-                                id="autolab-series-ids",
+                                id="macro-overlay-series-ids",
                                 value=DEFAULT_SERIES_IDS,
-                                className="research-autolab-textarea",
+                                className="macro-overlay-textarea",
                             ),
                         ],
                     ),
                     html.Div(
-                        className="research-autolab-button-row",
+                        className="macro-overlay-button-row",
                         children=[
                             html.Button(
                                 "Refresh FRED macro CSVs",
-                                id="autolab-refresh-macro",
+                                id="macro-overlay-refresh-macro",
                                 n_clicks=0,
                                 className="newsroom-btn",
                                 title="Download/update local FRED CSVs into the macro directory.",
                             ),
                             html.Button(
                                 "Run baseline vs macro overlay",
-                                id="autolab-run-comparison",
+                                id="macro-overlay-run-comparison",
                                 n_clicks=0,
                                 className="newsroom-btn",
                             ),
                             html.Button(
                                 "Clear",
-                                id="autolab-clear",
+                                id="macro-overlay-clear",
                                 n_clicks=0,
                                 className="newsroom-btn danger",
                             ),
@@ -105,22 +108,18 @@ def build_research_autolab_panel(*args, **kwargs):
                 ],
             ),
             html.Div(
-                className="research-autolab-safety",
+                className="macro-overlay-safety",
                 children="Simulation-only. Results are research artifacts, not trade instructions.",
             ),
             dcc.Loading(
                 type="default",
                 children=[
-                    html.Div(id="autolab-status", className="research-autolab-status"),
-                    html.Div(id="autolab-artifacts", className="research-autolab-artifacts"),
-                    html.Div(id="autolab-top-table", className="research-autolab-table-wrap"),
-                    dcc.Markdown(id="autolab-summary", className="research-autolab-summary"),
+                    html.Div(id="macro-overlay-status", className="macro-overlay-status"),
+                    html.Div(id="macro-overlay-artifacts", className="macro-overlay-artifacts"),
+                    html.Div(id="macro-overlay-top-table", className="macro-overlay-table-wrap"),
+                    dcc.Markdown(id="macro-overlay-summary", className="macro-overlay-summary"),
                 ],
             ),
-            dcc.Store(id="autolab-last-results", storage_type="session"),
+            dcc.Store(id="macro-overlay-last-results", storage_type="session"),
         ],
     )
-
-
-def build_research_autolab_tab(*args, **kwargs):
-    return build_research_autolab_panel(*args, **kwargs)
