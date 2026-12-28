@@ -104,6 +104,44 @@ def insert_experiment_run(
     return experiment_id
 
 
+def insert_experiment_run_rows(
+    db: Any,
+    rows: list[list[Any]] | list[tuple[Any, ...]],
+    *,
+    columns: list[str] | tuple[str, ...],
+    table: str = "experiment_runs",
+    commit: bool = True,
+) -> int:
+    """Insert VERBATIM experiment_runs rows; return how many. For migrations.
+
+    ``insert_experiment_run`` is the producer writer: it mints an id and
+    defaults ``started_at`` / ``created_at`` to now, which is right for a run
+    that is happening. A migration must preserve exactly what is on disk,
+    NULLs included, so it needs a pass-through writer instead.
+
+    It lives here because repository.py is the single owner of writes to the
+    typed quant schema (bd ReEquity-e9s.5); ``table`` exists so the
+    experiment_runs rebuild (bd ReEquity-e9s.4) can fill its staging table
+    through the same door. Identifiers are checked because they are
+    interpolated, not bound.
+    """
+    for identifier in (table, *columns):
+        if not str(identifier).replace("_", "").isalnum():
+            raise ValueError(f"not a safe SQL identifier: {identifier!r}")
+    if not rows:
+        return 0
+    names = ", ".join(f'"{column}"' for column in columns)
+    placeholders = ", ".join("?" for _ in columns)
+    sql = f'INSERT INTO "{table}" ({names}) VALUES ({placeholders})'
+    for values in rows:
+        if len(values) != len(columns):
+            raise ValueError(f"row has {len(values)} values for {len(columns)} columns")
+        _execute(db, sql, tuple(values))
+    if commit:
+        _commit(db)
+    return len(rows)
+
+
 def insert_strategy_run(
     db: Any,
     *,
