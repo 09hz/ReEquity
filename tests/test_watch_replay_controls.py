@@ -18,12 +18,12 @@ deleted; the tests at the bottom of this file keep it from coming back.
 """
 from __future__ import annotations
 
-import importlib.util
 from datetime import date
 from pathlib import Path
 
 import pytest
 from dash import Dash
+from deleted_code import importable_code_remains
 
 from services.market_calendar import live_trading_day
 from services.market_calendar.live_trading_day import (
@@ -142,9 +142,9 @@ def test_the_calendar_never_exported_the_name_the_deleted_guard_imported():
 
 
 def test_the_deleted_replay_guard_module_is_gone():
-    assert importlib.util.find_spec(
+    assert not importable_code_remains(
         "services.watch.live_replay_guard_callbacks"
-    ) is None, (
+    ), (
         "services/watch/live_replay_guard_callbacks.py is back. It was deleted "
         "in bd ReEquity-pfw: it gated the Replay date controls off the market "
         "calendar, which is the bd ReEquity-xi0 defect. A real Live/Replay "

@@ -182,9 +182,9 @@ class TestThemeRunControls:
 
     def test_the_research_loop_is_gone(self):
         """Rule 6: the loser is deleted, not left beside the Theme run."""
-        import importlib.util
+        from deleted_code import importable_code_remains
 
-        assert importlib.util.find_spec("services.research_loop") is None
+        assert not importable_code_remains("services.research_loop")
 
 
 class TestTabsAreDeclaredNotInjected:
