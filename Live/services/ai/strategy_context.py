@@ -7,19 +7,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
+from services.net.redaction import redact_text_secrets
+
 
 CONTEXT_SCHEMA_VERSION = "strategy-context-v1"
-
-SECRET_PATTERNS: tuple[tuple[str, str], ...] = (
-    (r"(?i)(OPENAI_API_KEY\s*=\s*)([^\s]+)", r"\1[REDACTED]"),
-    (r"(?i)(TRADIER_ACCESS_TOKEN\s*=\s*)([^\s]+)", r"\1[REDACTED]"),
-    (r"(?i)(LLM_API_KEY\s*=\s*)([^\s]+)", r"\1[REDACTED]"),
-    (r"(?i)(Authorization:\s*Bearer\s+)([A-Za-z0-9_\-\.]+)", r"\1[REDACTED]"),
-    (r"sk-[A-Za-z0-9_\-]{12,}", "[REDACTED_OPENAI_KEY]"),
-    (r"(?i)(password\s*[:=]\s*)([^\s,;]+)", r"\1[REDACTED]"),
-    (r"(?i)(secret\s*[:=]\s*)([^\s,;]+)", r"\1[REDACTED]"),
-    (r"(?i)(token\s*[:=]\s*)([^\s,;]+)", r"\1[REDACTED]"),
-)
 
 
 def utc_now_text() -> str:
@@ -39,14 +30,6 @@ def coerce_number(value: Any, default: Optional[float] = None) -> Optional[float
         return float(value)
     except Exception:
         return default
-
-
-def redact_sensitive_text(text: str) -> str:
-    """Mask obvious API keys/tokens before context is exported or sent to an LLM."""
-    safe = coerce_text(text)
-    for pattern, replacement in SECRET_PATTERNS:
-        safe = re.sub(pattern, replacement, safe)
-    return safe
 
 
 def truncate_text(text: str, max_chars: int, label: str = "text") -> str:
@@ -117,10 +100,10 @@ class StrategyContext:
 
     def sanitized(self) -> "StrategyContext":
         data = asdict(self)
-        data["strategy_text"] = redact_sensitive_text(data.get("strategy_text", ""))
-        data["user_question"] = redact_sensitive_text(data.get("user_question", ""))
+        data["strategy_text"] = redact_text_secrets(data.get("strategy_text", ""))
+        data["user_question"] = redact_text_secrets(data.get("user_question", ""))
         data["validation_messages"] = [
-            redact_sensitive_text(coerce_text(message))
+            redact_text_secrets(coerce_text(message))
             for message in data.get("validation_messages", [])
         ]
         data["backtest_summary"] = compact_mapping(data.get("backtest_summary", {}))
@@ -264,7 +247,7 @@ def build_strategy_context(
         slippage=coerce_number(slippage),
         backtest_summary=compact_mapping(backtest_summary),
         validation_messages=[
-            redact_sensitive_text(coerce_text(message))
+            redact_text_secrets(coerce_text(message))
             for message in (validation_messages or [])
             if coerce_text(message).strip()
         ],
@@ -312,11 +295,11 @@ def build_ai_prompt_with_context(
     )
 
     ctx = context.sanitized()
-    ctx.user_question = redact_sensitive_text(user_question)
+    ctx.user_question = redact_text_secrets(user_question)
 
     return (
         f"{base_instruction}\n\n"
         f"{ctx.to_ai_context()}\n\n"
         "## Advisor Task\n\n"
-        f"{redact_sensitive_text(user_question).strip()}\n"
+        f"{redact_text_secrets(user_question).strip()}\n"
     )

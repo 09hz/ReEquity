@@ -96,9 +96,11 @@ only on the *source text* of `app.py` rather than on behaviour.
 **4. A patch is not done until it is integrated.**
 Integrated means: wired into a live call path, covered by a test, **and the old
 path deleted**. Shipping a correct module that nothing imports is not progress.
-*Cautionary case in this repo:* `services/research_loop/bars_adapter.py` is
+*Cautionary case in this repo:* the Research Loop's `bars_adapter.py` was
 correct, shipped, and imported by nothing except its own failing self-test —
-which is the entire reason the Research Loop still cannot run a real backtest.
+which is why the Research Loop could not run a real backtest for so long. The
+whole package was later folded into Auto Lab as its Theme run mode and deleted
+(bd ReEquity-3d0.7).
 
 **5. Never fix a failing test by editing the test to match the code.**
 Eight patch notes here do exactly that. If a test is genuinely wrong, say why

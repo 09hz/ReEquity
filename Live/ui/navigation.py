@@ -6,7 +6,7 @@ surfaces (Watch replay, AI Auto Lab) sit under Backtest instead of near the
 front of a flat bar.
 
 Why "main-tabs" still means "the visible screen": about forty callbacks in
-callbacks.py and data_library_callbacks.py read main-tabs.value and compare it
+callbacks.py read main-tabs.value and compare it
 with screen values such as "dashboard" and "watch". The screens therefore stay
 in that ONE dcc.Tabs with their existing values. The group bar ("nav-groups")
 only selects a screen in the chosen group and sets main-tabs.className; the
@@ -21,7 +21,9 @@ SCREEN_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("research", "Research", ("newsroom", "trends")),
     ("markets", "Markets", ("dashboard",)),
     ("backtest", "Backtest", ("watch", "auto-lab")),
-    ("data", "Data", ("data-library", "experiments")),
+    # One screen since bd ReEquity-3d0.6 merged the Data Library into the
+    # Experiments tab; the group bar hides the screen row for a single screen.
+    ("data", "Data", ("experiments",)),
     ("settings", "Settings", ("settings",)),
 )
 

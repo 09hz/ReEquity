@@ -71,6 +71,243 @@ def build_auto_lab_progress_children(label: str, snapshot: dict | None = None):
     )
 
 
+#: Theme run defaults (bd ReEquity-3d0.7). Symbols come from the shared
+#: "Symbols" input and capital from the Auto Lab capital controls.
+THEME_RUN_DEFAULT_THEME = "AI infrastructure semiconductors"
+THEME_RUN_DEFAULT_CANDIDATES = 5
+THEME_RUN_MAX_CANDIDATES = 25
+
+
+def build_theme_run_card() -> html.Div:
+    """The Theme run mode's controls and report area.
+
+    Replaced the Research Loop panel that sat on the Experiments tab (bd
+    ReEquity-3d0.7): Experiments is a read-only results browser, and the run
+    now happens here, on Auto Lab's own engine path.
+    """
+    return html.Div(
+        className="autolab-card autolab-theme-card",
+        children=[
+            html.H3("Theme run", className="surfaceTextWhite"),
+            html.Div(
+                "Generates candidates from five strategy families for a theme, backtests each on the "
+                "cached bars of every symbol above, gates them on drawdown relative to each symbol's "
+                "buy-and-hold, and stores the run in Experiments. Never downloads bars.",
+                className="autolab-help",
+            ),
+            html.Div(
+                className="autolab-two-col",
+                children=[
+                    html.Div(
+                        [
+                            html.Label("Theme", className="autolab-label"),
+                            dcc.Input(
+                                id="main-autolab-theme-input",
+                                value=THEME_RUN_DEFAULT_THEME,
+                                className="autolab-input",
+                                debounce=True,
+                            ),
+                        ]
+                    ),
+                    _number_input(
+                        "main-autolab-theme-max-candidates",
+                        "Candidates",
+                        THEME_RUN_DEFAULT_CANDIDATES,
+                        1,
+                        THEME_RUN_MAX_CANDIDATES,
+                        1,
+                    ),
+                ],
+            ),
+            html.Div(
+                className="autolab-action-row",
+                children=[
+                    html.Button(
+                        "Run Theme",
+                        id="main-autolab-run-theme",
+                        n_clicks=0,
+                        className="autolab-button",
+                    ),
+                ],
+            ),
+            html.Div(
+                id="main-autolab-theme-status",
+                className="autolab-status",
+                children="Ready. A Theme run is simulation only and writes its results to Experiments.",
+            ),
+            html.Div(id="main-autolab-theme-report", className="autolab-theme-report"),
+        ],
+    )
+
+
+def theme_run_banner(result):
+    """Blocking banner for a run with no real bars, else None.
+
+    bd ReEquity-1nh: without it a blocked run reads like an ordinary result.
+    """
+    if not result.missing_bars_symbols:
+        return None
+    from services.ai.auto_lab_orchestrator.theme_reports import no_real_bars_message
+
+    return html.Div(
+        className="autolab-theme-blocking-warning",
+        role="alert",
+        children=[
+            html.Strong("NO REAL BARS — run blocked. "),
+            html.Span(no_real_bars_message(result.missing_bars_symbols)),
+        ],
+    )
+
+
+def theme_run_status_message(result) -> str:
+    """The one-line status shown under the Run Theme button."""
+    from services.ai.auto_lab_orchestrator.theme_models import NO_REAL_BARS_STATUS
+
+    if result.status == NO_REAL_BARS_STATUS:
+        return (
+            f"BLOCKED: no real bars for {', '.join(result.missing_bars_symbols)}. "
+            f"None of the {len(result.candidates)} candidates was backtested; "
+            "cache the bars and rerun."
+        )
+    return (
+        f"Theme run complete. Status={result.status}; "
+        f"candidates={len(result.candidates)}; survivors={len(result.survivors)}. "
+        "Open Experiments to browse the stored run."
+    )
+
+
+def theme_candidate_row(item) -> html.Tr:
+    """One row of the run report's candidate table.
+
+    The Source column carries the Experiments tab's provenance badge, so a
+    candidate the engine never ran can never read as a backtest result.
+    """
+    from services.experiments.ui import render_evaluation_source
+
+    metrics = item.aggregate_metrics
+    return html.Tr(
+        [
+            html.Td(item.candidate.name),
+            html.Td(item.candidate.family),
+            html.Td(render_evaluation_source(metrics.get("evaluation_source"))),
+            html.Td(item.status),
+            html.Td("" if item.score is None else str(item.score)),
+            html.Td(str(metrics.get("avg_total_return", ""))),
+            html.Td(str(metrics.get("worst_drawdown", ""))),
+            html.Td(", ".join(item.rejection_reasons[:3])),
+        ]
+    )
+
+
+def render_theme_run_report(result) -> list:
+    """Banner, summary, report paths and the candidate table for one run."""
+    banner = theme_run_banner(result)
+    return [
+        *([banner] if banner is not None else []),
+        html.Div(
+            className="autolab-theme-summary",
+            children=[
+                html.Div(f"Run ID: {result.run_id}"),
+                html.Div(f"Status: {result.status}"),
+                html.Div(f"Evaluation basis: {result.evaluation_basis}"),
+                html.Div(f"Candidates: {len(result.candidates)}"),
+                html.Div(f"Survivors: {len(result.survivors)}"),
+                html.Div(f"Quant persist: {result.quant_persist_status}"),
+            ],
+        ),
+        html.Pre(
+            "\n".join(
+                [
+                    f"Report JSON: {result.report_paths.get('json', '')}",
+                    f"Report Markdown: {result.report_paths.get('markdown', '')}",
+                    f"Memory feedback: {result.feedback_path}",
+                ]
+            ),
+            className="autolab-path-box",
+        ),
+        html.Table(
+            className="autolab-theme-table",
+            children=[
+                html.Thead(
+                    html.Tr(
+                        [
+                            html.Th("Strategy"),
+                            html.Th("Family"),
+                            html.Th("Source"),
+                            html.Th("Status"),
+                            html.Th("Score"),
+                            html.Th("Avg return"),
+                            html.Th("Worst DD"),
+                            html.Th("Reasons"),
+                        ]
+                    )
+                ),
+                html.Tbody([theme_candidate_row(item) for item in result.ranked()]),
+            ],
+        ),
+    ]
+
+
+def _theme_candidate_count(value) -> int:
+    try:
+        count = int(value or THEME_RUN_DEFAULT_CANDIDATES)
+    except (TypeError, ValueError):
+        count = THEME_RUN_DEFAULT_CANDIDATES
+    return max(1, min(count, THEME_RUN_MAX_CANDIDATES))
+
+
+def register_theme_run_callbacks(app) -> None:
+    """Register the Run Theme callback. Called from register_auto_lab_main_callbacks.
+
+    Synchronous, as the Research Loop run was: a Theme run over the default
+    three symbols takes seconds. It is deliberately not a job-manager kind,
+    which would reshape the Universe/Walk-Forward polling callback.
+    """
+    from dash import Input, Output, State
+
+    @app.callback(
+        Output("main-autolab-theme-status", "children"),
+        Output("main-autolab-theme-report", "children"),
+        Input("main-autolab-run-theme", "n_clicks"),
+        State("main-autolab-theme-input", "value"),
+        State("main-autolab-symbols", "value"),
+        State("main-autolab-theme-max-candidates", "value"),
+        State("main-autolab-capital-store", "data"),
+        prevent_initial_call=True,
+    )
+    def run_theme_from_browser(n_clicks, theme, symbols_text, max_candidates, capital_store):
+        from services.ai.auto_lab_orchestrator.capital_controls import normalize_capital_with_warnings
+        from services.ai.auto_lab_orchestrator.theme_candidates import normalize_symbols
+        from services.ai.auto_lab_orchestrator.theme_models import ThemeRunConfig
+        from services.ai.auto_lab_orchestrator.theme_runner import run_theme
+
+        if not n_clicks:
+            return "Ready.", ""
+        capital, _warnings = normalize_capital_with_warnings(
+            initial_cash=(capital_store or {}).get("initial_cash"),
+            target_cash=(capital_store or {}).get("target_cash"),
+            cash_exposure_pct=(capital_store or {}).get("cash_exposure_pct"),
+            sizing_mode=(capital_store or {}).get("sizing_mode"),
+        )
+        config = ThemeRunConfig(
+            theme=str(theme or "").strip() or THEME_RUN_DEFAULT_THEME,
+            symbols=normalize_symbols(symbols_text),
+            max_candidates=_theme_candidate_count(max_candidates),
+            initial_cash=capital.initial_cash,
+            target_cash=capital.target_cash,
+            sizing_mode=capital.sizing_mode,
+            cash_exposure_pct=capital.cash_exposure_pct,
+        )
+        if not config.normalized_symbols():
+            return "Enter at least one symbol above before running a theme.", ""
+        try:
+            result = run_theme(config)
+        except Exception as exc:
+            message = f"Theme run failed: {type(exc).__name__}: {exc}"
+            return message, html.Pre(message)
+        return theme_run_status_message(result), render_theme_run_report(result)
+
+
 def build_auto_lab_tab() -> html.Div:
     """Build the main-app AI Auto Lab tab.
 
@@ -302,6 +539,7 @@ def build_auto_lab_tab() -> html.Div:
                     ),
                 ],
             ),
+            build_theme_run_card(),
             html.Div(
                 className="autolab-card autolab-capital-card",
                 children=[

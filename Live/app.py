@@ -64,15 +64,13 @@ from ui.newsroom_ui import build_newsroom_tab
 from ui.trends_ui import build_trends_layout
 from ui.settings_ui import build_settings_tab
 from ui.auto_lab_ui import build_auto_lab_tab
-from ui.data_library_ui import build_data_library_layout
 from ui.navigation import (
     build_navigation_layout,
     screen_bar_class,
     screen_tab_class,
     screens_of,
 )
-from services.quant_dashboard.ui import build_quant_dashboard_layout
-from services.research_loop.ui import build_research_loop_panel
+from services.experiments.ui import build_experiments_layout
 from services.jobs.leave_guard import build_leave_guard_layout
 
 try:
@@ -200,37 +198,18 @@ app.layout = html.Div(
                         build_auto_lab_tab(),
                     ],
                 ),
-                # Declared here, not grafted on at import time. The previous
-                # v23.4.1 block walked app.layout looking for any component
-                # whose lowercased class name contained "tabs", appended this
-                # tab to it, and fell back to a bottom-of-page panel when the
-                # walk missed - so a Dash rename or a layout reshape detached
-                # the tab SILENTLY. Placed before Settings to keep Settings
-                # last (bd ReEquity-3d0.1).
-                dcc.Tab(
-                    label="Data Library",
-                    value="data-library",
-                    className=screen_tab_class("data-library"),
-                    selected_className="main-tab-selected",
-                    children=[
-                        build_data_library_layout(),
-                    ],
-                ),
+                # ONE tab for research output (bd ReEquity-3d0.6): the run
+                # master list, the selected run's detail and artifacts, and the
+                # All artifacts view that replaced the separate Data Library
+                # tab. Declared here like every screen, never grafted on at
+                # import time. Placed before Settings to keep Settings last.
                 dcc.Tab(
                     label="Experiments",
                     value="experiments",
                     className=screen_tab_class("experiments"),
                     selected_className="main-tab-selected",
                     children=[
-                        # The Research Loop panel is passed in, not injected.
-                        # The old v24.9.1 block found this page by searching
-                        # the layout for className "quant-native-page" and
-                        # splicing itself into children[2]; on a miss it only
-                        # printed, while still reporting "registered"
-                        # (bd ReEquity-0e6).
-                        build_quant_dashboard_layout(
-                            extra_panels=[build_research_loop_panel()],
-                        ),
+                        build_experiments_layout(),
                     ],
                 ),
                 dcc.Tab(
@@ -406,20 +385,18 @@ with STARTUP_HEALTH.guard("AI AUTO LAB"):
         paper_trading_service=paper_trading_service,
     )
 
-with STARTUP_HEALTH.guard("DATA LIBRARY"):
-    from services.data_catalog.data_library_callbacks import register_data_library_callbacks
+# One guard for the one Experiments tab. "DATA LIBRARY" and "QUANT DASHBOARD"
+# were two guards for two views of the same research output; merging them
+# took boot from 14 to 13 subsystems (bd ReEquity-3d0.6).
+with STARTUP_HEALTH.guard("EXPERIMENTS"):
+    from services.experiments.callbacks import register_experiments_callbacks
 
-    register_data_library_callbacks(app)
+    register_experiments_callbacks(app)
 
-with STARTUP_HEALTH.guard("QUANT DASHBOARD"):
-    from services.quant_dashboard.callbacks import register_quant_dashboard_callbacks
-
-    register_quant_dashboard_callbacks(app)
-
-with STARTUP_HEALTH.guard("RESEARCH LOOP CONTROLS"):
-    from services.research_loop.ui_callbacks import register_research_loop_callbacks
-
-    register_research_loop_callbacks(app)
+# The "RESEARCH LOOP CONTROLS" registration was DELETED (bd ReEquity-3d0.7):
+# the Research Loop was folded into Auto Lab as its Theme run mode, whose
+# callback registers inside "AI AUTO LAB" above. Its cross-feature write to
+# quant-dashboard-native-refresh went with it.
 
 with STARTUP_HEALTH.guard("SOURCE HEALTH"):
     from services.research.source_health_callbacks import register_source_health_callbacks
@@ -434,20 +411,13 @@ with STARTUP_HEALTH.guard("LEAVE GUARD"):
 # End subsystem callback registration
 # =============================================================================
 
-# The v23.4.1 Data Library runtime wiring block was DELETED here (bd
-# ReEquity-3d0.1). It was 161 lines that reproduced what eight declarative
-# lines do: it walked app.layout for any component whose lowercased class
-# name contained "tabs", appended a Data Library tab to the first match,
-# wrapped app.layout (and a callable app.layout) to re-attach on every
-# render, and when the walk missed it appended a
-# #data-library-runtime-fallback-section panel to the bottom of the page
-# instead of raising - so a Dash class rename or a layout reshape detached
-# the tab with no error anywhere.
-#
-# The tab is now an ordinary dcc.Tab child in app.layout above, and its
-# callbacks register through STARTUP_HEALTH.guard("DATA LIBRARY") with every
-# other subsystem. Do not reintroduce tree-walking injection for a tab whose
-# layout function can simply be called.
+# The Data Library and Quant Dashboard tabs were once grafted onto the layout
+# at import time by tree-walking blocks in this file (v23.4.1, v24.8.3), which
+# tolerated a miss by printing one line while the health report read green
+# (bd ReEquity-3d0.1, bd ReEquity-68o.1, bd ReEquity-68o.3). Both were made
+# declarative, then merged into the ONE Experiments tab built by
+# services/experiments (bd ReEquity-3d0.6). Do not reintroduce tree-walking
+# injection for a tab whose layout function can simply be called.
 
 # The "v24.5 quant output wiring" block was DELETED on 2026-11-27 together with
 # services/quant_schema/runtime_wiring.py, the module it installed.
@@ -465,37 +435,6 @@ with STARTUP_HEALTH.guard("LEAVE GUARD"):
 # ReEquity-0ih.10 and AGENTS.md rule 6.
 
 
-# The v24.8.3 Quant Dashboard and v24.9.1 Research Loop controls blocks were
-# DELETED here: 630 lines of generated code, moved out to
-# services/quant_dashboard/{ui,callbacks}.py and
-# services/research_loop/{ui,ui_callbacks}.py (bd ReEquity-3d0.1,
-# bd ReEquity-0e6, bd ReEquity-68o.1).
-#
-# They were the working implementation of both screens, which is why they
-# could not simply be dropped. Commit 828355c rebuilt the Quant Dashboard
-# natively and deleted services/data_catalog/quant_dashboard_ui.py, but the
-# rebuild landed here in app.py while the older wrapper in
-# services/quant_dashboard/ui.py was left importing the module that commit had
-# just removed. That wrapper therefore raised RuntimeError on every call, the
-# tab never rendered from the service package, and the live screen was this
-# copy - two implementations of one concept, with the working one in the file
-# AGENTS.md rule 1 forbids it to be in.
-#
-# Both blocks attached themselves by walking app.layout: the Quant Dashboard
-# searched the tab list for Settings and inserted itself before it, and the
-# Research Loop panel searched for a component whose className contained
-# "quant-native-page" and spliced itself into that component's children at
-# hardcoded index 2. Both tolerated a miss by printing one line - and both
-# still recorded STATUS_REGISTERED afterwards, so the startup health report
-# read green with the UI absent. The Research Loop panel also called
-# _v24_8_3_find_repo_root(), reaching into the other block's private helper.
-#
-# Both are now ordinary dcc.Tab children declared in the layout above, with
-# the Research Loop panel passed to build_quant_dashboard_layout() as an
-# explicit argument. A wiring mistake is now an ImportError or a TypeError at
-# import time instead of a silent omission at render time.
-
-
 # bd ReEquity-37j.3. Printed immediately before the __main__ guard so it is the
 # last thing a user sees before the server banner. Nothing may follow the guard
 # (bd ReEquity-68o.5, pinned by tests/test_app_main_guard_is_last.py), so this
@@ -506,26 +445,11 @@ STARTUP_HEALTH.print_report()
 if __name__ == "__main__":
     app.run(debug=False)
 
-# The "v23.4 Data Library UI Integration" block was DELETED on 2026-11-28,
-# bd ReEquity-68o.5.
-#
-# It was a second, full copy of the Data Library tab injection — 120 lines
-# sitting AFTER the __main__ guard above. Because app.run() blocks for the life
-# of the server, that placement meant the block ran on `import app` and never
-# on `python Live/app.py`: the test suite was asserting against an app with an
-# extra integration layer that the user running the app never had.
-#
-# It was strictly less capable than the v23.4.1 block that remains at ~:349,
-# which does everything this one did and also patches app.validation_layout.
-# Its only effect was a second register_data_library_callbacks(app) call and
-# two more app.layout wrappings, both idempotent — which is why nothing ever
-# errored and nothing reported it. STARTUP_HEALTH.duplicates was built to make
-# that visible and now comes back empty.
-#
-# Do not reintroduce code below the __main__ guard, and do not add a third
-# Data Library wiring path: AGENTS.md rule 1 forbids appended wiring blocks and
-# rule 6 forbids two mechanisms for one concept. Collapsing the surviving
-# runtime injection into a declarative tab is bd ReEquity-68o.3.
+# A second, full copy of the Data Library tab injection used to sit here,
+# AFTER the __main__ guard, so it ran on `import app` and never on
+# `python Live/app.py` (deleted in bd ReEquity-68o.5). Do not reintroduce code
+# below the __main__ guard: AGENTS.md rule 1 forbids appended wiring blocks and
+# rule 6 forbids two mechanisms for one concept.
 
 # The "v24.6 direct producer wiring" block was DELETED on 2026-11-27.
 #

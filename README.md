@@ -80,9 +80,8 @@ subsystem was skipped is a failure, not a notice.
 | Dashboard | Symbol/timeframe charting with quote metrics and session statistics. |
 | Watch | Live and replay charting, single-day and range loading, playback controls, plus sub-tabs for **Strategy Lab** (script editor, backtest, AI advisor, help), **Paper Trading** and **Trade Analytics**. |
 | Newsroom | Research search across official sources, source routing and relevance checks, evidence hydration and quality gates, structured research briefs exportable as JSON or Markdown. |
-| AI Auto Lab | Symbol discovery, multi-symbol universe runs, strategy mutation and ranking, walk-forward settings, capital assumptions, run limits, run reports and a manual Paper Review step. |
-| Data Library | Artifact scanning, catalog search, metadata filtering, previews and ingestion status. |
-| Quant Dashboard | Read-only tables over the persisted research schema: Recent Experiments, Recent Strategies, Best Backtests, Walk-Forward Runs, Universe Runs, Data Quality Events. Also hosts the Research Loop panel. |
+| AI Auto Lab | Symbol discovery, multi-symbol universe runs, strategy mutation and ranking, walk-forward settings, capital assumptions, run limits, run reports, a Theme run mode and a manual Paper Review step. |
+| Experiments | One read-only surface for research output. **Runs**: a master list over the persisted research schema (experiment, strategy, backtest, walk-forward and universe runs, Auto Lab Theme runs included) filterable by kind, symbol, strategy, status and date, with a detail pane showing the selected run's artifacts and their Markdown/JSON/CSV previews. **All artifacts**: the catalog of every indexed file with type/extension/run/search filters and the catalog rescan. Results only; runs are launched from AI Auto Lab. |
 | Settings | Read-only configuration and safety diagnostics: subsystem health, market-data provider, LLM/AI settings and the AI safety locks. Values are changed in the environment and read at startup. |
 
 ## Research sources
@@ -200,14 +199,16 @@ One capability, several surfaces.
   walk-forward validation that separates training, unseen test, rolling windows,
   fee/slippage stress and a final holdout. Promoted candidates require an
   explicit manual Paper Review before they become a visual simulation.
-- **Research Loop.** `Live/services/research_loop/` generates strategy
-  candidates, evaluates them and persists experiments and results. Its default
-  evaluation mode is `hybrid_safe` (`models.py:28`): it attempts the real
-  backtest adapter and falls back to proxy scoring, stamping each result with an
-  `evaluation_source` value — `proxy`, `proxy_fallback_after_real_adapter` or the
-  real engine. Note that `evaluation_source` is written but is not currently
-  visible in the Quant Dashboard tables (see bd ReEquity-7ti.4), so read it from
-  the persisted rows rather than the UI.
+- **Theme run.** An Auto Lab run mode
+  (`Live/services/ai/auto_lab_orchestrator/theme_runner.py`) that turns a theme
+  and a symbol list into candidates from five strategy families, backtests each
+  on Auto Lab's StrategyEngine/BackTestEngine path over cached bars, gates them
+  on drawdown relative to each symbol's buy-and-hold (0.75x), persists the run
+  to the Experiments tab and writes a memory-feedback note. It never downloads:
+  a symbol without cached bars blocks the run (`NO_REAL_BARS`), and a candidate
+  the engine could not run is `NOT_BACKTESTABLE` or `UNTESTED`, never scored
+  and never a survivor. It replaced the separate Research Loop (bd
+  ReEquity-3d0.7).
 
 ## Market data
 
@@ -285,7 +286,9 @@ IBKR references: [market-data subscriptions](https://www.interactivebrokers.com/
   `model_candidates` were dropped — they had no writers.)
 - The artifact catalog (`Live/services/artifacts/`,
   `Live/services/data_catalog/`) registers generated JSON, CSV, Markdown and
-  report files and exposes them through the Data Library.
+  report files and exposes them through the Experiments tab. A catalog scan
+  attaches a file to the run that declares it (its own JSON payload, a
+  same-stem JSON sidecar, or a run directory named by a declared run id).
 
 The `ALGOTRADER_` environment prefix is a leftover from an earlier name. It is
 what the code reads today; it is not the product name.
@@ -348,21 +351,19 @@ ReEquity/
     |   |-- tabs_ui.py           # Dashboard and Watch layouts
     |   |-- newsroom_ui.py       # Newsroom, including the source checklist
     |   |-- auto_lab_ui.py       # AI Auto Lab
-    |   |-- data_library_ui.py   # Data Library
     |   |-- settings_ui.py       # Settings
     |   |-- structured_evidence_preview_ui.py
     |   `-- research_autolab_ui.py
     |-- services/
-    |   |-- ai/                  # AI providers, advisor, Auto Lab orchestrator
+    |   |-- ai/                  # AI providers, advisor, Auto Lab (incl. Theme runs)
     |   |-- research/            # Sources, routing, evidence, briefs
-    |   |-- research_loop/       # Candidate generation and evaluation
     |   |-- replay/              # Range jobs, safety policy, timeframe routing
     |   |-- market_data/         # Provider factory, IBKR and CSV providers
     |   |-- market_calendar/     # Trading-session helpers
     |   |-- data_catalog/        # Artifact scanning, catalog, preview, ingestion
     |   |-- database/            # SQLite connection and migrations
     |   |-- quant_schema/        # Typed experiment persistence
-    |   |-- quant_dashboard/     # Dashboard queries, callbacks, UI
+    |   |-- experiments/         # Experiments tab: runs, their artifacts, all artifacts
     |   |-- artifacts/           # Artifact registry and writers
     |   |-- platform_health/     # Startup subsystem health report
     |   |-- config/              # Provider and credential configuration
@@ -400,7 +401,7 @@ parse. It is not a test.
 Two hand-run self-test scripts remain, both developer aids rather than the gate
 (`tests/` is the gate): `Live/services/data_catalog/self_test.py` scans a
 synthetic tree, and `Live/services/data_catalog/data_library_self_test.py`
-builds the Data Library panel against the real catalog read-only. Run them with
+builds the Experiments tab against the real catalog read-only. Run them with
 `cd Live && ../.venv/bin/python -m services.data_catalog.self_test` (or
 `.data_library_self_test`). `tests/test_data_catalog_self_tests_are_safe.py`
 guarantees neither writes to the real catalog. Every other module-local
@@ -421,8 +422,8 @@ and be imported declaratively by `Live/app.py` rather than appended to it.
   candidates are exhausted.
 - Auto Lab runtime grows with symbols, date range, candidate count, rolling
   windows and stress configurations.
-- Research Loop results may be proxy-evaluated rather than engine-evaluated; check
-  `evaluation_source` on the persisted row.
+- Rows stored by the retired Research Loop may be proxy-evaluated; the
+  Experiments tab badges each row's `evaluation_source` as REAL or PROXY.
 - The platform targets equities.
 
 ## Safety and disclaimer
@@ -431,7 +432,7 @@ This project is for education and research. It is not financial, investment or
 trading advice. Historical and simulated performance does not guarantee future
 results.
 
-All strategy, backtest, paper-trading, walk-forward, Auto Lab and Research Loop
+All strategy, backtest, paper-trading, walk-forward and Auto Lab
 output is simulation. The application does not place orders and has no order
 path. Do not connect research-generated signals to real-money execution without
 an independent audit of broker integration, position sizing, risk controls,

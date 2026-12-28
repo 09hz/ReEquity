@@ -1,8 +1,8 @@
 {
  "_totals": {
-  "ruff": 120,
-  "ruff-format": 289,
-  "mypy": 228
+  "ruff": 115,
+  "ruff-format": 267,
+  "mypy": 201
  },
  "ruff": {
   "Live/app.py": {
@@ -84,9 +84,6 @@
   "Live/services/chart_viewport_service.py": {
    "W292": 1
   },
-  "Live/services/data_catalog/data_library_callbacks.py": {
-   "B010": 1
-  },
   "Live/services/data_catalog/data_library_self_test.py": {
    "F401": 1
   },
@@ -135,10 +132,6 @@
   "Live/services/research/trends/callbacks.py": {
    "B905": 1
   },
-  "Live/services/research_loop/orchestrator.py": {
-   "F401": 1,
-   "W292": 1
-  },
   "Live/ui/tabs_ui.py": {
    "F401": 4
   },
@@ -179,12 +172,6 @@
   },
   "tests/test_replay_range_progress.py": {
    "B905": 1
-  },
-  "tests/test_research_loop_real_engine.py": {
-   "W292": 1
-  },
-  "tests/test_research_loop_sizing.py": {
-   "F401": 1
   },
   "tests/test_smoke_boot.py": {
    "F401": 1
@@ -482,9 +469,6 @@
   "Live/services/config/env_loader.py": {
    "unformatted": 1
   },
-  "Live/services/data_catalog/data_library_callbacks.py": {
-   "unformatted": 1
-  },
   "Live/services/data_catalog/data_library_queries.py": {
    "unformatted": 1
   },
@@ -549,12 +533,6 @@
    "unformatted": 1
   },
   "Live/services/platform_health/startup_health.py": {
-   "unformatted": 1
-  },
-  "Live/services/quant_dashboard/queries.py": {
-   "unformatted": 1
-  },
-  "Live/services/quant_dashboard/ui.py": {
    "unformatted": 1
   },
   "Live/services/quant_schema/__init__.py": {
@@ -716,36 +694,6 @@
   "Live/services/research/trends/key_series.py": {
    "unformatted": 1
   },
-  "Live/services/research_loop/adapters.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/backtest_engine_adapter.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/bars_adapter.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/evaluation_pipeline.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/memory_feedback.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/orchestrator.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/scoring.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/strategy_candidate_generator.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/strategy_script_builder.py": {
-   "unformatted": 1
-  },
-  "Live/services/research_loop/ui_callbacks.py": {
-   "unformatted": 1
-  },
   "Live/services/safety/ai_policy.py": {
    "unformatted": 1
   },
@@ -759,9 +707,6 @@
    "unformatted": 1
   },
   "Live/ui/auto_lab_ui.py": {
-   "unformatted": 1
-  },
-  "Live/ui/data_library_ui.py": {
    "unformatted": 1
   },
   "Live/ui/navigation.py": {
@@ -971,12 +916,6 @@
   "tests/test_paper_broker_starting_cash_baseline.py": {
    "unformatted": 1
   },
-  "tests/test_quant_dashboard_and_research_loop_controls.py": {
-   "unformatted": 1
-  },
-  "tests/test_quant_dashboard_read_path_does_not_create_database.py": {
-   "unformatted": 1
-  },
   "tests/test_quant_schema_producers.py": {
    "unformatted": 1
   },
@@ -990,24 +929,6 @@
    "unformatted": 1
   },
   "tests/test_research_fetch_failures.py": {
-   "unformatted": 1
-  },
-  "tests/test_research_loop_bars_adapter.py": {
-   "unformatted": 1
-  },
-  "tests/test_research_loop_open_position.py": {
-   "unformatted": 1
-  },
-  "tests/test_research_loop_persistence.py": {
-   "unformatted": 1
-  },
-  "tests/test_research_loop_real_engine.py": {
-   "unformatted": 1
-  },
-  "tests/test_research_loop_sizing.py": {
-   "unformatted": 1
-  },
-  "tests/test_research_loop_two_stage.py": {
    "unformatted": 1
   },
   "tests/test_risk_guard_notional_cap.py": {
@@ -1187,9 +1108,6 @@
    "arg-type": 1,
    "assignment": 3
   },
-  "Live/services/quant_dashboard/queries.py": {
-   "var-annotated": 1
-  },
   "Live/services/quant_schema/promote_artifacts.py": {
    "arg-type": 2,
    "attr-defined": 3,
@@ -1232,16 +1150,6 @@
   "Live/services/research/trends/key_series.py": {
    "arg-type": 14
   },
-  "Live/services/research_loop/backtest_engine_adapter.py": {
-   "assignment": 6,
-   "attr-defined": 2
-  },
-  "Live/services/research_loop/orchestrator.py": {
-   "call-arg": 6
-  },
-  "Live/services/research_loop/strategy_candidate_generator.py": {
-   "arg-type": 4
-  },
   "tests/test_app_main_guard_is_last.py": {
    "arg-type": 1
   },
@@ -1259,12 +1167,6 @@
   },
   "tests/test_replay_range_progress.py": {
    "method-assign": 1
-  },
-  "tests/test_research_loop_open_position.py": {
-   "arg-type": 3
-  },
-  "tests/test_research_loop_sizing.py": {
-   "arg-type": 5
   },
   "tests/test_series_ordering_and_cache.py": {
    "arg-type": 2,

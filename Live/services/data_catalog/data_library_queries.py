@@ -42,7 +42,7 @@ def read_catalog(live_root: Path | None = None) -> DataCatalogStore:
     """The catalog for READING. Every query below uses this, never ensure_catalog.
 
     A read must not change the file: the catalog may be absent, zero bytes, or
-    hold only the Research Loop's quant tables, and opening it as a writer
+    hold only the quant-schema tables an Auto Lab Theme run wrote, and opening it as a writer
     would create it, or add the catalog schema and switch it to WAL
     (bd ReEquity-ixx). Each query checks ``tables()`` and treats a missing
     table as empty.
@@ -91,13 +91,25 @@ def _filter_options(types: list[str], exts: list[str]) -> dict[str, list[dict[st
     }
 
 
+#: "All artifacts" run filter values (bd ReEquity-3d0.6). "" lists everything.
+RUN_FILTER_UNATTACHED = "unattached"
+RUN_FILTER_ATTACHED = "attached"
+
+
 def query_artifacts(
     live_root: Path | None = None,
     artifact_type: str = "",
     extension: str = "",
     search: str = "",
     limit: int = 100,
+    run_filter: str = "",
 ) -> list[dict[str, Any]]:
+    """Catalog rows for the All artifacts view, newest first.
+
+    ``run_filter`` narrows to files not tied to any run (``"unattached"``) -
+    orphans and files written outside a run - or to files that are
+    (``"attached"``); anything else lists both.
+    """
     store = read_catalog(live_root)
     if "data_artifacts" not in store.tables():
         return []
@@ -111,6 +123,11 @@ def query_artifacts(
     if extension:
         clauses.append("extension = ?")
         values.append(str(extension).lower().lstrip("."))
+
+    if run_filter == RUN_FILTER_UNATTACHED:
+        clauses.append("COALESCE(run_id, '') = ''")
+    elif run_filter == RUN_FILTER_ATTACHED:
+        clauses.append("COALESCE(run_id, '') != ''")
 
     search = str(search or "").strip()
     if search:
@@ -140,6 +157,58 @@ def query_artifacts(
     return [_row_to_artifact(row) for row in rows]
 
 
+def query_run_artifacts(
+    store: DataCatalogStore,
+    run_ids: list[str] | set[str] | tuple[str, ...],
+    artifact_ids: list[str] | set[str] | tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """The catalog rows that belong to one run: the Experiments detail pane.
+
+    ``run_ids`` are the run's own ids (its experiment_id); ``artifact_ids`` are
+    the ids its typed quant rows recorded. A row belongs to the run when
+
+    * its artifact_id is one the run recorded, or
+    * its run_id is one of the run's ids, or
+    * its run_id is the run id *declared by* a row matched above - one hop.
+
+    The hop is what joins a capture to its runner's files: a Universe run's
+    managed capture document is recorded by artifact_id and declares
+    ``universe_run_id``; the run directory's results and reports declare (or
+    inherit, see ``scanner.attach_inferred_run_ids``) that same id. Every link
+    is a declared id, never a name match or a guess (bd ReEquity-3d0.6).
+
+    Read-only, like every query here; a catalog with no data_artifacts table
+    reads as no artifacts.
+    """
+    wanted_runs = {str(item).strip() for item in run_ids if str(item or "").strip()}
+    wanted_ids = {str(item).strip() for item in artifact_ids if str(item or "").strip()}
+    if not (wanted_runs or wanted_ids) or "data_artifacts" not in store.tables():
+        return []
+
+    def select(column: str, values: set[str]) -> list[sqlite3.Row]:
+        if not values:
+            return []
+        marks = ",".join("?" for _ in values)
+        with store.session() as conn:
+            return conn.execute(
+                f"SELECT * FROM data_artifacts WHERE artifact_type != 'catalog_internal' "
+                f"AND {column} IN ({marks})",
+                sorted(values),
+            ).fetchall()
+
+    found: dict[str, sqlite3.Row] = {}
+    for row in select("artifact_id", wanted_ids) + select("run_id", wanted_runs):
+        found[row["artifact_id"]] = row
+    declared = {str(row["run_id"] or "").strip() for row in found.values()} - {""} - wanted_runs
+    for row in select("run_id", declared):
+        found[row["artifact_id"]] = row
+
+    artifacts = [_row_to_artifact(row) for row in found.values()]
+    artifacts.sort(key=lambda item: str(item.get("file_name") or ""))
+    artifacts.sort(key=lambda item: str(item.get("modified_at") or ""), reverse=True)
+    return artifacts
+
+
 def artifact_dropdown_options(artifacts: list[dict[str, Any]]) -> list[dict[str, str]]:
     options = []
     for item in artifacts:
@@ -156,17 +225,17 @@ def _markdown_table(rows: list[dict[str, Any]]) -> str:
     if not rows:
         return "No artifacts found."
     lines = [
-        "| Type | File | Ext | Size | Symbol | Theme |",
-        "|---|---|---:|---:|---|---|",
+        "| Type | File | Ext | Size | Symbol | Theme | Run |",
+        "|---|---|---:|---:|---|---|---|",
     ]
     for item in rows[:50]:
         lines.append(
             f"| `{item.get('artifact_type', '')}` | `{item.get('file_name', '')}` | "
             f"`{item.get('extension', '')}` | {int(item.get('size_bytes') or 0)} | "
-            f"`{item.get('symbol', '')}` | `{item.get('theme', '')}` |"
+            f"`{item.get('symbol', '')}` | `{item.get('theme', '')}` | `{item.get('run_id') or ''}` |"
         )
     if len(rows) > 50:
-        lines.append(f"| ... | {len(rows) - 50} more rows not shown in table preview |  |  |  |  |")
+        lines.append(f"| ... | {len(rows) - 50} more rows not shown in table preview |  |  |  |  |  |")
     return "\n".join(lines)
 
 
@@ -313,8 +382,9 @@ def load_catalog_view(
     extension: str = "",
     search: str = "",
     limit: int = 100,
+    run_filter: str = "",
 ) -> dict[str, Any]:
-    """Read the catalog for the Data Library. Never scans.
+    """Read the catalog for the Experiments tab's All artifacts view. Never scans.
 
     This was ``refresh_or_scan_catalog(do_scan=...)``. The scanning half is
     gone, not bypassed (bd ReEquity-5ut.7): with ``do_scan=True`` the whole walk
@@ -332,6 +402,7 @@ def load_catalog_view(
         extension=extension,
         search=search,
         limit=limit,
+        run_filter=run_filter,
     )
     options = artifact_dropdown_options(artifacts)
     filters = get_catalog_filter_options(live_root)

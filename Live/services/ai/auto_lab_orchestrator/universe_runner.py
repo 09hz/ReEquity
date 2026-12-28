@@ -586,6 +586,11 @@ def _run_universe_cli() -> int:
         payload=payload,
         reason="universe run completed via universe_runner.main()",
         source="auto_lab_orchestrator.universe_runner",
+        # The runner's own id becomes the experiment id, and the capture lands
+        # in the live root this run wrote to, so the experiment row and the
+        # run directory's files join in the Experiments tab (bd ReEquity-3d0.6).
+        run_id=universe_run_id,
+        repo_root=live_root.parent,
         extra={
             "universe_run_id": universe_run_id,
             "symbols_requested": len(symbols),

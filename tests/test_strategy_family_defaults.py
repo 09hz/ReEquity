@@ -1,7 +1,7 @@
 """A strategy family's shipped parameters must be able to trade.
 
 bd ReEquity-7ti.7. A family whose defaults can never open a position is recorded
-by the Research Loop as rejected for too few trades, which reads as "tested and
+by a Theme run as rejected for too few trades, which reads as "tested and
 did not work" when the strategy was never expressible.
 """
 from __future__ import annotations
@@ -12,12 +12,9 @@ import pandas as pd
 import pytest
 
 from core.StrategyEngine import StrategyEngine
-from services.research_loop.models import ResearchLoopConfig, StrategyCandidate
-from services.research_loop.strategy_candidate_generator import (
-    FAMILIES,
-    generate_strategy_candidates,
-)
-from services.research_loop.strategy_script_builder import build_strategy_script
+from services.ai.auto_lab_orchestrator.models import StrategyCandidate
+from services.ai.auto_lab_orchestrator.theme_candidates import FAMILIES, generate_theme_candidates
+from services.ai.auto_lab_orchestrator.theme_scripts import build_strategy_script
 
 #: Families with no script at all, by design. A new family must either trade or
 #: be added here deliberately.
@@ -51,11 +48,9 @@ def _random_walk(seed: int, count: int = 300) -> pd.DataFrame:
 def _sides(family: str, parameters: dict, frame: pd.DataFrame) -> list[str]:
     candidate = StrategyCandidate(
         candidate_id=f"test_{family}",
-        strategy_name=family,
-        strategy_family=family,
-        hypothesis="",
+        name=family,
+        family=family,
         symbols=["AMD"],
-        timeframe="1d",
         parameters=dict(parameters),
     )
     built = build_strategy_script(candidate, bar_count=len(frame))
@@ -83,10 +78,11 @@ def test_shipped_base_parameters_buy_and_sell(spec):
 def _emitted_candidates() -> list[StrategyCandidate]:
     candidates = []
     for seed in range(5):
-        config = ResearchLoopConfig(
-            symbols=["AMD"], max_candidates=len(FAMILIES) * 10, seed=f"seed-{seed}"
+        candidates.extend(
+            generate_theme_candidates(
+                theme="test", symbols=["AMD"], max_candidates=len(FAMILIES) * 10, seed=f"seed-{seed}"
+            )
         )
-        candidates.extend(generate_strategy_candidates(config))
     return candidates
 
 
@@ -108,7 +104,7 @@ def test_every_mean_reversion_variant_buys_and_sells(walk_seed):
     variants = {
         c.parameters["rsi_entry"]: c.parameters
         for c in _emitted_candidates()
-        if c.strategy_family == "mean_reversion_guarded"
+        if c.family == "mean_reversion_guarded"
     }
 
     assert len(variants) == 5, f"expected all five shifts, got {sorted(variants)}"

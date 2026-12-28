@@ -41,10 +41,8 @@ pytestmark = pytest.mark.smoke
 # so a fixed entry cannot linger and excuse a later regression.
 LAYOUT_IDS_WITHOUT_CALLBACKS: frozenset[str] = frozenset(
     {
-        "data-library-root",
         "replay-range-job-panel",
         "research-analyst-panel",
-        "research-loop-controls-panel",
         "settings-tab",
         "strategy-lab-inner-tabs",
     }
