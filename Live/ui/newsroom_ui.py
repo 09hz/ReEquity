@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 from dash import dcc, html
 from services.research.sources import all_sources, default_selected_sources, selector_options
-from ui.research_autolab_ui import build_research_autolab_panel
+from ui.macro_overlay_ui import build_macro_overlay_panel
 
 
 def _load_source_cards() -> list[Any]:
@@ -180,8 +180,8 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                 ],
             ),
             html.Div(
-                className="newsroom-panel newsroom-autolab-panel",
-                children=[build_research_autolab_panel()],
+                className="newsroom-panel newsroom-macro-overlay-panel",
+                children=[build_macro_overlay_panel()],
             ),
             html.Div(className="newsroom-panel", children=[html.Div("Trusted Source Registry", className="newsroom-panel-title"), html.Div(_load_source_cards(), className="newsroom-source-grid")]),
         ],
@@ -192,13 +192,13 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
 # It monkey-patched every build/layout/tab/page/render/newsroom callable in this
 # module's globals() at import time, passing each return value through a cleaner
 # that deleted any component whose id or className contained "autolab" - and any
-# short text node mentioning "auto lab". That stripped the Research Autolab panel
+# short text node mentioning "auto lab". That stripped the Macro Overlay panel
 # from the rendered tree while its 12 callbacks stayed registered, producing a
 # fully-wired dead feature, and it was a landmine for any future component or
 # help string using those words.
 #
 # The owner's decision was to RESTORE the panel, so the block is gone and
-# build_research_autolab_panel() renders normally from its declaration above.
+# build_macro_overlay_panel() renders normally from its declaration above.
 # See bd ReEquity-0ih.8. Do not reintroduce import-time layout rewriting:
 # AGENTS.md rule 1 (no appended wiring blocks) and rule 6 (two mechanisms is a
 # bug) both forbid it. To hide a panel, delete the lines that add it.

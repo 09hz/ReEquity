@@ -8,22 +8,24 @@ from typing import Any
 
 from dash import Input, Output, State, html, no_update
 
-from services.ai.research_autolab.csv_runner import run_backtest_request_from_csv
-from services.ai.research_autolab.planner import build_backtest_requests, build_hypotheses_from_fred_manifest
-from services.ai.research_autolab.reporter import write_report_bundle
-from services.ai.research_autolab.sim_guard import (
+from services.research.macro_overlay.csv_runner import run_backtest_request_from_csv
+from services.research.macro_overlay.planner import build_backtest_requests, build_hypotheses_from_fred_manifest
+from services.research.macro_overlay.reporter import write_report_bundle
+from services.research.macro_overlay.sim_guard import (
     assert_safe_output_path,
     assert_simulation_only,
     safety_banner,
 )
 
 
-def _autolab_run_timestamp() -> str:
+def _run_timestamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _ensure_autolab_output_dirs(live_root: Path) -> dict[str, Path]:
+def _ensure_output_dirs(live_root: Path) -> dict[str, Path]:
     base = live_root / "data"
+    # These on-disk directories keep their historical "autolab_" names on purpose:
+    # the owner has data under them, and renaming them would orphan it (bd ReEquity-1lg).
     dirs = {
         "results": base / "autolab_results",
         "comparison": base / "autolab_comparison",
@@ -41,7 +43,7 @@ def _split_csv(value: str) -> list[str]:
 
 
 def _live_root() -> Path:
-    # ui_callbacks.py lives at Live/services/ai/research_autolab/ui_callbacks.py.
+    # ui_callbacks.py lives at Live/services/research/macro_overlay/ui_callbacks.py.
     # parents[3] is the Live directory.
     return Path(__file__).resolve().parents[3]
 
@@ -90,7 +92,7 @@ def _run_suite(
     require_macro_filters: bool,
 ) -> dict[str, Any]:
     hypotheses = build_hypotheses_from_fred_manifest(
-        question="newsroom research autolab",
+        question="newsroom macro overlay",
         series_ids=series_ids,
         evidence_items=[],
         symbols=symbols,
@@ -206,7 +208,7 @@ def _build_table(rows: list[dict[str, Any]]) -> Any:
             )
         )
 
-    return html.Table([html.Thead(header), html.Tbody(body)], className="research-autolab-table")
+    return html.Table([html.Thead(header), html.Tbody(body)], className="macro-overlay-table")
 
 
 def _summary_md(rows: list[dict[str, Any]], *, baseline: dict[str, Any], macro: dict[str, Any]) -> str:
@@ -268,16 +270,16 @@ def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
 
 
 def _artifact_links(paths: list[Path]) -> Any:
-    children = [html.Span("Artifacts: ", className="research-autolab-artifact-label")]
+    children = [html.Span("Artifacts: ", className="macro-overlay-artifact-label")]
     for idx, path in enumerate(paths):
         if idx:
             children.append(html.Span(" | "))
         children.append(html.Code(str(path.name)))
-    return html.Div(children, className="research-autolab-artifact-list")
+    return html.Div(children, className="macro-overlay-artifact-list")
 
 
 def _refresh_fred_macro(series_ids: list[str], macro_dir: Path) -> tuple[int, dict[str, str]]:
-    from services.ai.research_autolab.download_fred_macro import download_fred_graph_csv, write_csv
+    from services.research.macro_overlay.download_fred_macro import download_fred_graph_csv, write_csv
 
     macro_dir.mkdir(parents=True, exist_ok=True)
     failures: dict[str, str] = {}
@@ -294,33 +296,35 @@ def _refresh_fred_macro(series_ids: list[str], macro_dir: Path) -> tuple[int, di
     return ok, failures
 
 
-def register_research_autolab_callbacks(app) -> None:
+def register_macro_overlay_callbacks(app) -> None:
     @app.callback(
-        Output("autolab-status", "children"),
-        Output("autolab-artifacts", "children"),
-        Output("autolab-top-table", "children"),
-        Output("autolab-summary", "children"),
-        Output("autolab-last-results", "data"),
-        Input("autolab-refresh-macro", "n_clicks"),
-        Input("autolab-run-comparison", "n_clicks"),
-        Input("autolab-clear", "n_clicks"),
-        State("autolab-bars-dir", "value"),
-        State("autolab-macro-dir", "value"),
-        State("autolab-symbols", "value"),
-        State("autolab-series-ids", "value"),
+        Output("macro-overlay-status", "children"),
+        Output("macro-overlay-artifacts", "children"),
+        Output("macro-overlay-top-table", "children"),
+        Output("macro-overlay-summary", "children"),
+        Output("macro-overlay-last-results", "data"),
+        Input("macro-overlay-refresh-macro", "n_clicks"),
+        Input("macro-overlay-run-comparison", "n_clicks"),
+        Input("macro-overlay-clear", "n_clicks"),
+        State("macro-overlay-bars-dir", "value"),
+        State("macro-overlay-macro-dir", "value"),
+        State("macro-overlay-symbols", "value"),
+        State("macro-overlay-series-ids", "value"),
         prevent_initial_call=True,
     )
-    def _run_autolab(refresh_clicks, run_clicks, clear_clicks, bars_dir_value, macro_dir_value, symbols_value, series_ids_value):
+    def _run_macro_overlay(refresh_clicks, run_clicks, clear_clicks, bars_dir_value, macro_dir_value, symbols_value, series_ids_value):
         from dash import callback_context
 
         trigger = (callback_context.triggered or [{}])[0].get("prop_id", "")
 
-        if trigger.startswith("autolab-clear"):
+        if trigger.startswith("macro-overlay-clear"):
             return "Cleared.", "", "", "", None
 
         try:
             assert_simulation_only()
 
+            # Default data paths keep their historical "autolab_" names on purpose
+            # (see _ensure_output_dirs): the owner has data there.
             bars_dir = _resolve_live_path(bars_dir_value, default="data/autolab_bars")
             macro_dir = _resolve_live_path(macro_dir_value, default="data/autolab_macro")
             out_dir = _live_root()
@@ -330,7 +334,7 @@ def register_research_autolab_callbacks(app) -> None:
             if not series_ids:
                 raise RuntimeError("Enter at least one FRED series ID.")
 
-            if trigger.startswith("autolab-refresh-macro"):
+            if trigger.startswith("macro-overlay-refresh-macro"):
                 ok, failures = _refresh_fred_macro(series_ids, macro_dir)
                 status = f"{safety_banner()} Refreshed {ok}/{len(series_ids)} FRED macro CSVs into {macro_dir}."
                 if failures:
@@ -375,8 +379,8 @@ def register_research_autolab_callbacks(app) -> None:
                 "comparison": rows,
             }
 
-            run_stamp = _autolab_run_timestamp()
-            output_dirs = _ensure_autolab_output_dirs(out_dir)
+            run_stamp = _run_timestamp()
+            output_dirs = _ensure_output_dirs(out_dir)
 
             results_path = output_dirs["results"] / f"autolab_results_{run_stamp}.json"
             json_path = output_dirs["comparison"] / f"autolab_ui_overlay_comparison_{run_stamp}.json"
@@ -418,4 +422,4 @@ def register_research_autolab_callbacks(app) -> None:
             )
 
         except Exception as exc:
-            return f"Research Autolab failed safely: {exc}", "", "", "", None
+            return f"Macro Overlay failed safely: {exc}", "", "", "", None

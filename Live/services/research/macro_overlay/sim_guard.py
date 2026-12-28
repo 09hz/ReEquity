@@ -19,8 +19,8 @@ def simulation_only_enabled() -> bool:
 def assert_simulation_only() -> None:
     if not simulation_only_enabled():
         raise SimulationSafetyError(
-            f"{SIMULATION_ONLY_ENV}=0 disables the Research Autolab safety guard. "
-            "Refusing to continue. Research Autolab must remain simulation-only."
+            f"{SIMULATION_ONLY_ENV}=0 disables the Macro Overlay safety guard. "
+            "Refusing to continue. Macro Overlay must remain simulation-only."
         )
 
 
@@ -40,26 +40,26 @@ def assert_safe_output_path(path: str | Path | None) -> None:
     )
 
     if any(fragment in lowered for fragment in trading_state_fragments):
-        raise SimulationSafetyError(f"Refusing to write autolab output into trading state path: {p}")
+        raise SimulationSafetyError(f"Refusing to write Macro Overlay output into trading state path: {p}")
 
     if p.name.lower() in {"orders.csv", "fills.csv", "positions.csv"}:
-        raise SimulationSafetyError(f"Refusing to write autolab output to trading-state file: {p}")
+        raise SimulationSafetyError(f"Refusing to write Macro Overlay output to trading-state file: {p}")
 
 
 def assert_no_broker_modules_loaded() -> None:
     # Dash app.py may already import RealTimeIB, PaperBroker, and paper services
-    # for other tabs before Research Autolab callbacks run.
+    # for other tabs before Macro Overlay callbacks run.
     #
     # Do not fail only because those modules are present in sys.modules. The real
-    # Autolab safety boundary is enforced by:
+    # Macro Overlay safety boundary is enforced by:
     # - simulation-only environment guard
     # - local CSV/FRED inputs only
-    # - no broker/order API calls in research_autolab modules
+    # - no broker/order API calls in macro_overlay modules
     # - output-path blocking for orders/fills/positions files
     return None
 
 def safety_banner() -> str:
     return (
-        "Research Autolab safety mode: simulation-only, advisory-only, "
+        "Macro Overlay safety mode: simulation-only, advisory-only, "
         "no broker access, no order placement."
     )

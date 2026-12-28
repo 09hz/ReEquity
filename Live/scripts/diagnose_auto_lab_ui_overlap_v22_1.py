@@ -190,14 +190,14 @@ def build_diagnostic(repo_root: Path) -> dict[str, Any]:
     callbacks_py = live_root / "callbacks.py"
     ui_dir = live_root / "ui"
     assets_dir = live_root / "assets"
-    old_ui = ui_dir / "research_autolab_ui.py"
-    old_service = live_root / "services" / "ai" / "research_autolab"
+    macro_overlay_ui = ui_dir / "macro_overlay_ui.py"
+    macro_overlay_pkg = live_root / "services" / "research" / "macro_overlay"
     new_pkg = live_root / "services" / "ai" / "auto_lab_orchestrator"
 
     key_files = [
         app_py,
         callbacks_py,
-        old_ui,
+        macro_overlay_ui,
         new_pkg / "auto_lab_ui_launcher.py",
         new_pkg / "ui_report_loader.py",
         new_pkg / "universe_runner.py",
@@ -235,7 +235,7 @@ def build_diagnostic(repo_root: Path) -> dict[str, Any]:
         recs.append("BLOCKER: Live/app.py not found.")
     if not callbacks_py.exists():
         recs.append("NOTE: Live/callbacks.py not found; callbacks may be registered elsewhere.")
-    if old_ui.exists() or old_service.exists():
+    if macro_overlay_ui.exists() or macro_overlay_pkg.exists():
         recs.append("Do not delete old Research Auto Lab yet. Hide/deprecate first because references may still exist.")
     if not (new_pkg / "universe_runner.py").exists():
         recs.append("BLOCKER: v21.5 universe_runner.py missing.")
@@ -259,10 +259,10 @@ def build_diagnostic(repo_root: Path) -> dict[str, Any]:
         "directories": {
             "ui_dir": file_info(ui_dir, repo_root),
             "assets_dir": file_info(assets_dir, repo_root),
-            "old_research_autolab_service": file_info(old_service, repo_root),
+            "macro_overlay_service": file_info(macro_overlay_pkg, repo_root),
             "new_auto_lab_orchestrator": file_info(new_pkg, repo_root),
         },
-        "old_research_autolab_files": [file_info(p, repo_root) for p in discover_python_files(old_service)],
+        "macro_overlay_files": [file_info(p, repo_root) for p in discover_python_files(macro_overlay_pkg)],
         "new_auto_lab_files": [file_info(p, repo_root) for p in discover_python_files(new_pkg)],
         "css_files": [file_info(p, repo_root) for p in css_files],
         "tab_matches": tab_matches[:500],
@@ -329,7 +329,7 @@ def render_markdown(diag: dict[str, Any]) -> str:
         lines.append(f"| {item.get('path')} | {item.get('size')} |")
 
     lines += ["", "## Old Research Auto Lab files", "", "| Path | Exists | Size |", "|---|---|---:|"]
-    for item in diag.get("old_research_autolab_files", []):
+    for item in diag.get("macro_overlay_files", []):
         lines.append(f"| {item.get('path')} | {item.get('exists')} | {item.get('size')} |")
 
     lines += ["", "## New Auto Lab files", "", "| Path | Exists | Size |", "|---|---|---:|"]
@@ -391,7 +391,7 @@ def main() -> int:
     print(f"- auto_lab_import_matches: {len(diag.get('auto_lab_import_matches', []))}")
     print(f"- relevant_callback_matches: {len(diag.get('relevant_callback_matches', []))}")
     print(f"- css_files: {len(diag.get('css_files', []))}")
-    print(f"- old_research_autolab_files: {len(diag.get('old_research_autolab_files', []))}")
+    print(f"- macro_overlay_files: {len(diag.get('macro_overlay_files', []))}")
     print(f"- new_auto_lab_files: {len(diag.get('new_auto_lab_files', []))}")
 
     if args.print_json:
