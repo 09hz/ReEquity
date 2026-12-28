@@ -264,8 +264,8 @@ class TestStylesheet:
             ".main-tab",
             ".main-tab-selected",
             '[role="tab"]',
-            ".quant-native-page",
-            ".quant-native-controls",
+            ".experiments-page",
+            ".experiments-controls",
             ".autolab-theme-table",
             ".autolab-theme-blocking-warning",
         ]

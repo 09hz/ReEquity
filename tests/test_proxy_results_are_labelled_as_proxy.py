@@ -172,7 +172,7 @@ def _badge_classes(row: html.Tr) -> list[str]:
     return [
         node.className
         for node in _walk(row)
-        if isinstance(node, html.Span) and "quant-native-eval-badge" in (node.className or "")
+        if isinstance(node, html.Span) and "experiments-eval-badge" in (node.className or "")
     ]
 
 
@@ -198,9 +198,9 @@ def test_proxy_and_real_rows_render_distinguishably(runs, kind):
     proxy_row = _row_for(card, "Run", "cand_proxy")
     real_row = _row_for(card, "Run", "cand_real")
 
-    assert _badge_classes(proxy_row) == ["quant-native-eval-badge quant-native-eval-proxy"]
-    assert _badge_classes(real_row) == ["quant-native-eval-badge quant-native-eval-real"]
-    assert proxy_row.className == "quant-native-row-proxy"
+    assert _badge_classes(proxy_row) == ["experiments-eval-badge experiments-eval-proxy"]
+    assert _badge_classes(real_row) == ["experiments-eval-badge experiments-eval-real"]
+    assert proxy_row.className == "experiments-row-proxy"
     assert not real_row.className
 
     proxy_text = [n.children for n in _walk(proxy_row) if isinstance(n, html.Span)]
@@ -222,5 +222,5 @@ def test_theme_run_report_badges_a_not_backtested_candidate_apart_from_a_real_on
         )
     )
 
-    assert _badge_classes(real_row) == ["quant-native-eval-badge quant-native-eval-real"]
-    assert _badge_classes(untested_row) == ["quant-native-eval-badge quant-native-eval-other"]
+    assert _badge_classes(real_row) == ["experiments-eval-badge experiments-eval-real"]
+    assert _badge_classes(untested_row) == ["experiments-eval-badge experiments-eval-other"]

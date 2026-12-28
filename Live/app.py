@@ -396,7 +396,8 @@ with STARTUP_HEALTH.guard("EXPERIMENTS"):
 # The "RESEARCH LOOP CONTROLS" registration was DELETED (bd ReEquity-3d0.7):
 # the Research Loop was folded into Auto Lab as its Theme run mode, whose
 # callback registers inside "AI AUTO LAB" above. Its cross-feature write to
-# quant-dashboard-native-refresh went with it.
+# the old Quant Dashboard refresh control went with it; that control no longer
+# exists (bd ReEquity-zna.10).
 
 with STARTUP_HEALTH.guard("SOURCE HEALTH"):
     from services.research.source_health_callbacks import register_source_health_callbacks

@@ -152,7 +152,7 @@ def render_evaluation_source(value: Any) -> Any:
     return html.Span(
         f"{label} · {text}",
         title=text,
-        className=f"quant-native-eval-badge quant-native-eval-{kind}",
+        className=f"experiments-eval-badge experiments-eval-{kind}",
     )
 
 
@@ -189,17 +189,17 @@ def render_status(payload_data: Mapping[str, Any]) -> Any:
     """Status card: PASS/WARN/FAIL pill, storage backend, message, repo, errors."""
     status = str(payload_data.get("status", "UNKNOWN"))
     class_name = (
-        "quant-native-status-pass"
+        "experiments-status-pass"
         if status == "PASS"
-        else "quant-native-status-warn"
+        else "experiments-status-warn"
         if status == "WARN"
-        else "quant-native-status-fail"
+        else "experiments-status-fail"
     )
     children: list[Any] = [
         html.Div(f"Status: {status}", className=class_name),
         html.Div(f"Backend: {payload_data.get('backend', '')}"),
         html.Div(str(payload_data.get("message", ""))),
-        html.Div(f"Repo: {payload_data.get('repo_root', '')}", className="quant-native-muted"),
+        html.Div(f"Repo: {payload_data.get('repo_root', '')}", className="experiments-muted"),
     ]
     errors = payload_data.get("errors") or []
     if errors:
@@ -211,14 +211,14 @@ def render_status(payload_data: Mapping[str, Any]) -> Any:
                 ]
             )
         )
-    return html.Div(children=children, className="quant-native-card")
+    return html.Div(children=children, className="experiments-card")
 
 
 def render_counts(counts: Mapping[str, Any] | None) -> Any:
     """Tile grid of row counts; ``-1`` reads "not created", not 0 (bd ReEquity-e9s.1)."""
     counts = counts or {}
     if not counts:
-        return html.Div("No experiment table counts available yet.", className="quant-native-muted")
+        return html.Div("No experiment table counts available yet.", className="experiments-muted")
     tiles = []
     for table, value in counts.items():
         try:
@@ -226,21 +226,21 @@ def render_counts(counts: Mapping[str, Any] | None) -> Any:
         except (TypeError, ValueError):
             missing = False
         display = "not created" if missing else str(value)
-        value_class = "quant-native-count-value"
+        value_class = "experiments-count-value"
         if missing:
-            value_class += " quant-native-count-missing"
+            value_class += " experiments-count-missing"
         tiles.append(
             html.Div(
-                className="quant-native-count-tile",
+                className="experiments-count-tile",
                 children=[
                     html.Div(
-                        str(table).replace("_", " ").title(), className="quant-native-count-label"
+                        str(table).replace("_", " ").title(), className="experiments-count-label"
                     ),
                     html.Div(display, className=value_class),
                 ],
             )
         )
-    return html.Div(className="quant-native-count-grid", children=tiles)
+    return html.Div(className="experiments-count-grid", children=tiles)
 
 
 # ---------------------------------------------------------------------------
@@ -273,7 +273,7 @@ def render_run_table(runs: Sequence[Mapping[str, Any]] | None) -> Any:
     """The master list. Proxy-scored rows are badged and edge-marked."""
     runs = list(runs or [])
     if not runs:
-        return html.Div("No runs match these filters.", className="quant-native-muted")
+        return html.Div("No runs match these filters.", className="experiments-muted")
     columns = [
         (key, title)
         for key, title in RUN_TABLE_COLUMNS
@@ -282,9 +282,9 @@ def render_run_table(runs: Sequence[Mapping[str, Any]] | None) -> Any:
         if key != "evaluation_source" or any(run.get(key) for run in runs)
     ]
     return html.Div(
-        className="quant-native-table-card experiments-run-table",
+        className="experiments-table-card experiments-run-table",
         children=html.Table(
-            className="quant-native-table",
+            className="experiments-table",
             children=[
                 html.Thead(html.Tr([html.Th(title) for _, title in columns])),
                 html.Tbody(
@@ -299,7 +299,7 @@ def render_run_table(runs: Sequence[Mapping[str, Any]] | None) -> Any:
                                 for key, _ in columns
                             ],
                             className=(
-                                "quant-native-row-proxy"
+                                "experiments-row-proxy"
                                 if is_proxy_evaluation_source(run.get("evaluation_source"))
                                 else None
                             ),
@@ -320,7 +320,7 @@ def _field_table(fields: Mapping[str, Any]) -> Any:
         cell = render_evaluation_source(value) if key == "evaluation_source" else format_cell(value)
         rows.append(html.Tr([html.Th(str(key)), html.Td(cell)]))
     return html.Table(
-        className="quant-native-table experiments-field-table", children=html.Tbody(rows)
+        className="experiments-table experiments-field-table", children=html.Tbody(rows)
     )
 
 
@@ -330,8 +330,8 @@ def render_run_detail(detail: Mapping[str, Any] | None) -> Any:
     if not detail.get("found"):
         errors = detail.get("errors") or []
         return html.Div(
-            [html.Div(NO_RUN_SELECTED, className="quant-native-muted")]
-            + [html.Div(str(item), className="quant-native-muted") for item in errors[:5]]
+            [html.Div(NO_RUN_SELECTED, className="experiments-muted")]
+            + [html.Div(str(item), className="experiments-muted") for item in errors[:5]]
         )
     kind = RUN_KINDS.get(str(detail.get("kind")))
     artifacts = detail.get("artifacts") or []
@@ -340,7 +340,7 @@ def render_run_detail(detail: Mapping[str, Any] | None) -> Any:
         html.Div(
             f"Run (experiment): {detail.get('experiment_id') or 'none recorded'} · "
             f"{len(artifacts)} artifact(s) attached",
-            className="quant-native-muted",
+            className="experiments-muted",
         ),
         _field_table(detail.get("row") or {}),
     ]
@@ -377,7 +377,7 @@ def render_run_detail(detail: Mapping[str, Any] | None) -> Any:
             html.Div(
                 "No catalogued artifact is attached to this run. If the run is new, "
                 "use Rescan Live/data under All artifacts.",
-                className="quant-native-muted",
+                className="experiments-muted",
             )
         )
     return html.Div(children)
@@ -669,10 +669,10 @@ def build_all_artifacts_view() -> Any:
 def build_experiments_layout() -> Any:
     """The Experiments tab body. Builds without a database and writes nothing."""
     return html.Div(
-        className="quant-native-page experiments-page",
+        className="experiments-page",
         children=[
             html.Div(
-                className="quant-native-header",
+                className="experiments-header",
                 children=[
                     html.Div(
                         [
@@ -680,12 +680,12 @@ def build_experiments_layout() -> Any:
                             html.Div(
                                 "Research runs and the files they produced. Read-only; "
                                 "research/simulation only.",
-                                className="quant-native-muted",
+                                className="experiments-muted",
                             ),
                         ]
                     ),
                     html.Div(
-                        "No broker calls. No live orders.", className="quant-native-safety-pill"
+                        "No broker calls. No live orders.", className="experiments-safety-pill"
                     ),
                 ],
             ),

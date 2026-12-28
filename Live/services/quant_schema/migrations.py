@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 
@@ -34,10 +35,23 @@ def _commit(db: Any) -> None:
         db.conn.commit()
 
 
-def _execute(db: Any, sql: str) -> None:
+def _execute(db: Any, sql: str, params: tuple | list | None = None) -> None:
+    cur = _cursor(db)
+    try:
+        if params is None:
+            cur.execute(sql)
+        else:
+            cur.execute(sql, tuple(params))
+    finally:
+        cur.close()
+
+
+def _fetch_dicts(db: Any, sql: str) -> list[dict[str, Any]]:
     cur = _cursor(db)
     try:
         cur.execute(sql)
+        names = [str(column[0]) for column in cur.description or []]
+        return [dict(zip(names, tuple(row), strict=False)) for row in cur.fetchall()]
     finally:
         cur.close()
 
@@ -186,6 +200,15 @@ def _column_names(db: Any, table: str) -> set[str]:
 
 
 def _upgrade_legacy_tables(db: Any) -> None:
+    """Add any column a canonical table is missing. Generic, and still needed.
+
+    This is NOT the experiment_runs shim -- that was
+    ``_backfill_legacy_experiment_runs``, deleted in bd ReEquity-e9s.4 and
+    replaced by the one-time rebuild below. This function is additive and
+    table-agnostic, and it is what carries older catalogs onto later columns
+    (``artifact_id`` on ``strategy_runs`` / ``backtest_runs`` /
+    ``walk_forward_runs`` / ``universe_runs``, bd ReEquity-5ut.11). Keep it.
+    """
     for table, columns in _required_columns().items():
         existing = _column_names(db, table)
         for column, column_type in columns.items():
@@ -195,22 +218,230 @@ def _upgrade_legacy_tables(db: Any) -> None:
             existing.add(column)
 
 
-def _backfill_legacy_experiment_runs(db: Any) -> None:
-    columns = _column_names(db, "experiment_runs")
-    aliases = {
-        "experiment_id": "run_id",
-        "module": "run_type",
-        "finished_at": "completed_at",
-        "config_json": "metadata_json",
-        "created_at": "started_at",
+# ---------------------------------------------------------------------------
+# The one-time experiment_runs rebuild (bd ReEquity-e9s.4)
+#
+# ``services/data_catalog/storage.py`` used to create a DIFFERENT table under
+# the same name in the same SQLite file (``run_id`` PK, ``run_type``, ``symbol``,
+# ``strategy_family``, ``completed_at``, ``metrics_json``, ``metadata_json``).
+# It no longer does (bd ReEquity-5ut.9), but catalogs written before that hold
+# the MERGED physical table: the data_catalog columns with the typed columns
+# ALTERed in on top. quant_schema used to cope by re-running a lossy
+# column-to-column UPDATE backfill on every single migrate -- a second logical
+# model living inside the first, which AGENTS.md rule 6 forbids.
+#
+# The backfill is replaced by the rebuild below: it runs once, converts the
+# merged table into exactly the typed one, and is a no-op on an already-typed
+# table. There is now one logical model.
+# ---------------------------------------------------------------------------
+
+#: Columns only the retired data_catalog table had. Any one of them present in
+#: ``experiment_runs`` means the merged shape, hence a rebuild.
+LEGACY_EXPERIMENT_RUNS_COLUMNS = (
+    "run_id",
+    "run_type",
+    "completed_at",
+    "metrics_json",
+    "metadata_json",
+    "symbol",
+    "strategy_family",
+)
+
+#: legacy column -> typed column, applied only where the typed value is empty.
+#: This is the mapping the deleted backfill used; it is now applied once.
+_LEGACY_EXPERIMENT_RUNS_ALIASES = {
+    "experiment_id": "run_id",
+    "module": "run_type",
+    "finished_at": "completed_at",
+    "config_json": "metadata_json",
+    "created_at": "started_at",
+}
+
+#: Where legacy values with no typed home are parked inside ``config_json``.
+LEGACY_COLUMNS_KEY = "_legacy_columns"
+#: Set in ``config_json`` when the row's ``experiment_id`` had to be invented.
+LEGACY_ID_SOURCE_KEY = "_legacy_experiment_id"
+#: Set in ``config_json`` when the legacy ``config_json`` was not a JSON object.
+LEGACY_CONFIG_KEY = "_legacy_config_json"
+
+_REBUILD_TABLE = "experiment_runs_rebuild"
+_EXPERIMENT_RUNS_INDEX = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_experiment_runs_experiment_id "
+    "ON experiment_runs(experiment_id)"
+)
+
+
+def _experiment_runs_ddl(table: str = "experiment_runs") -> str:
+    """The typed ``experiment_runs`` DDL. Single definition (rule 6).
+
+    ``table`` lets the rebuild build the same shape under a temporary name.
+    """
+    return f"""
+        CREATE TABLE IF NOT EXISTS "{table}" (
+            experiment_id TEXT PRIMARY KEY,
+            module TEXT,
+            experiment_name TEXT,
+            status TEXT,
+            started_at {ts_t},
+            finished_at {ts_t},
+            config_json {json_t},
+            notes TEXT,
+            artifact_id TEXT,
+            created_at {ts_t}
+        )
+        """
+
+
+def _empty(value: Any) -> bool:
+    return value is None or value == ""
+
+
+def _carries_nothing(value: Any) -> bool:
+    """True for a value with no information: NULL, "", or an empty JSON literal.
+
+    The real catalog's merged rows all carry ``metrics_json``/``metadata_json``
+    of ``"{}"``; parking those under ``_legacy_columns`` would be noise, not
+    preservation. Anything with content is kept.
+    """
+    if _empty(value):
+        return True
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", "replace")
+    return isinstance(value, str) and value.strip() in ("{}", "[]", "null")
+
+
+def _derive_experiment_id(row: dict[str, Any], used: set[str]) -> tuple[str, str]:
+    """``(experiment_id, provenance)`` for one legacy row.
+
+    A row with neither ``experiment_id`` nor ``run_id`` is kept under a
+    synthesized ``legacy-row-<rowid>`` id rather than dropped -- it is still a
+    record that something ran, and the Experiments screen can open it. A row
+    whose id collides with one already taken (possible because the merged table
+    was keyed on ``run_id``, not ``experiment_id``) keeps its value with a
+    ``-dup-<rowid>`` suffix. Both cases are recorded in ``config_json`` under
+    ``_legacy_experiment_id`` so the rename is never silent.
+    """
+    rowid = row.get("_rowid")
+    candidate = str(row.get("experiment_id") or "").strip()
+    provenance = ""
+    if not candidate:
+        candidate = f"legacy-row-{rowid}"
+        provenance = "synthesized-from-rowid"
+    if candidate in used:
+        candidate = f"{candidate}-dup-{rowid}"
+        provenance = "deduplicated"
+    suffix = 2
+    while candidate in used:
+        candidate = f"{candidate}-{suffix}"
+        suffix += 1
+    return candidate, provenance
+
+
+def _map_legacy_experiment_row(
+    row: dict[str, Any], typed_names: list[str], used: set[str]
+) -> list[Any]:
+    """One merged row as typed values, carrying every legacy value with it."""
+    out = {name: row.get(name) for name in typed_names}
+
+    consumed: set[str] = set()
+    for target, source in _LEGACY_EXPERIMENT_RUNS_ALIASES.items():
+        if _empty(out.get(target)) and not _carries_nothing(row.get(source)):
+            out[target] = row[source]
+            consumed.add(source)
+        elif source in row and out.get(target) == row.get(source):
+            # Already identical: the legacy value is represented, not lost.
+            consumed.add(source)
+
+    experiment_id, provenance = _derive_experiment_id(
+        {**out, "_rowid": row.get("_rowid")}, used
+    )
+    out["experiment_id"] = experiment_id
+    used.add(experiment_id)
+
+    leftovers = {
+        name: value
+        for name, value in row.items()
+        if name != "_rowid"
+        and name not in typed_names
+        and name not in consumed
+        and not _carries_nothing(value)
     }
-    for target, source in aliases.items():
-        if target in columns and source in columns:
-            _execute(
-                db,
-                f'UPDATE "experiment_runs" SET "{target}" = "{source}" '
-                f'WHERE "{target}" IS NULL AND "{source}" IS NOT NULL',
-            )
+    if leftovers or provenance:
+        out["config_json"] = _merge_config_json(out.get("config_json"), leftovers, provenance)
+    return [out[name] for name in typed_names]
+
+
+def _merge_config_json(raw: Any, leftovers: dict[str, Any], provenance: str) -> str:
+    """``config_json`` with the legacy leftovers folded in as JSON."""
+    payload: dict[str, Any] = {}
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", "replace")
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict):
+            payload = dict(parsed)
+        else:
+            payload[LEGACY_CONFIG_KEY] = raw
+    elif not _empty(raw):
+        payload[LEGACY_CONFIG_KEY] = str(raw)
+    if leftovers:
+        payload[LEGACY_COLUMNS_KEY] = {k: leftovers[k] for k in sorted(leftovers)}
+    if provenance:
+        payload[LEGACY_ID_SOURCE_KEY] = provenance
+    return json.dumps(payload, sort_keys=True, default=str)
+
+
+def _rebuild_legacy_experiment_runs(db: Any) -> bool:
+    """Rebuild a merged ``experiment_runs`` into the typed shape. Once.
+
+    Returns True when a rebuild happened. On an already-typed table (or no
+    table at all) this is a no-op and returns False, so calling it on every
+    migrate costs one ``PRAGMA table_info``.
+    """
+    existing = _column_names(db, "experiment_runs")
+    if not existing or not existing.intersection(LEGACY_EXPERIMENT_RUNS_COLUMNS):
+        return False
+
+    typed_names = list(_required_columns()["experiment_runs"])
+    try:
+        rows = _fetch_dicts(db, 'SELECT rowid AS _rowid, * FROM "experiment_runs"')
+    except Exception:
+        # WITHOUT ROWID tables have no rowid; positional index stands in for it.
+        rows = [
+            {**row, "_rowid": index}
+            for index, row in enumerate(_fetch_dicts(db, 'SELECT * FROM "experiment_runs"'), 1)
+        ]
+
+    used: set[str] = set()
+    mapped = [_map_legacy_experiment_row(row, typed_names, used) for row in rows]
+
+    # repository.py is the single owner of writes to the typed schema
+    # (bd ReEquity-e9s.5), so the copy goes through its verbatim writer rather
+    # than raw SQL here. Imported late: repository has no need of migrations.
+    from .repository import insert_experiment_run_rows
+
+    # One transaction: a half-rebuilt catalog would be worse than a merged one.
+    # SAVEPOINT rather than BEGIN because the caller's connection may already
+    # have an implicit transaction open.
+    _execute(db, "SAVEPOINT quant_experiment_runs_rebuild")
+    try:
+        _execute(db, f'DROP TABLE IF EXISTS "{_REBUILD_TABLE}"')
+        _execute(db, _experiment_runs_ddl(_REBUILD_TABLE))
+        insert_experiment_run_rows(
+            db, mapped, columns=typed_names, table=_REBUILD_TABLE, commit=False
+        )
+        _execute(db, 'DROP TABLE "experiment_runs"')
+        _execute(db, f'ALTER TABLE "{_REBUILD_TABLE}" RENAME TO "experiment_runs"')
+        _execute(db, _EXPERIMENT_RUNS_INDEX)
+    except Exception:
+        _execute(db, "ROLLBACK TO quant_experiment_runs_rebuild")
+        _execute(db, "RELEASE quant_experiment_runs_rebuild")
+        raise
+    _execute(db, "RELEASE quant_experiment_runs_rebuild")
+    return True
 
 
 def _statements(db: Any = None) -> list[str]:
@@ -232,20 +463,7 @@ def _statements(db: Any = None) -> list[str]:
             updated_at {ts_t}
         )
         """,
-        f"""
-        CREATE TABLE IF NOT EXISTS experiment_runs (
-            experiment_id TEXT PRIMARY KEY,
-            module TEXT,
-            experiment_name TEXT,
-            status TEXT,
-            started_at {ts_t},
-            finished_at {ts_t},
-            config_json {json_t},
-            notes TEXT,
-            artifact_id TEXT,
-            created_at {ts_t}
-        )
-        """,
+        _experiment_runs_ddl(),
         f"""
         CREATE TABLE IF NOT EXISTS strategy_runs (
             strategy_run_id TEXT PRIMARY KEY,
@@ -342,7 +560,7 @@ def _statements(db: Any = None) -> list[str]:
             created_at {ts_t}
         )
         """,
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_experiment_runs_experiment_id ON experiment_runs(experiment_id)",
+        _EXPERIMENT_RUNS_INDEX,
         "CREATE INDEX IF NOT EXISTS idx_strategy_runs_symbol ON strategy_runs(symbol)",
         "CREATE INDEX IF NOT EXISTS idx_strategy_runs_strategy ON strategy_runs(strategy_name)",
         "CREATE INDEX IF NOT EXISTS idx_strategy_runs_created_at ON strategy_runs(created_at)",
@@ -369,8 +587,10 @@ def migrate_quant_schema(db: Any) -> None:
 
     for statement in table_statements:
         _execute(db, statement)
+    # Before the generic column top-up: the rebuild replaces the whole table,
+    # so ALTERing typed columns onto the merged one first would be wasted work.
+    _rebuild_legacy_experiment_runs(db)
     _upgrade_legacy_tables(db)
-    _backfill_legacy_experiment_runs(db)
     for statement in index_statements:
         _execute(db, statement)
     _commit(db)
