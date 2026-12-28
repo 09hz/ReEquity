@@ -59,6 +59,31 @@ def data_quality_dataset_name(evaluation_source: Any) -> str:
     return f"{THEME_MODULE}_{cleaned or 'unknown'}"
 
 
+def report_artifact_id(repo_root: str | Path, result: ThemeRunResult) -> str | None:
+    """The Data Catalog's artifact_id for the run's ``theme_report.json``.
+
+    Every typed row of a Theme run records this, so the Experiments detail
+    pane can join the row to the report by artifact_id. It used to record the
+    report's FILE PATH (``report_paths["json"]``) - not an id in any registry,
+    so the join found nothing by construction (bd ReEquity-3d0.6). The report
+    lives outside ``managed_artifacts``, so the catalog's id for it is the
+    path-derived one the scanner mints.
+
+    ``None`` when the run wrote no report: no id is better than one that
+    points at nothing. The run is still joined through its run_id, which the
+    report file declares. A relative report path is read the way the catalog
+    stores ``file_path``: relative to the Live root.
+    """
+    report = str(result.report_paths.get("json") or "").strip()
+    if not report:
+        return None
+    from services.data_catalog.scanner import path_artifact_id
+
+    live_root = (Path(repo_root) / "Live").resolve()
+    path = Path(report)
+    return path_artifact_id((path if path.is_absolute() else live_root / path).resolve(), live_root)
+
+
 def persist_theme_run(repo_root: str | Path, result: ThemeRunResult) -> str:
     """Write the run's rows; return ``PASS: ...`` or ``WARN: ...``. Never raises."""
     try:
@@ -75,7 +100,7 @@ def persist_theme_run(repo_root: str | Path, result: ThemeRunResult) -> str:
         )
 
         db_config = load_database_config(repo_root=str(repo_root))
-        artifact_id = result.report_paths.get("json", result.run_id)
+        artifact_id = report_artifact_id(repo_root, result)
         run_id = result.run_id
         timeframe = result.config.timeframe
         messages: list[str] = []

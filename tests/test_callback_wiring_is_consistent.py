@@ -45,7 +45,11 @@ pytestmark = pytest.mark.smoke
 # 62 -> 63 -> 62 (bd ReEquity-3d0.7): Auto Lab's Theme run mode added
 # run_theme_from_browser, then the Research Loop it replaced was deleted with
 # its run_loop_from_browser callback.
-EXPECTED_CALLBACK_COUNT = 62
+# 62 -> 64 (bd ReEquity-3d0.6): the Data Library tab (4 callbacks) and the
+# Experiments tab (1) merged into one Experiments tab with 7: the four catalog
+# callbacks moved unchanged in role, plus the run master list, the run detail
+# pane and the run-artifact preview, replacing the one sections refresh.
+EXPECTED_CALLBACK_COUNT = 64
 
 # Wiring the dropped Auto Lab self-test checked by source-text substring
 # (bd ReEquity-37j.7). Held here as behaviour against the registered callbacks:

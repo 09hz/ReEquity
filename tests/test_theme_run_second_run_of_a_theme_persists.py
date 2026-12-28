@@ -19,7 +19,7 @@ import pytest
 from theme_run_support import cache_bars, catalog_path, temp_live_root, theme_config
 
 from services.ai.auto_lab_orchestrator.theme_runner import run_theme
-from services.quant_dashboard.queries import load_quant_dashboard
+from services.experiments.queries import load_experiments
 
 THEME = "AI infrastructure semiconductors"
 SYMBOLS = ["AMD", "NVDA"]
@@ -128,7 +128,7 @@ def test_backtests_link_to_their_own_runs_strategy_rows(two_runs):
 
 def test_experiments_tab_shows_both_runs(two_runs):
     live, first, second, _ = two_runs
-    payload = load_quant_dashboard(repo_root=live.parent, limit=50)
+    payload = load_experiments(repo_root=live.parent, limit=50)
 
     assert payload.counts["experiment_runs"] == 2
     assert payload.counts["strategy_runs"] == 2 * CANDIDATES

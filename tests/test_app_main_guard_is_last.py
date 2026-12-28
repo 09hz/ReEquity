@@ -113,12 +113,15 @@ class TestImportWiresEachSubsystemOnce:
             "(AGENTS.md rule 6)."
         )
 
-    def test_data_library_is_recorded_exactly_once(self, app_module):
+    def test_experiments_is_recorded_exactly_once(self, app_module):
+        """The Data Library was wired twice; it is now part of EXPERIMENTS
+        (bd ReEquity-3d0.6), which must be recorded once and alone."""
         names = [r.name for r in app_module.STARTUP_HEALTH.subsystems]
-        assert names.count("DATA LIBRARY") == 1, (
-            f"DATA LIBRARY appears {names.count('DATA LIBRARY')} times in the "
+        assert names.count("EXPERIMENTS") == 1, (
+            f"EXPERIMENTS appears {names.count('EXPERIMENTS')} times in the "
             f"startup report: {names}"
         )
+        assert "DATA LIBRARY" not in names and "QUANT DASHBOARD" not in names, names
 
     def test_no_version_prefixed_trailing_symbols(self, app_module):
         """The deleted block's symbols must not come back on the module.

@@ -62,7 +62,7 @@ def test_stale_builder_aliases_are_gone(module_name, stale):
 def test_no_quant_brand_in_the_experiments_screen():
     from dash import html
 
-    from services.quant_dashboard import ui
+    from services.experiments import ui
 
     def texts(node):
         if isinstance(node, str):
@@ -75,7 +75,7 @@ def test_no_quant_brand_in_the_experiments_screen():
         elif children is not None:
             yield from texts(children)
 
-    page = list(texts(ui.build_quant_dashboard_layout()))
+    page = list(texts(ui.build_experiments_layout()))
     assert "Experiments" in page, page[:10]
     empty_counts = ui.render_counts({})
     assert isinstance(empty_counts, html.Div)

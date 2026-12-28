@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import csv
 import hashlib
 import json
@@ -173,6 +173,77 @@ def payload_join_keys(obj) -> tuple[str, str]:
         return ""
 
     return first(RUN_ID_KEYS), first(("strategy_family",))
+
+
+#: metadata_json key naming the evidence a row's run_id was inferred from.
+RUN_ID_INFERRED_FROM = "run_id_inferred_from"
+
+
+def attach_inferred_run_ids(conn: sqlite3.Connection) -> int:
+    """Give run-less catalog rows the run_id their run DECLARES; return the count.
+
+    The Experiments tab lists a run's artifacts by ``data_artifacts.run_id``,
+    but only JSON payloads carry a run id, so every Markdown report a runner
+    writes next to its results file was orphaned (bd ReEquity-3d0.6). Two
+    rules, both resting on a run id some JSON file in the catalog declares:
+
+    1. sidecar: ``report.md`` inherits from ``report.json`` beside it (same
+       directory, same stem) - how the Theme run's feedback note is written;
+    2. run directory: a file inherits the NAME of its nearest ancestor
+       directory when a JSON file directly inside that directory declares that
+       very name as its run id - the per-run layout the Universe,
+       Walk-Forward and Theme runners use (``<runs dir>/<run_id>/...``).
+
+    Nothing is guessed: a directory merely *looking* like a run id attaches
+    nothing, and a row with a run id of its own is never touched. The evidence
+    is recorded under ``metadata_json[RUN_ID_INFERRED_FROM]``.
+
+    Runs over the whole catalog on every scan, so legacy rows are attached by
+    a rescan without being re-hashed, and a re-indexed file (whose upsert
+    resets run_id to its payload's) is re-attached in the same scan.
+    """
+    rows = conn.execute(
+        "SELECT artifact_id, file_path, extension, run_id, metadata_json FROM data_artifacts"
+    ).fetchall()
+    by_stem: dict[tuple[str, str], str] = {}
+    in_dir: dict[str, set[str]] = {}
+    for row in rows:
+        run_id = str(row["run_id"] or "").strip()
+        if row["extension"] != "json" or not run_id:
+            continue
+        path = PurePosixPath(str(row["file_path"]))
+        by_stem[(str(path.parent), path.stem)] = run_id
+        in_dir.setdefault(str(path.parent), set()).add(run_id)
+
+    attached = 0
+    for row in rows:
+        if str(row["run_id"] or "").strip():
+            continue
+        path = PurePosixPath(str(row["file_path"]))
+        run_id, evidence = "", ""
+        sidecar = by_stem.get((str(path.parent), path.stem))
+        if sidecar:
+            run_id, evidence = sidecar, f"sidecar:{path.parent / (path.stem + '.json')}"
+        else:
+            for parent in path.parents:
+                if parent.name and parent.name in in_dir.get(str(parent), ()):
+                    run_id, evidence = parent.name, f"run_directory:{parent}"
+                    break
+        if not run_id:
+            continue
+        try:
+            metadata = json.loads(row["metadata_json"] or "{}")
+        except ValueError:
+            metadata = {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        metadata[RUN_ID_INFERRED_FROM] = evidence
+        conn.execute(
+            "UPDATE data_artifacts SET run_id = ?, metadata_json = ? WHERE artifact_id = ?",
+            [run_id, dumps(metadata), row["artifact_id"]],
+        )
+        attached += 1
+    return attached
 
 
 def _skip(path: Path) -> bool:
@@ -442,6 +513,10 @@ def scan_data_folder(
         # column for it and adding one would need a migration for every
         # existing catalog.
         "files_unchanged": 0,
+        # Run-less rows this scan attached to the run their directory or
+        # sidecar JSON declares (attach_inferred_run_ids). Like files_unchanged,
+        # reported but not persisted by record_scan.
+        "runs_attached": 0,
         "errors": [],
         "artifact_type_counts": {},
     }
@@ -577,6 +652,10 @@ def scan_data_folder(
                 if conn.total_changes and not conn.in_transaction:
                     raise
                 result["errors"].append({"path": str(path), "error": str(exc)})
+
+        # After the walk, so every JSON row's declared run_id is in place
+        # before the run-less rows beside it look for one (bd ReEquity-3d0.6).
+        result["runs_attached"] = attach_inferred_run_ids(conn)
 
         # The bug this closes: files_indexed used to be incremented per upsert, so a
         # row that collided away was still counted. Count what the TABLE actually

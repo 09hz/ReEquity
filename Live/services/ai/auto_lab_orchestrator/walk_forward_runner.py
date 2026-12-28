@@ -1327,6 +1327,11 @@ def _run_walk_forward_cli() -> int:
         payload=payload,
         reason="walk-forward universe run completed via walk_forward_runner.main()",
         source="auto_lab_orchestrator.walk_forward_runner",
+        # The runner's own id becomes the experiment id, and the capture lands
+        # in the live root this run wrote to, so the experiment row and the
+        # run directory's files join in the Experiments tab (bd ReEquity-3d0.6).
+        run_id=run_id,
+        repo_root=live_root.parent,
         extra={
             "walk_forward_run_id": run_id,
             "symbols_requested": len(symbols),

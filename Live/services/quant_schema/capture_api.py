@@ -81,6 +81,7 @@ def capture_research_run(
     source: str,
     extra: dict[str, Any] | None = None,
     repo_root: str | Path | None = None,
+    run_id: str | None = None,
 ) -> CaptureResult | None:
     """Persist one deliberate research result. Returns None when disabled.
 
@@ -103,6 +104,16 @@ def capture_research_run(
         greppable and honest.
     extra:
         Optional extra context merged into the stored context dict.
+    repo_root:
+        The checkout whose ``Live/data`` receives the capture. A runner passes
+        the parent of ITS live root; the default (the working directory) is
+        only right when the two coincide.
+    run_id:
+        The caller's own id for the run (``universe_<ts>``, ...). When given it
+        becomes the ``experiment_id``, so the experiment row and the files the
+        run wrote under that id - which declare it - join in the Experiments
+        tab (bd ReEquity-3d0.6). Without it the experiment id is derived from
+        the capture artifact's id, as before.
 
     Never raises. Capture is bookkeeping and must not break a completed research
     run; failures are returned as a ``CaptureResult`` with a non-ok status, or
@@ -136,6 +147,7 @@ def capture_research_run(
             payload=payload,
             context=context,
             repo_root=repo_root,
+            run_id=run_id,
         )
     except Exception as exc:  # pragma: no cover - defensive
         print(

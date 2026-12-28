@@ -182,7 +182,7 @@ def theme_candidate_row(item) -> html.Tr:
     The Source column carries the Experiments tab's provenance badge, so a
     candidate the engine never ran can never read as a backtest result.
     """
-    from services.quant_dashboard.ui import render_evaluation_source
+    from services.experiments.ui import render_evaluation_source
 
     metrics = item.aggregate_metrics
     return html.Tr(

@@ -78,8 +78,11 @@ def test_group_of_an_unknown_screen_is_the_first_group():
 
 
 def test_choosing_a_group_opens_its_first_screen():
+    # Was "data-library": that screen was merged into Experiments (bd ReEquity-3d0.6).
+    screen, _ = navigation.select_group("backtest", "newsroom")
+    assert screen == "watch"
     screen, _ = navigation.select_group("data", "newsroom")
-    assert screen == "data-library"
+    assert screen == "experiments"
 
 
 def test_choosing_the_current_group_keeps_the_current_screen():

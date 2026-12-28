@@ -1,27 +1,30 @@
-"""The Data Library layout and callbacks are declared, not grafted on.
+"""The Experiments layout and callbacks are declared, not grafted on.
 
 Before bd ReEquity-68o.3 the Data Library reached the screen through stacked
-wrappers: module-level rebindings in ``ui/data_library_ui.py`` and
-``services/data_catalog/data_library_callbacks.py`` that replaced the public
-names with closures, each installed inside a bare ``try/except`` that printed
-one line and left the *unwrapped* original bound. A failure therefore produced
-a silently missing component while the app reported itself healthy.
+wrappers: module-level rebindings that replaced the public names with
+closures, each installed inside a bare ``try/except`` that printed one line and
+left the *unwrapped* original bound. A failure therefore produced a silently
+missing component while the app reported itself healthy.
 
 The component those wrappers existed to attach -- a database-server status
 panel -- was deleted with the rest of the PostgreSQL support in bd
-ReEquity-vn8. The tests that pinned its position and controls went with it;
-what remains here holds the properties that outlived it: no wrapper
-machinery, idempotent registration, no disk side effects when building the
-layout, and no trace of the deleted panel.
+ReEquity-vn8. Then bd ReEquity-3d0.6 merged the Data Library into the
+Experiments tab (its catalog browser is the "All artifacts" view) and deleted
+``ui/data_library_ui.py`` and ``services/data_catalog/data_library_callbacks.py``.
+The properties this file held for them now hold for the merged package: no
+wrapper machinery, idempotent registration, no disk side effects when building
+the layout, and no trace of the deleted panel.
 """
 
 from __future__ import annotations
 
+import importlib.util
+
 import dash
 
-from services.data_catalog import data_library_callbacks
-from ui import data_library_ui
-from ui.data_library_ui import build_data_library_layout
+from services.experiments import callbacks as experiments_callbacks
+from services.experiments import ui as experiments_ui
+from services.experiments.ui import build_experiments_layout
 
 
 def _walk(component):
@@ -51,32 +54,28 @@ def _ids(component) -> set[str]:
     return found
 
 
-def test_build_data_library_layout_is_not_a_rebound_wrapper():
-    """The exported names must be the functions defined in their modules.
+def test_the_exported_names_are_not_rebound_wrappers():
+    """The pre-68o.3 wrappers left ``_v24_1_original_*`` names in module globals."""
+    for module in (experiments_ui, experiments_callbacks):
+        leaked = [name for name in vars(module) if "_v24_1_" in name or "_v23_4_" in name]
+        assert not leaked, f"wrapper machinery in {module.__name__}: {leaked}"
 
-    The pre-68o.3 wrappers were defined inside ``try:`` at module scope and
-    left ``_v24_1_original_*`` names in the module globals. Asserting the
-    modules are free of that machinery is the durable check.
-    """
-    leaked = [name for name in vars(data_library_ui) if "_v24_1_" in name or "_v23_4_" in name]
-    assert not leaked, f"wrapper machinery still in ui.data_library_ui: {leaked}"
 
-    leaked_callbacks = [
-        name for name in vars(data_library_callbacks) if "_v24_1_" in name or "_v23_4_" in name
-    ]
-    assert not leaked_callbacks, (
-        f"wrapper machinery still in data_library_callbacks: {leaked_callbacks}"
-    )
+def test_the_merged_modules_are_gone():
+    """Rule 6: the loser of the merge is deleted, not left beside the winner."""
+    assert importlib.util.find_spec("ui.data_library_ui") is None
+    assert importlib.util.find_spec("services.data_catalog.data_library_callbacks") is None
+    assert importlib.util.find_spec("services.quant_dashboard") is None
 
 
 def test_registration_is_idempotent():
     """app.py registers once, but nothing in the type system enforces that."""
     app = dash.Dash(__name__, suppress_callback_exceptions=True)
-    app.layout = build_data_library_layout()
+    app.layout = build_experiments_layout()
 
-    data_library_callbacks.register_data_library_callbacks(app)
+    experiments_callbacks.register_experiments_callbacks(app)
     first = len(app.callback_map)
-    data_library_callbacks.register_data_library_callbacks(app)
+    experiments_callbacks.register_experiments_callbacks(app)
     second = len(app.callback_map)
 
     assert first == second, f"re-registering changed the callback count: {first} -> {second}"
@@ -89,8 +88,8 @@ def test_the_layout_builds_without_a_database_present(tmp_path, monkeypatch):
     create one as a side effect.
     """
     monkeypatch.chdir(tmp_path)
-    layout = build_data_library_layout()
-    assert "data-library-preview" in _ids(layout)
+    layout = build_experiments_layout()
+    assert {"data-library-preview", "experiments-run-artifact-preview"} <= _ids(layout)
     assert not list(tmp_path.iterdir()), (
         f"building the layout created files: {list(tmp_path.iterdir())}"
     )
@@ -98,12 +97,12 @@ def test_the_layout_builds_without_a_database_present(tmp_path, monkeypatch):
 
 def test_the_deleted_database_server_panel_is_gone():
     """bd ReEquity-vn8: the panel and its callbacks must not come back."""
-    layout_ids = _ids(build_data_library_layout())
+    layout_ids = _ids(build_experiments_layout())
     leftover = sorted(i for i in layout_ids if i.startswith("data-library-pg-") or "postgres" in i)
     assert not leftover, f"deleted panel ids still in the layout: {leftover}"
 
     app = dash.Dash(__name__, suppress_callback_exceptions=True)
-    app.layout = build_data_library_layout()
-    data_library_callbacks.register_data_library_callbacks(app)
+    app.layout = build_experiments_layout()
+    experiments_callbacks.register_experiments_callbacks(app)
     outputs = " ".join(app.callback_map.keys())
     assert "data-library-pg-" not in outputs, outputs

@@ -81,8 +81,7 @@ subsystem was skipped is a failure, not a notice.
 | Watch | Live and replay charting, single-day and range loading, playback controls, plus sub-tabs for **Strategy Lab** (script editor, backtest, AI advisor, help), **Paper Trading** and **Trade Analytics**. |
 | Newsroom | Research search across official sources, source routing and relevance checks, evidence hydration and quality gates, structured research briefs exportable as JSON or Markdown. |
 | AI Auto Lab | Symbol discovery, multi-symbol universe runs, strategy mutation and ranking, walk-forward settings, capital assumptions, run limits, run reports, a Theme run mode and a manual Paper Review step. |
-| Data Library | Artifact scanning, catalog search, metadata filtering, previews and ingestion status. |
-| Quant Dashboard | Read-only tables over the persisted research schema: Recent Experiments, Recent Strategies, Best Backtests, Walk-Forward Runs, Universe Runs, Data Quality Events. Results only; runs are launched from AI Auto Lab. |
+| Experiments | One read-only surface for research output. **Runs**: a master list over the persisted research schema (experiment, strategy, backtest, walk-forward and universe runs, Auto Lab Theme runs included) filterable by kind, symbol, strategy, status and date, with a detail pane showing the selected run's artifacts and their Markdown/JSON/CSV previews. **All artifacts**: the catalog of every indexed file with type/extension/run/search filters and the catalog rescan. Results only; runs are launched from AI Auto Lab. |
 | Settings | Read-only configuration and safety diagnostics: subsystem health, market-data provider, LLM/AI settings and the AI safety locks. Values are changed in the environment and read at startup. |
 
 ## Research sources
@@ -287,7 +286,9 @@ IBKR references: [market-data subscriptions](https://www.interactivebrokers.com/
   `model_candidates` were dropped — they had no writers.)
 - The artifact catalog (`Live/services/artifacts/`,
   `Live/services/data_catalog/`) registers generated JSON, CSV, Markdown and
-  report files and exposes them through the Data Library.
+  report files and exposes them through the Experiments tab. A catalog scan
+  attaches a file to the run that declares it (its own JSON payload, a
+  same-stem JSON sidecar, or a run directory named by a declared run id).
 
 The `ALGOTRADER_` environment prefix is a leftover from an earlier name. It is
 what the code reads today; it is not the product name.
@@ -350,7 +351,6 @@ ReEquity/
     |   |-- tabs_ui.py           # Dashboard and Watch layouts
     |   |-- newsroom_ui.py       # Newsroom, including the source checklist
     |   |-- auto_lab_ui.py       # AI Auto Lab
-    |   |-- data_library_ui.py   # Data Library
     |   |-- settings_ui.py       # Settings
     |   |-- structured_evidence_preview_ui.py
     |   `-- research_autolab_ui.py
@@ -363,7 +363,7 @@ ReEquity/
     |   |-- data_catalog/        # Artifact scanning, catalog, preview, ingestion
     |   |-- database/            # SQLite connection and migrations
     |   |-- quant_schema/        # Typed experiment persistence
-    |   |-- quant_dashboard/     # Dashboard queries, callbacks, UI
+    |   |-- experiments/         # Experiments tab: runs, their artifacts, all artifacts
     |   |-- artifacts/           # Artifact registry and writers
     |   |-- platform_health/     # Startup subsystem health report
     |   |-- config/              # Provider and credential configuration
@@ -401,7 +401,7 @@ parse. It is not a test.
 Two hand-run self-test scripts remain, both developer aids rather than the gate
 (`tests/` is the gate): `Live/services/data_catalog/self_test.py` scans a
 synthetic tree, and `Live/services/data_catalog/data_library_self_test.py`
-builds the Data Library panel against the real catalog read-only. Run them with
+builds the Experiments tab against the real catalog read-only. Run them with
 `cd Live && ../.venv/bin/python -m services.data_catalog.self_test` (or
 `.data_library_self_test`). `tests/test_data_catalog_self_tests_are_safe.py`
 guarantees neither writes to the real catalog. Every other module-local

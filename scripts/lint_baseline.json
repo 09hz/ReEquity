@@ -1,8 +1,8 @@
 {
  "_totals": {
-  "ruff": 116,
-  "ruff-format": 272,
-  "mypy": 202
+  "ruff": 115,
+  "ruff-format": 267,
+  "mypy": 201
  },
  "ruff": {
   "Live/app.py": {
@@ -83,9 +83,6 @@
   },
   "Live/services/chart_viewport_service.py": {
    "W292": 1
-  },
-  "Live/services/data_catalog/data_library_callbacks.py": {
-   "B010": 1
   },
   "Live/services/data_catalog/data_library_self_test.py": {
    "F401": 1
@@ -472,9 +469,6 @@
   "Live/services/config/env_loader.py": {
    "unformatted": 1
   },
-  "Live/services/data_catalog/data_library_callbacks.py": {
-   "unformatted": 1
-  },
   "Live/services/data_catalog/data_library_queries.py": {
    "unformatted": 1
   },
@@ -539,12 +533,6 @@
    "unformatted": 1
   },
   "Live/services/platform_health/startup_health.py": {
-   "unformatted": 1
-  },
-  "Live/services/quant_dashboard/queries.py": {
-   "unformatted": 1
-  },
-  "Live/services/quant_dashboard/ui.py": {
    "unformatted": 1
   },
   "Live/services/quant_schema/__init__.py": {
@@ -719,9 +707,6 @@
    "unformatted": 1
   },
   "Live/ui/auto_lab_ui.py": {
-   "unformatted": 1
-  },
-  "Live/ui/data_library_ui.py": {
    "unformatted": 1
   },
   "Live/ui/navigation.py": {
@@ -931,9 +916,6 @@
   "tests/test_paper_broker_starting_cash_baseline.py": {
    "unformatted": 1
   },
-  "tests/test_quant_dashboard_read_path_does_not_create_database.py": {
-   "unformatted": 1
-  },
   "tests/test_quant_schema_producers.py": {
    "unformatted": 1
   },
@@ -1125,9 +1107,6 @@
   "Live/services/paper_trading_service.py": {
    "arg-type": 1,
    "assignment": 3
-  },
-  "Live/services/quant_dashboard/queries.py": {
-   "var-annotated": 1
   },
   "Live/services/quant_schema/promote_artifacts.py": {
    "arg-type": 2,
