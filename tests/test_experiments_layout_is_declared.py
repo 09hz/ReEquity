@@ -18,9 +18,9 @@ the layout, and no trace of the deleted panel.
 
 from __future__ import annotations
 
-import importlib.util
 
 import dash
+from deleted_code import importable_code_remains
 
 from services.experiments import callbacks as experiments_callbacks
 from services.experiments import ui as experiments_ui
@@ -63,9 +63,9 @@ def test_the_exported_names_are_not_rebound_wrappers():
 
 def test_the_merged_modules_are_gone():
     """Rule 6: the loser of the merge is deleted, not left beside the winner."""
-    assert importlib.util.find_spec("ui.data_library_ui") is None
-    assert importlib.util.find_spec("services.data_catalog.data_library_callbacks") is None
-    assert importlib.util.find_spec("services.quant_dashboard") is None
+    assert not importable_code_remains("ui.data_library_ui")
+    assert not importable_code_remains("services.data_catalog.data_library_callbacks")
+    assert not importable_code_remains("services.quant_dashboard")
 
 
 def test_registration_is_idempotent():
