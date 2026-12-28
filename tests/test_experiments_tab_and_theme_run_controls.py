@@ -2,7 +2,7 @@
 
 These replaced three version-stamped self-tests that asserted on the SOURCE
 TEXT of Live/app.py (AGENTS.md rules 3 and 5 forbid both the naming and the
-technique): services/quant_dashboard/self_test_v24_8_3.py and the Research
+technique): the old Quant Dashboard's self_test_v24_8_3.py and the Research
 Loop's self_test_v24_9_1.py / self_test_v24_9_4.py.
 
 The Research Loop panel those covered was folded into Auto Lab as its Theme run
@@ -105,8 +105,15 @@ class TestExperimentsTab:
 
     def test_native_controls_are_present(self, app_module):
         ids = _ids(app_module.app.layout)
-        missing = sorted({"quant-dashboard-native-refresh", "quant-dashboard-row-limit"} - ids)
+        missing = sorted({"experiments-refresh", "experiments-row-limit"} - ids)
         assert not missing, f"native Experiments controls missing: {missing}"
+
+    def test_the_data_library_tab_is_gone(self, app_module):
+        """bd ReEquity-3d0.6: merged into Experiments, not left beside it (rule 6)."""
+        assert _tab(app_module.app.layout, "data-library") is None
+        experiments = _tab(app_module.app.layout, "experiments")
+        # Its catalog browser now lives INSIDE the Experiments tab.
+        assert {"data-library-artifact-select", "data-library-preview"} <= _ids(experiments)
 
     def test_settings_tab_is_last(self, app_module):
         """Read the order off the Tabs container's children: _walk() is a
@@ -131,11 +138,11 @@ class TestExperimentsTab:
         assert not any(cid.startswith("research-loop-") for cid in ids), sorted(ids)
 
     def test_no_callback_cross_triggers_the_experiments_refresh(self, app_module):
-        """The Research Loop run bumped quant-dashboard-native-refresh.n_clicks to
-        force a reload - a cross-feature trigger deleted with it."""
+        """The Research Loop run bumped the refresh button's n_clicks to force a
+        reload - a cross-feature trigger deleted with it."""
         for entry in (getattr(app_module.app, "callback_map", {}) or {}).values():
             outputs = entry.get("output") or ""
-            assert "quant-dashboard-native-refresh.n_clicks" not in str(outputs), entry
+            assert "experiments-refresh.n_clicks" not in str(outputs), entry
 
 
 class TestThemeRunControls:
@@ -210,28 +217,34 @@ class TestTabsAreDeclaredNotInjected:
 
     def test_the_layout_builders_work_on_their_own(self):
         """The builders must work without importing Live/app.py (bd ReEquity-68o.1)."""
-        from services.quant_dashboard.ui import build_quant_dashboard_layout
+        from services.experiments.ui import build_experiments_layout
         from ui.auto_lab_ui import build_auto_lab_tab
 
-        page_ids = _ids(build_quant_dashboard_layout())
+        page_ids = _ids(build_experiments_layout())
+        # The three views of bd ReEquity-3d0.6 and the health panel.
         required = {
-            "quant-dashboard-native-refresh",
-            "quant-dashboard-row-limit",
-            "quant-dashboard-native-repo-root",
-            "quant-dashboard-native-status",
-            "quant-dashboard-native-counts",
-            "quant-dashboard-native-sections",
+            "experiments-refresh",
+            "experiments-row-limit",
+            "experiments-repo-root",
+            "experiments-status",
+            "experiments-counts",
+            "experiments-run-table",
+            "experiments-run-select",
+            "experiments-run-detail",
+            "experiments-run-artifact-preview",
+            "data-library-results-table",
+            "data-library-preview",
         }
         missing = sorted(required - page_ids)
-        assert not missing, f"build_quant_dashboard_layout is missing {missing}"
+        assert not missing, f"build_experiments_layout is missing {missing}"
         assert THEME_CONTROLS <= _ids(build_auto_lab_tab())
 
     def test_the_experiments_page_takes_no_injected_panels(self):
         """``extra_panels`` existed only to carry the Research Loop panel in; it
         was deleted with it so nothing can be spliced into the page again."""
-        from services.quant_dashboard.ui import build_quant_dashboard_layout
+        from services.experiments.ui import build_experiments_layout
 
-        assert not inspect.signature(build_quant_dashboard_layout).parameters
+        assert not inspect.signature(build_experiments_layout).parameters
 
 
 class TestStylesheet:

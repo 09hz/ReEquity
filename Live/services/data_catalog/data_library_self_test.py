@@ -37,9 +37,9 @@ def main() -> int:
     repo_root = _repo_root()
     live_root = repo_root / "Live"
     files = [
-        live_root / "ui" / "data_library_ui.py",
+        live_root / "services" / "experiments" / "ui.py",
+        live_root / "services" / "experiments" / "callbacks.py",
         live_root / "services" / "data_catalog" / "data_library_queries.py",
-        live_root / "services" / "data_catalog" / "data_library_callbacks.py",
         live_root / "services" / "data_catalog" / "scanner.py",
         live_root / "services" / "data_catalog" / "storage.py",
         live_root / "app.py",
@@ -51,15 +51,12 @@ def main() -> int:
             return 2
         ast.parse(path.read_text(encoding="utf-8", errors="replace"))
 
-    app_text = (live_root / "app.py").read_text(encoding="utf-8", errors="replace")
-    if "v23.4 Data Library UI Integration" not in app_text:
-        print("app.py missing v23.4 Data Library integration marker.")
-        return 3
-
     if str(live_root) not in sys.path:
         sys.path.insert(0, str(live_root))
 
-    from ui.data_library_ui import build_data_library_layout
+    # The catalog browser is the Experiments tab's All artifacts view since
+    # bd ReEquity-3d0.6 merged the Data Library into it.
+    from services.experiments.ui import build_experiments_layout
     from services.data_catalog.storage import default_data_catalog_paths
     from services.data_catalog.data_library_queries import (
         ensure_catalog,
@@ -68,10 +65,9 @@ def main() -> int:
     )
     from services.data_catalog.scanner import scan_data_folder
 
-    layout = build_data_library_layout()
+    layout = build_experiments_layout()
     ids = _collect_ids(layout)
     expected = {
-        "data-library-root",
         "data-library-refresh-btn",
         "data-library-scan-btn",
         "data-library-scan-cancel-btn",
@@ -83,10 +79,13 @@ def main() -> int:
         "data-library-search-input",
         "data-library-artifact-select",
         "data-library-preview",
+        "experiments-run-select",
+        "experiments-run-detail",
+        "experiments-run-artifact-preview",
     }
     missing = expected.difference(ids)
     if missing:
-        print(f"Data Library layout missing IDs: {sorted(missing)}")
+        print(f"Experiments layout missing IDs: {sorted(missing)}")
         return 4
 
     # Query the REAL catalog read-only, but ONLY if it already exists.
@@ -107,7 +106,7 @@ def main() -> int:
     # satisfy exists(), so the guard below would open it and the DDL would run
     # after all. Zero-byte files are not hypothetical here - any read path that
     # reaches sqlite3.connect() on that path plants one, and the Quant
-    # Dashboard's load_quant_dashboard() does exactly that (bd ReEquity-bx7).
+    # Dashboard's loader did exactly that (bd ReEquity-bx7).
     real_db = default_data_catalog_paths(live_root)["db_path"]
     real_catalog_read = real_db.exists() and real_db.stat().st_size > 0
     if real_catalog_read:
@@ -179,7 +178,7 @@ def main() -> int:
                 print("Artifact preview failed.")
                 return 7
 
-            print("v23.4 Data Library UI self-test: PASS (synthetic catalog)")
+            print("Data catalog / Experiments self-test: PASS (synthetic catalog)")
             print(f"artifact_count_visible: {len(artifacts)}")
             print(f"catalog_counts: {result.get('counts')}")
             print(f"first_artifact: {artifacts[0].get('file_name')}")
@@ -192,7 +191,7 @@ def main() -> int:
         print("Artifact preview failed.")
         return 7
 
-    print("v23.4 Data Library UI self-test: PASS")
+    print("Data catalog / Experiments self-test: PASS")
     print(f"artifact_count_visible: {len(artifacts)}")
     print(f"catalog_counts: {result.get('counts')}")
     print(f"first_artifact: {artifacts[0].get('file_name')}")

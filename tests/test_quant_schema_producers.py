@@ -29,7 +29,7 @@ import sqlite3
 
 import pytest
 
-from services.quant_dashboard.queries import MISSING_TABLE, _count_table
+from services.experiments.queries import MISSING_TABLE, _count_table
 
 
 # ---------------------------------------------------------------------------
@@ -116,7 +116,7 @@ def test_missing_table_is_distinguishable_from_empty(conn):
     """The defect: a table that does not exist reported as ``0``.
 
     On a fresh install nothing runs ``migrate_quant_schema`` from a visible
-    place — ``load_quant_dashboard`` never calls it — so every count query
+    place — ``load_experiments`` never calls it — so every count query
     hits a missing table and the dashboard renders ten reassuring zeroes. The
     user cannot tell "no research has run yet" from "the schema was never
     created".
@@ -142,15 +142,15 @@ def test_missing_table_sentinel_matches_the_migrations_convention():
     assert MISSING_TABLE == -1
 
 
-def test_load_quant_dashboard_marks_missing_tables(tmp_path, monkeypatch):
+def test_load_experiments_marks_missing_tables(tmp_path, monkeypatch):
     """End to end: the payload must flag the schema as absent, not empty."""
-    from services.quant_dashboard import queries
+    from services.experiments import queries
 
     db_path = tmp_path / "data" / "catalog" / "data_catalog.sqlite"
     db_path.parent.mkdir(parents=True)
     sqlite3.connect(db_path).close()  # a real but entirely empty database
 
-    payload = queries.load_quant_dashboard(repo_root=tmp_path)
+    payload = queries.load_experiments(repo_root=tmp_path)
 
     missing = [t for t, c in payload.counts.items() if c == MISSING_TABLE]
     assert missing, (
@@ -182,7 +182,7 @@ def test_quant_tables_has_one_definition():
     moment a table was added or dropped — which is exactly what this change
     does.
     """
-    from services.quant_dashboard import queries
+    from services.experiments import queries
     from services.quant_schema import migrations
 
     assert queries.QUANT_TABLES is migrations.QUANT_TABLES, (

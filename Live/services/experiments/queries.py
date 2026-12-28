@@ -24,10 +24,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+# ONE definition of the quant tables, owned by the module that creates them
+# (AGENTS.md rule 6; bd ReEquity-e9s.1).
+from services.database.config import SQLITE
+from services.quant_schema.migrations import QUANT_TABLES
+
 __all__ = [
+    "MISSING_TABLE",
     "RUN_KINDS",
+    "ExperimentsPayload",
     "find_repo_root",
     "list_runs",
+    "load_experiments",
     "load_run_detail",
     "parse_run_key",
     "run_key",
@@ -200,7 +208,9 @@ def _master_row(kind: str, spec: RunKind, row: dict[str, Any]) -> dict[str, Any]
     strategy = next((row.get(c) for c in spec.strategy_columns if row.get(c)), "")
     module = row.get("module") if kind == "experiment" else row.get("run_module")
     return {
-        "key": run_key(kind, row_id),
+        # A legacy table without its id column still lists its rows, but they
+        # cannot be opened: there is nothing to look the row up by.
+        "key": run_key(kind, row_id) if row_id else "",
         "kind": kind,
         "kind_label": spec.label,
         "run_id": row_id or "",
@@ -232,8 +242,6 @@ def _select_kind(
     if spec.table not in tables:
         return []
     columns = _columns(conn, spec.table)
-    if spec.id_column not in columns:
-        return []
     clauses: list[str] = []
     values: list[Any] = []
 
@@ -457,3 +465,166 @@ def load_run_detail(
         artifacts=artifacts,
     )
     return detail
+
+
+# ---------------------------------------------------------------------------
+# The whole tab: health, counts and the master list in one payload
+# ---------------------------------------------------------------------------
+
+#: Count reported for a table that does not exist, as distinct from an
+#: existing-but-empty table (a real 0). bd ReEquity-e9s.1. Same sentinel as
+#: migrations.quant_table_counts (AGENTS.md rule 6): on a fresh install the
+#: schema has never been migrated, and ten reassuring zeroes would hide that.
+MISSING_TABLE = -1
+
+
+@dataclass
+class ExperimentsPayload:
+    """Everything the Experiments tab renders on refresh."""
+
+    status: str
+    backend: str
+    repo_root: str
+    #: Row count per quant table (MISSING_TABLE for an absent table).
+    counts: dict[str, int]
+    #: Data Catalog counts, plus how many artifacts are tied to a run.
+    catalog_counts: dict[str, int]
+    runs: list[dict[str, Any]]
+    status_options: list[str]
+    errors: list[str]
+    message: str
+
+    def to_dict(self) -> dict[str, Any]:
+        from dataclasses import asdict
+
+        return asdict(self)
+
+
+def _sqlite_catalog_path(repo_root: Path) -> Path | None:
+    """The SQLite file this call would read, or None if it cannot be resolved."""
+    try:
+        from services.database.config import load_database_config
+
+        configured = load_database_config(repo_root=str(repo_root)).sqlite_path
+    except Exception:
+        return None
+    return Path(configured) if configured else None
+
+
+def _count_table(conn: Any, table: str) -> tuple[int, str | None]:
+    """Row count of ``table``, or ``(MISSING_TABLE, reason)`` when it is absent."""
+    try:
+        return int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]), None
+    except Exception as exc:
+        return MISSING_TABLE, f"{table}: {type(exc).__name__}: {exc}"
+
+
+def _quant_counts(repo_root: Path) -> tuple[dict[str, int], list[str]]:
+    counts = {table: MISSING_TABLE for table in QUANT_TABLES}
+    errors: list[str] = []
+    with _connect(repo_root) as db:
+        for table in QUANT_TABLES:
+            counts[table], error = _count_table(db.conn, table)
+            if error:
+                errors.append(error)
+    return counts, errors
+
+
+def _catalog_counts(repo_root: Path) -> dict[str, int]:
+    store = _catalog_store(repo_root)
+    counts = dict(store.counts())
+    attached = 0
+    if "data_artifacts" in store.tables():
+        with store.session() as conn:
+            attached = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM data_artifacts "
+                    "WHERE artifact_type != 'catalog_internal' AND COALESCE(run_id, '') != ''"
+                ).fetchone()[0]
+            )
+    counts["artifacts_tied_to_a_run"] = attached
+    return counts
+
+
+def load_experiments(
+    *,
+    repo_root: str | Path | None = None,
+    kind: str = "",
+    symbol: str = "",
+    strategy: str = "",
+    status: str = "",
+    date_from: str = "",
+    date_to: str = "",
+    limit: int = 100,
+) -> ExperimentsPayload:
+    """Health, counts and the filtered master list. Never raises; never writes.
+
+    A missing research database is an expected state on a fresh install, not
+    a crash: it degrades to WARN with every count MISSING_TABLE. The read is
+    ``mode=ro``, so it raises instead of planting a zero-byte catalog
+    (bd ReEquity-bx7) and is caught here.
+    """
+    root = find_repo_root(repo_root)
+    missing = {table: MISSING_TABLE for table in QUANT_TABLES}
+    try:
+        counts, errors = _quant_counts(root)
+    except Exception as exc:
+        catalog = _sqlite_catalog_path(root)
+        if catalog is not None and not catalog.exists():
+            return ExperimentsPayload(
+                "WARN",
+                SQLITE,
+                str(root),
+                missing,
+                {},
+                [],
+                [],
+                [
+                    f"No research database at {catalog}. "
+                    "Nothing has been recorded yet, so there is nothing to show.",
+                    f"connect: {type(exc).__name__}: {exc}",
+                ],
+                "No research database yet.",
+            )
+        import traceback
+
+        return ExperimentsPayload(
+            "FAIL",
+            SQLITE,
+            str(root),
+            missing,
+            {},
+            [],
+            [],
+            [f"{type(exc).__name__}: {exc}", traceback.format_exc(limit=8)],
+            "Experiments could not connect.",
+        )
+
+    listed = list_runs(
+        repo_root=root,
+        kind=kind,
+        symbol=symbol,
+        strategy=strategy,
+        status=status,
+        date_from=date_from,
+        date_to=date_to,
+        limit=limit,
+    )
+    errors.extend(listed["errors"])
+    try:
+        catalog_counts = _catalog_counts(root)
+    except Exception as exc:
+        catalog_counts = {}
+        errors.append(f"data catalog: {type(exc).__name__}: {exc}")
+    status_text = "PASS" if not errors else "WARN"
+    return ExperimentsPayload(
+        status_text,
+        SQLITE,
+        str(root),
+        counts,
+        catalog_counts,
+        listed["runs"],
+        listed["status_options"],
+        errors[:25],
+        "Experiments loaded." if status_text == "PASS" else "Loaded with warnings.",
+    )

@@ -9,8 +9,10 @@ Auto Lab's Theme run (bd ReEquity-3d0.7) never produces proxy numbers, but
 catalogs written by the retired Research Loop still hold proxy rows, so the
 Experiments tab must keep telling them apart. These tests persist a real Theme
 run into a throwaway SQLite catalog, add a proxy row the way the Research Loop
-stored it, read both back with ``load_quant_dashboard`` and render the tables
-the tab renders.
+stored it, read both back with ``load_experiments`` and render the master list
+the tab renders. (The per-table sections and their 10-column cap were replaced
+by one master list with a fixed Evaluation column in bd ReEquity-3d0.6; the
+provenance guarantee is unchanged.)
 """
 
 from __future__ import annotations
@@ -29,8 +31,8 @@ from services.ai.auto_lab_orchestrator.theme_models import (
     ThemeSymbolResult,
 )
 from services.ai.auto_lab_orchestrator.theme_persistence import persist_theme_run
-from services.quant_dashboard.queries import load_quant_dashboard
-from services.quant_dashboard.ui import MAX_SECTION_COLUMNS, render_section_table
+from services.experiments.queries import load_experiments
+from services.experiments.ui import render_run_table
 
 REAL = "real_backtest_engine_adapter"
 PROXY = "proxy_fallback_after_real_adapter"
@@ -119,7 +121,8 @@ def _store_a_research_loop_proxy_row(repo: Path) -> None:
 
 
 @pytest.fixture
-def sections(tmp_path: Path) -> dict:
+def runs(tmp_path: Path) -> dict:
+    """Master-list rows by kind."""
     (tmp_path / "Live" / "data" / "catalog").mkdir(parents=True)
     evaluations = [_real_evaluation("cand_real")]
     result = ThemeRunResult(
@@ -138,8 +141,11 @@ def sections(tmp_path: Path) -> dict:
     status = persist_theme_run(tmp_path, result)
     assert status.startswith("PASS"), status
     _store_a_research_loop_proxy_row(tmp_path)
-    payload = load_quant_dashboard(repo_root=tmp_path, limit=50).to_dict()
-    return payload["sections"]
+    payload = load_experiments(repo_root=tmp_path, limit=50).to_dict()
+    by_kind: dict = {}
+    for run in payload["runs"]:
+        by_kind.setdefault(run["kind"], []).append(run)
+    return by_kind
 
 
 def _walk(component):
@@ -179,25 +185,18 @@ def _row_for(table_card, id_column: str, needle: str) -> html.Tr:
     raise AssertionError(f"no row whose {id_column} contains {needle!r}")
 
 
-@pytest.mark.parametrize("section", ["best_backtests", "walk_forward_runs"])
-def test_evaluation_source_survives_the_column_cap(sections, section):
-    rows = sections[section]
+@pytest.mark.parametrize("kind", ["backtest", "walk_forward"])
+def test_evaluation_source_is_shown_in_the_master_list(runs, kind):
+    rows = runs[kind]
     assert rows and all(row.get("evaluation_source") for row in rows), rows
-    # The table really is wider than the cap, so the cap is doing work here.
-    assert len(rows[0]) > MAX_SECTION_COLUMNS
-    headers = _headers(render_section_table(section, rows))
-    assert len(headers) == MAX_SECTION_COLUMNS
-    assert "evaluation_source" in headers
+    assert "Evaluation" in _headers(render_run_table(rows))
 
 
-@pytest.mark.parametrize(
-    "section, id_column",
-    [("best_backtests", "backtest_run_id"), ("walk_forward_runs", "walk_forward_run_id")],
-)
-def test_proxy_and_real_rows_render_distinguishably(sections, section, id_column):
-    card = render_section_table(section, sections[section])
-    proxy_row = _row_for(card, id_column, "cand_proxy")
-    real_row = _row_for(card, id_column, "cand_real")
+@pytest.mark.parametrize("kind", ["backtest", "walk_forward"])
+def test_proxy_and_real_rows_render_distinguishably(runs, kind):
+    card = render_run_table(runs[kind])
+    proxy_row = _row_for(card, "Run", "cand_proxy")
+    real_row = _row_for(card, "Run", "cand_real")
 
     assert _badge_classes(proxy_row) == ["quant-native-eval-badge quant-native-eval-proxy"]
     assert _badge_classes(real_row) == ["quant-native-eval-badge quant-native-eval-real"]
@@ -208,9 +207,9 @@ def test_proxy_and_real_rows_render_distinguishably(sections, section, id_column
     assert proxy_text and proxy_text[0].startswith("PROXY")
 
 
-def test_tables_without_provenance_do_not_grow_an_empty_column(sections):
-    headers = _headers(render_section_table("recent_experiments", sections["recent_experiments"]))
-    assert "evaluation_source" not in headers
+def test_tables_without_provenance_do_not_grow_an_empty_column(runs):
+    headers = _headers(render_run_table(runs["experiment"]))
+    assert "Evaluation" not in headers
 
 
 def test_theme_run_report_badges_a_not_backtested_candidate_apart_from_a_real_one():

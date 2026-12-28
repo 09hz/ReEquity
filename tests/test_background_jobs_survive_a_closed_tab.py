@@ -27,7 +27,7 @@ from dash import no_update
 from dash._callback_context import context_value
 from dash._utils import AttributeDict
 
-from services.data_catalog import data_library_callbacks
+from services.experiments import callbacks as experiments_callbacks
 from services.data_catalog.scan_job_manager import CatalogScanJobManager, CatalogScanRequest
 from services.jobs import leave_guard
 from services.jobs.background_job_manager import BackgroundJobManager
@@ -277,7 +277,7 @@ class TestTheReplayPollReattaches:
 @pytest.fixture
 def scan_manager(monkeypatch):
     manager = CatalogScanJobManager(max_concurrent_jobs=1)
-    monkeypatch.setattr(data_library_callbacks, "get_catalog_scan_job_manager", lambda: manager)
+    monkeypatch.setattr(experiments_callbacks, "get_catalog_scan_job_manager", lambda: manager)
     return manager
 
 

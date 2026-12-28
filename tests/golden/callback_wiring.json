@@ -42,58 +42,6 @@
     ]
   },
   {
-    "callback": "_poll_catalog_scan",
-    "inputs": [
-      "data-library-scan-poll.n_intervals",
-      "data-library-scan-cancel-btn.n_clicks"
-    ],
-    "outputs": [
-      "data-library-scan-job-store.data  (allow_duplicate)",
-      "data-library-scan-progress.children  (allow_duplicate)",
-      "data-library-scan-poll.disabled  (allow_duplicate)",
-      "data-library-scan-cancel-btn.disabled  (allow_duplicate)",
-      "data-library-catalog-refresh-trigger.data"
-    ],
-    "state": [
-      "data-library-scan-job-store.data",
-      "data-library-catalog-refresh-trigger.data"
-    ]
-  },
-  {
-    "callback": "_preview_artifact",
-    "inputs": [
-      "data-library-artifact-select.value"
-    ],
-    "outputs": [
-      "data-library-preview.children"
-    ],
-    "state": [
-      "main-tabs.value"
-    ]
-  },
-  {
-    "callback": "_refresh_data_library",
-    "inputs": [
-      "data-library-refresh-btn.n_clicks",
-      "data-library-catalog-refresh-trigger.data",
-      "data-library-artifact-type-filter.value",
-      "data-library-extension-filter.value",
-      "data-library-search-input.value",
-      "data-library-limit-input.value"
-    ],
-    "outputs": [
-      "data-library-status.children",
-      "data-library-artifact-select.options",
-      "data-library-artifact-select.value",
-      "data-library-artifact-type-filter.options",
-      "data-library-extension-filter.options",
-      "data-library-results-table.children"
-    ],
-    "state": [
-      "main-tabs.value"
-    ]
-  },
-  {
     "callback": "_refresh_leave_guard",
     "inputs": [
       "leave-guard-poll.n_intervals",
@@ -127,19 +75,6 @@
       "autolab-symbols.value",
       "autolab-series-ids.value"
     ]
-  },
-  {
-    "callback": "_start_catalog_scan",
-    "inputs": [
-      "data-library-scan-btn.n_clicks"
-    ],
-    "outputs": [
-      "data-library-scan-job-store.data",
-      "data-library-scan-progress.children",
-      "data-library-scan-poll.disabled",
-      "data-library-scan-cancel-btn.disabled"
-    ],
-    "state": []
   },
   {
     "callback": "_watch_live_guard",
@@ -431,6 +366,24 @@
     ]
   },
   {
+    "callback": "poll_catalog_scan",
+    "inputs": [
+      "data-library-scan-poll.n_intervals",
+      "data-library-scan-cancel-btn.n_clicks"
+    ],
+    "outputs": [
+      "data-library-scan-job-store.data  (allow_duplicate)",
+      "data-library-scan-progress.children  (allow_duplicate)",
+      "data-library-scan-poll.disabled  (allow_duplicate)",
+      "data-library-scan-cancel-btn.disabled  (allow_duplicate)",
+      "data-library-catalog-refresh-trigger.data"
+    ],
+    "state": [
+      "data-library-scan-job-store.data",
+      "data-library-catalog-refresh-trigger.data"
+    ]
+  },
+  {
     "callback": "poll_replay_range_job",
     "inputs": [
       "ui-interval.n_intervals",
@@ -453,6 +406,80 @@
     ]
   },
   {
+    "callback": "preview_catalog_artifact",
+    "inputs": [
+      "data-library-artifact-select.value"
+    ],
+    "outputs": [
+      "data-library-preview.children"
+    ],
+    "state": [
+      "experiments-repo-root.data"
+    ]
+  },
+  {
+    "callback": "preview_run_artifact",
+    "inputs": [
+      "experiments-run-artifact-select.value"
+    ],
+    "outputs": [
+      "experiments-run-artifact-preview.children"
+    ],
+    "state": [
+      "experiments-repo-root.data"
+    ]
+  },
+  {
+    "callback": "refresh_artifact_catalog",
+    "inputs": [
+      "data-library-refresh-btn.n_clicks",
+      "data-library-catalog-refresh-trigger.data",
+      "data-library-artifact-type-filter.value",
+      "data-library-extension-filter.value",
+      "data-library-run-filter.value",
+      "data-library-search-input.value",
+      "data-library-limit-input.value",
+      "experiments-views.value"
+    ],
+    "outputs": [
+      "data-library-status.children",
+      "data-library-artifact-select.options",
+      "data-library-artifact-select.value",
+      "data-library-artifact-type-filter.options",
+      "data-library-extension-filter.options",
+      "data-library-results-table.children"
+    ],
+    "state": [
+      "experiments-repo-root.data"
+    ]
+  },
+  {
+    "callback": "refresh_experiments",
+    "inputs": [
+      "experiments-refresh.n_clicks",
+      "experiments-kind-filter.value",
+      "experiments-symbol-filter.value",
+      "experiments-strategy-filter.value",
+      "experiments-status-filter.value",
+      "experiments-date-filter.start_date",
+      "experiments-date-filter.end_date",
+      "experiments-row-limit.value",
+      "data-library-catalog-refresh-trigger.data"
+    ],
+    "outputs": [
+      "experiments-status.children",
+      "experiments-counts.children",
+      "experiments-run-table.children",
+      "experiments-run-select.options",
+      "experiments-run-select.value",
+      "experiments-status-filter.options"
+    ],
+    "state": [
+      "experiments-repo-root.data",
+      "experiments-run-select.value"
+    ]
+  },
+  {
     "callback": "refresh_paper_review_candidates",
     "inputs": [
       "main-autolab-walk-forward-report.children",
@@ -467,20 +494,6 @@
       "main-autolab-paper-review-candidate.value",
       "main-autolab-job-store.data"
     ]
-  },
-  {
-    "callback": "refresh_quant_dashboard",
-    "inputs": [
-      "quant-dashboard-native-refresh.n_clicks",
-      "quant-dashboard-row-limit.value",
-      "quant-dashboard-native-repo-root.data"
-    ],
-    "outputs": [
-      "quant-dashboard-native-status.children",
-      "quant-dashboard-native-counts.children",
-      "quant-dashboard-native-sections.children"
-    ],
-    "state": []
   },
   {
     "callback": "render_active_paper_review",
@@ -803,6 +816,21 @@
     "state": []
   },
   {
+    "callback": "show_run_detail",
+    "inputs": [
+      "experiments-run-select.value"
+    ],
+    "outputs": [
+      "experiments-run-detail.children",
+      "experiments-run-artifact-select.options",
+      "experiments-run-artifact-select.value",
+      "experiments-run-artifacts.children"
+    ],
+    "state": [
+      "experiments-repo-root.data"
+    ]
+  },
+  {
     "callback": "show_trends",
     "inputs": [
       "trends-load.n_clicks"
@@ -818,6 +846,19 @@
       "trends-transform.value",
       "trends-window.value"
     ]
+  },
+  {
+    "callback": "start_catalog_scan",
+    "inputs": [
+      "data-library-scan-btn.n_clicks"
+    ],
+    "outputs": [
+      "data-library-scan-job-store.data",
+      "data-library-scan-progress.children",
+      "data-library-scan-poll.disabled",
+      "data-library-scan-cancel-btn.disabled"
+    ],
+    "state": []
   },
   {
     "callback": "suggest_symbols",

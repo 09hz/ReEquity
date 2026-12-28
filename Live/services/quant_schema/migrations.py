@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 
-#: The typed tables this schema owns. SINGLE definition — quant_dashboard
+#: The typed tables this schema owns. SINGLE definition — services/experiments
 #: imports this list rather than keeping its own copy (AGENTS.md rule 6).
 #:
 #: feature_snapshots, risk_snapshots and model_candidates were DROPPED on

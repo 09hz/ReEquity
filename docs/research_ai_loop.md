@@ -8,11 +8,11 @@ This is research/simulation only. It does not place orders or connect to brokers
 
 | Layer | Existing role |
 | --- | --- |
-| Data Catalog / Data Library | Organizes JSON, CSV, Markdown, and managed artifacts. |
+| Data Catalog | Organizes JSON, CSV, Markdown, and managed artifacts, attached to the run that produced them. |
 | Artifact Writer | Saves research outputs in consistent locations. |
 | Output Router | Registers existing outputs without moving or deleting them. |
 | Quant Schema | Stores typed research rows such as experiments, strategies, backtests, walk-forward runs, and data-quality events. |
-| Quant Dashboard | Shows recent experiments, best backtests, validation runs, universe runs, and warnings. |
+| Experiments tab | Lists runs (experiments, strategies, backtests, walk-forward and universe runs), each with its artifacts, plus every catalogued file. |
 | Auto Lab / Strategy Engine | Generates or evaluates strategy candidates. |
 | BackTestEngine | Simulates strategies on historical data. |
 | Walk-forward runner | Tests whether results survive out-of-sample validation. |
@@ -45,7 +45,7 @@ This is research/simulation only. It does not place orders or connect to brokers
 8. Quant Schema stores typed results
    experiment_runs, strategy_runs, backtest_runs, walk_forward_runs, universe_runs
 
-9. Quant Dashboard shows what happened
+9. The Experiments tab shows what happened
    Best candidates, weak candidates, warnings, coverage
 
 10. The loop writes a feedback note for the next run

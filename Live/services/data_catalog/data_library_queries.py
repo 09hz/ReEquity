@@ -91,13 +91,25 @@ def _filter_options(types: list[str], exts: list[str]) -> dict[str, list[dict[st
     }
 
 
+#: "All artifacts" run filter values (bd ReEquity-3d0.6). "" lists everything.
+RUN_FILTER_UNATTACHED = "unattached"
+RUN_FILTER_ATTACHED = "attached"
+
+
 def query_artifacts(
     live_root: Path | None = None,
     artifact_type: str = "",
     extension: str = "",
     search: str = "",
     limit: int = 100,
+    run_filter: str = "",
 ) -> list[dict[str, Any]]:
+    """Catalog rows for the All artifacts view, newest first.
+
+    ``run_filter`` narrows to files not tied to any run (``"unattached"``) -
+    orphans and files written outside a run - or to files that are
+    (``"attached"``); anything else lists both.
+    """
     store = read_catalog(live_root)
     if "data_artifacts" not in store.tables():
         return []
@@ -111,6 +123,11 @@ def query_artifacts(
     if extension:
         clauses.append("extension = ?")
         values.append(str(extension).lower().lstrip("."))
+
+    if run_filter == RUN_FILTER_UNATTACHED:
+        clauses.append("COALESCE(run_id, '') = ''")
+    elif run_filter == RUN_FILTER_ATTACHED:
+        clauses.append("COALESCE(run_id, '') != ''")
 
     search = str(search or "").strip()
     if search:
@@ -208,17 +225,17 @@ def _markdown_table(rows: list[dict[str, Any]]) -> str:
     if not rows:
         return "No artifacts found."
     lines = [
-        "| Type | File | Ext | Size | Symbol | Theme |",
-        "|---|---|---:|---:|---|---|",
+        "| Type | File | Ext | Size | Symbol | Theme | Run |",
+        "|---|---|---:|---:|---|---|---|",
     ]
     for item in rows[:50]:
         lines.append(
             f"| `{item.get('artifact_type', '')}` | `{item.get('file_name', '')}` | "
             f"`{item.get('extension', '')}` | {int(item.get('size_bytes') or 0)} | "
-            f"`{item.get('symbol', '')}` | `{item.get('theme', '')}` |"
+            f"`{item.get('symbol', '')}` | `{item.get('theme', '')}` | `{item.get('run_id') or ''}` |"
         )
     if len(rows) > 50:
-        lines.append(f"| ... | {len(rows) - 50} more rows not shown in table preview |  |  |  |  |")
+        lines.append(f"| ... | {len(rows) - 50} more rows not shown in table preview |  |  |  |  |  |")
     return "\n".join(lines)
 
 
@@ -365,8 +382,9 @@ def load_catalog_view(
     extension: str = "",
     search: str = "",
     limit: int = 100,
+    run_filter: str = "",
 ) -> dict[str, Any]:
-    """Read the catalog for the Data Library. Never scans.
+    """Read the catalog for the Experiments tab's All artifacts view. Never scans.
 
     This was ``refresh_or_scan_catalog(do_scan=...)``. The scanning half is
     gone, not bypassed (bd ReEquity-5ut.7): with ``do_scan=True`` the whole walk
@@ -384,6 +402,7 @@ def load_catalog_view(
         extension=extension,
         search=search,
         limit=limit,
+        run_filter=run_filter,
     )
     options = artifact_dropdown_options(artifacts)
     filters = get_catalog_filter_options(live_root)

@@ -33,14 +33,16 @@ pytestmark = pytest.mark.smoke
 # Tab values expected in Live/app.py's dcc.Tabs. Each value is the slug of its
 # label. Updated deliberately by bd ReEquity-3d0.4 (Newsroom was "quotes",
 # Settings was "charts") and bd ReEquity-zna.3 (the "Quant Dashboard" tab is
-# now "Experiments", the name decided in bd ReEquity-zna.1).
+# now "Experiments", the name decided in bd ReEquity-zna.1). "data-library" was
+# removed deliberately by bd ReEquity-3d0.6: the Data Library was merged into
+# the Experiments tab as its "All artifacts" view (absence is pinned in
+# tests/test_experiments_tab_and_theme_run_controls.py).
 EXPECTED_TABS = {
     "dashboard": "Dashboard",
     "watch": "Watch",
     "newsroom": "Newsroom",
     "auto-lab": "AI Auto Lab",
     "settings": "Settings",
-    "data-library": "Data Library",
     "experiments": "Experiments",
 }
 
@@ -110,8 +112,7 @@ class TestTabWiring:
         missing = sorted(set(EXPECTED_TABS) - set(found))
         assert not missing, (
             f"tabs missing from the layout: {missing}. "
-            "Data Library and Quant Dashboard are runtime-injected and fail "
-            "SILENTLY to a bottom-of-page panel — check the startup output."
+            "Every tab is declared in Live/app.py; check the startup output."
         )
 
     def test_tab_labels_match(self, app_module):
@@ -235,11 +236,13 @@ def test_startup_health_covers_the_known_subsystems(app_module):
         "RESEARCH ANALYST",
         "RESEARCH AUTOLAB",
         "AI AUTO LAB",
-        "DATA LIBRARY",
-        "QUANT DASHBOARD",
+        # "DATA LIBRARY" and "QUANT DASHBOARD" merged into one "EXPERIMENTS"
+        # guard with the tabs themselves (bd ReEquity-3d0.6): boot reports
+        # 13 of 13, not 14.
+        "EXPERIMENTS",
         # "RESEARCH LOOP CONTROLS" removed deliberately (bd ReEquity-3d0.7): the
         # Research Loop was folded into Auto Lab as its Theme run mode, which
-        # registers inside "AI AUTO LAB". Boot now reports 14 of 14, not 15.
+        # registers inside "AI AUTO LAB". Boot then reported 14 of 14, not 15.
         "LEAVE GUARD",
     }
 

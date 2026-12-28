@@ -36,7 +36,7 @@ UNTESTED_STATUS = "UNTESTED"
 NOT_REAL_EVALUATED_STATUSES = frozenset({NOT_BACKTESTABLE_STATUS, UNTESTED_STATUS})
 
 #: ``evaluation_source`` of a candidate the real engine backtested. The value
-#: is what the Experiments tab badges as REAL (services/quant_dashboard/ui.py),
+#: is what the Experiments tab badges as REAL (services/experiments/ui.py),
 #: and rows persisted before this mode existed carry it too.
 REAL_ENGINE_SOURCE = "real_backtest_engine_adapter"
 #: ``evaluation_source`` of a candidate the engine never ran.

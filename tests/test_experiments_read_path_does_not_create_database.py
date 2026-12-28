@@ -1,6 +1,7 @@
-"""The Quant Dashboard read path must not create the database it reads.
+"""The Experiments read path must not create the database it reads.
 
-``load_quant_dashboard()`` is a screen loader: it answers "what research has
+``load_experiments()`` (formerly the Quant Dashboard's loader; the tab became
+Experiments and absorbed the Data Library in bd ReEquity-3d0.6) is a screen loader: it answers "what research has
 run?" and renders counts. It is a READ. Yet it used to bring the catalog file
 into existence as a side effect, because ``sqlite3.connect(path)`` creates the
 file when it is absent.
@@ -21,6 +22,7 @@ instead of creating. These tests pin the three behaviours that matters:
    reassuring screen of zeroes;
 3. a catalog that DOES exist is still read normally.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -57,15 +59,15 @@ class TestReadPathCreatesNothing:
         self, tmp_path: Path, isolated_db_env: None
     ) -> None:
         """THE regression. A read must not create the database file."""
-        from services.quant_dashboard.queries import load_quant_dashboard
+        from services.experiments.queries import load_experiments
 
         before = _files_under(tmp_path)
 
-        load_quant_dashboard(repo_root=str(tmp_path), limit=5)
+        load_experiments(repo_root=str(tmp_path), limit=5)
 
         created = sorted(str(p.relative_to(tmp_path)) for p in _files_under(tmp_path) - before)
         assert not created, (
-            "load_quant_dashboard created files while READING: "
+            "load_experiments created files while READING: "
             f"{created}. A read path must not bring the catalog into existence "
             "(bd ReEquity-bx7) — a zero-byte catalog defeats the "
             "data_library_self_test existence guard."
@@ -76,9 +78,9 @@ class TestReadPathCreatesNothing:
         self, tmp_path: Path, isolated_db_env: None
     ) -> None:
         """Opening read-only must not turn a missing DB into a crashed screen."""
-        from services.quant_dashboard.queries import load_quant_dashboard
+        from services.experiments.queries import load_experiments
 
-        payload = load_quant_dashboard(repo_root=str(tmp_path), limit=5)
+        payload = load_experiments(repo_root=str(tmp_path), limit=5)
 
         assert payload is not None
         assert payload.backend == "sqlite"
@@ -87,10 +89,10 @@ class TestReadPathCreatesNothing:
         self, tmp_path: Path, isolated_db_env: None
     ) -> None:
         """Not a silent empty success, and not a traceback dump."""
-        from services.quant_dashboard.queries import MISSING_TABLE, load_quant_dashboard
+        from services.experiments.queries import MISSING_TABLE, load_experiments
         from services.quant_schema.migrations import QUANT_TABLES
 
-        payload = load_quant_dashboard(repo_root=str(tmp_path), limit=5)
+        payload = load_experiments(repo_root=str(tmp_path), limit=5)
 
         # PASS would be a lie; FAIL is reserved for unexpected connection
         # errors and carries a traceback.
@@ -111,7 +113,7 @@ class TestReadPathCreatesNothing:
         assert all(payload.counts[t] == MISSING_TABLE for t in QUANT_TABLES), (
             f"counts should all be MISSING_TABLE ({MISSING_TABLE}), got {payload.counts}"
         )
-        assert all(rows == [] for rows in payload.sections.values())
+        assert payload.runs == []
 
 
 class TestExistingDatabaseIsStillRead:
@@ -119,15 +121,13 @@ class TestExistingDatabaseIsStillRead:
         self, tmp_path: Path, isolated_db_env: None
     ) -> None:
         """Read-only must not mean read-nothing: real rows still come back."""
-        from services.quant_dashboard.queries import load_quant_dashboard
+        from services.experiments.queries import load_experiments
 
         catalog = _catalog_path(tmp_path)
         catalog.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(catalog)
         try:
-            conn.execute(
-                "CREATE TABLE experiment_runs (id INTEGER PRIMARY KEY, created_at TEXT)"
-            )
+            conn.execute("CREATE TABLE experiment_runs (id INTEGER PRIMARY KEY, created_at TEXT)")
             conn.executemany(
                 "INSERT INTO experiment_runs (id, created_at) VALUES (?, ?)",
                 [(1, "2026-01-01"), (2, "2026-01-02")],
@@ -136,18 +136,19 @@ class TestExistingDatabaseIsStillRead:
         finally:
             conn.close()
 
-        payload = load_quant_dashboard(repo_root=str(tmp_path), limit=5)
+        payload = load_experiments(repo_root=str(tmp_path), limit=5)
 
         assert payload.counts["experiment_runs"] == 2, payload.errors
-        assert len(payload.sections["recent_experiments"]) == 2
-        # Newest first, per SECTION_SPECS ordering.
-        assert payload.sections["recent_experiments"][0]["created_at"] == "2026-01-02"
+        experiments = [run for run in payload.runs if run["kind"] == "experiment"]
+        assert len(experiments) == 2
+        # Newest first.
+        assert experiments[0]["created_at"] == "2026-01-02"
 
     def test_reading_an_existing_catalog_does_not_modify_it(
         self, tmp_path: Path, isolated_db_env: None
     ) -> None:
         """A read-only open must leave the file byte-identical."""
-        from services.quant_dashboard.queries import load_quant_dashboard
+        from services.experiments.queries import load_experiments
 
         catalog = _catalog_path(tmp_path)
         catalog.parent.mkdir(parents=True, exist_ok=True)
@@ -161,8 +162,8 @@ class TestExistingDatabaseIsStillRead:
 
         before = catalog.read_bytes()
 
-        load_quant_dashboard(repo_root=str(tmp_path), limit=5)
+        load_experiments(repo_root=str(tmp_path), limit=5)
 
         assert catalog.read_bytes() == before, (
-            "reading the dashboard mutated the catalog file"
+            "reading the Experiments tab mutated the catalog file"
         )
