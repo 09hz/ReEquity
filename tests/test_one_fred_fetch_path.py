@@ -32,7 +32,7 @@ DELEGATING_MODULES = (
     "Live/services/research/evidence_hydration.py",
     "Live/services/research/research_analyst_gap_fill.py",
     "Live/services/research/research_analyst_macro_anchors.py",
-    "Live/services/ai/research_autolab/download_fred_macro.py",
+    "Live/services/research/macro_overlay/download_fred_macro.py",
 )
 
 #: The one module allowed to construct a FRED request.

@@ -42,7 +42,7 @@ def build_detailed_report(payload: dict[str, Any]) -> str:
         by_hypothesis[str(row.get('hypothesis_id', ''))].append(row)
 
     lines: list[str] = []
-    lines.append('# Research Autolab Detailed Report')
+    lines.append('# Macro Overlay Detailed Report')
     lines.append('')
     lines.append(f"Generated at: `{payload.get('generated_at') or datetime.now(timezone.utc).isoformat()}`")
     lines.append(f"Safety mode: `{payload.get('safety', 'simulation-only')}`")
@@ -138,6 +138,8 @@ def write_report_bundle(
     data_dir = out_dir / 'data'
     run_id = str(run_id or payload.get('run_id') or _report_timestamp())
 
+    # The default artifact directories and filenames keep their historical
+    # "autolab_" names on purpose: the owner has data under them (bd ReEquity-1lg).
     report_dir = Path(report_dir) if report_dir is not None else data_dir / 'autolab_report'
     payload_dir = Path(payload_dir) if payload_dir is not None else data_dir / 'autolab_payload'
     journal_dir = Path(journal_dir) if journal_dir is not None else data_dir / 'autolab_journal'

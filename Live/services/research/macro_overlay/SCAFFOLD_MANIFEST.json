@@ -1,0 +1,12 @@
+{
+  "package": "<repo-root>\\Live\\services\\research\\macro_overlay",
+  "files": [
+    "<repo-root>\\Live\\services\\research\\macro_overlay\\__init__.py",
+    "<repo-root>\\Live\\services\\research\\macro_overlay\\models.py",
+    "<repo-root>\\Live\\services\\research\\macro_overlay\\safety.py",
+    "<repo-root>\\Live\\services\\research\\macro_overlay\\planner.py",
+    "<repo-root>\\Live\\services\\research\\macro_overlay\\runner_stub.py",
+    "<repo-root>\\Live\\services\\research\\macro_overlay\\cli.py"
+  ],
+  "next_step": "Wire runner_stub.run_backtest_request() to the existing BackTestEngine after validating data availability."
+}

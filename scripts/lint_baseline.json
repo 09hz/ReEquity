@@ -66,7 +66,7 @@
    "F401": 1,
    "F841": 1
   },
-  "Live/services/ai/research_autolab/cli.py": {
+  "Live/services/research/macro_overlay/cli.py": {
    "F401": 1
   },
   "Live/services/ai/strategy_grammar_guard.py": {
@@ -388,28 +388,28 @@
   "Live/services/ai/research_analyst_callbacks.py": {
    "unformatted": 1
   },
-  "Live/services/ai/research_autolab/cli.py": {
+  "Live/services/research/macro_overlay/cli.py": {
    "unformatted": 1
   },
-  "Live/services/ai/research_autolab/csv_runner.py": {
+  "Live/services/research/macro_overlay/csv_runner.py": {
    "unformatted": 1
   },
-  "Live/services/ai/research_autolab/download_fred_macro.py": {
+  "Live/services/research/macro_overlay/download_fred_macro.py": {
    "unformatted": 1
   },
-  "Live/services/ai/research_autolab/reporter.py": {
+  "Live/services/research/macro_overlay/reporter.py": {
    "unformatted": 1
   },
-  "Live/services/ai/research_autolab/safety.py": {
+  "Live/services/research/macro_overlay/safety.py": {
    "unformatted": 1
   },
-  "Live/services/ai/research_autolab/sim_guard.py": {
+  "Live/services/research/macro_overlay/sim_guard.py": {
    "unformatted": 1
   },
-  "Live/services/ai/research_autolab/strategy_journal.py": {
+  "Live/services/research/macro_overlay/strategy_journal.py": {
    "unformatted": 1
   },
-  "Live/services/ai/research_autolab/ui_callbacks.py": {
+  "Live/services/research/macro_overlay/ui_callbacks.py": {
    "unformatted": 1
   },
   "Live/services/ai/research_aware_advisor.py": {

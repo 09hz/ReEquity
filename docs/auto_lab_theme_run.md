@@ -94,3 +94,25 @@ Nothing is wired at import time.
 
 The `module` column on the experiment row is `auto_lab_theme`. Data-quality
 `dataset_name` values are `auto_lab_theme_<evaluation_source>`.
+
+## AI Auto Lab is not the Macro Overlay
+
+Two unrelated subsystems were both called "autolab" until bd ReEquity-1lg. They
+are separate features with separate tabs, engines and artifacts:
+
+- **AI Auto Lab** (`services/ai/auto_lab_orchestrator`, `ui/auto_lab_ui.py`) is
+  the strategy research engine and its own tab. It generates strategy
+  candidates, backtests them, sizes them, walk-forward and universe tests them,
+  and scores them. The Theme run described above is one of its run modes. Its
+  component ids are `main-autolab-*`.
+- **Macro Overlay** (`services/research/macro_overlay`,
+  `ui/macro_overlay_ui.py`) is a panel *inside the Newsroom tab*. It refreshes
+  local FRED macro series CSVs, then runs one baseline strategy suite and one
+  macro-filtered suite over the same hypotheses and compares them per
+  (hypothesis, symbol, lookback, holding period) — the question it answers is
+  "does the macro filter help?", not "what strategy should we try?". Its
+  component ids are `macro-overlay-*`. It was named `research_autolab` until
+  bd ReEquity-1lg; its on-disk data and artifact directories deliberately keep
+  their historical `autolab_*` names so existing data is not orphaned.
+
+Neither places orders. Both are simulation-only.

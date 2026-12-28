@@ -370,10 +370,10 @@ with STARTUP_HEALTH.guard("RESEARCH ANALYST"):
 
     register_research_analyst_callbacks(app)
 
-with STARTUP_HEALTH.guard("RESEARCH AUTOLAB"):
-    from services.ai.research_autolab.ui_callbacks import register_research_autolab_callbacks
+with STARTUP_HEALTH.guard("MACRO OVERLAY"):
+    from services.research.macro_overlay.ui_callbacks import register_macro_overlay_callbacks
 
-    register_research_autolab_callbacks(app)
+    register_macro_overlay_callbacks(app)
 
 with STARTUP_HEALTH.guard("AI AUTO LAB"):
     from services.ai.auto_lab_orchestrator.auto_lab_main_callbacks import (

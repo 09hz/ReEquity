@@ -56,24 +56,24 @@
     ]
   },
   {
-    "callback": "_run_autolab",
+    "callback": "_run_macro_overlay",
     "inputs": [
-      "autolab-refresh-macro.n_clicks",
-      "autolab-run-comparison.n_clicks",
-      "autolab-clear.n_clicks"
+      "macro-overlay-refresh-macro.n_clicks",
+      "macro-overlay-run-comparison.n_clicks",
+      "macro-overlay-clear.n_clicks"
     ],
     "outputs": [
-      "autolab-status.children",
-      "autolab-artifacts.children",
-      "autolab-top-table.children",
-      "autolab-summary.children",
-      "autolab-last-results.data"
+      "macro-overlay-status.children",
+      "macro-overlay-artifacts.children",
+      "macro-overlay-top-table.children",
+      "macro-overlay-summary.children",
+      "macro-overlay-last-results.data"
     ],
     "state": [
-      "autolab-bars-dir.value",
-      "autolab-macro-dir.value",
-      "autolab-symbols.value",
-      "autolab-series-ids.value"
+      "macro-overlay-bars-dir.value",
+      "macro-overlay-macro-dir.value",
+      "macro-overlay-symbols.value",
+      "macro-overlay-series-ids.value"
     ]
   },
   {

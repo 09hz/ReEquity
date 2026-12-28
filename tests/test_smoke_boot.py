@@ -234,7 +234,9 @@ def test_startup_health_covers_the_known_subsystems(app_module):
         # subsystem it named was deleted, not merely unregistered. See
         # tests/test_watch_replay_controls.py for the guards that keep it gone.
         "RESEARCH ANALYST",
-        "RESEARCH AUTOLAB",
+        # "RESEARCH AUTOLAB" renamed to "MACRO OVERLAY" (bd ReEquity-1lg): the
+        # guard is the same registration, under the feature's real name. Still 13.
+        "MACRO OVERLAY",
         "AI AUTO LAB",
         # "DATA LIBRARY" and "QUANT DASHBOARD" merged into one "EXPERIMENTS"
         # guard with the tabs themselves (bd ReEquity-3d0.6): boot reports

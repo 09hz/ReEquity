@@ -20,7 +20,7 @@ def download_fred_graph_csv(series_id: str) -> list[dict[str, object]]:
     A delegation. The fetch, the CSV parsing and the column-name fallbacks now
     live in ``services.research.series.fred_series``, which is the single FRED
     fetch path (bd ReEquity-liz.11). This module keeps its CLI and its
-    ``date,value`` on-disk output, which ``research_autolab`` reads back.
+    ``date,value`` on-disk output, which ``macro_overlay`` reads back.
 
     Kept as a named function rather than inlined at both call sites because
     ``ui_callbacks`` imports it; the name is the module's published surface.
@@ -37,7 +37,7 @@ def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Download FRED macro series CSVs for Research Autolab.")
+    parser = argparse.ArgumentParser(description="Download FRED macro series CSVs for Macro Overlay.")
     parser.add_argument("--series-ids", default=DEFAULT_SERIES_IDS)
     parser.add_argument(
         "--out-dir",
