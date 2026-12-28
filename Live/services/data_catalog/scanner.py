@@ -473,6 +473,72 @@ def _unchanged_since_last_scan(
     return True
 
 
+def _rekey_legacy_artifact_ids(
+    live_root: Path,
+    store: DataCatalogStore,
+    conn: sqlite3.Connection,
+    result: dict,
+) -> None:
+    """Bring pre-path-addressed artifact ids up to date before the walk.
+
+    data_artifacts keys on artifact_id and holds file_path UNIQUE. A row
+    written before identity became path-addressed (bd ReEquity-5ut.11) still
+    carries its old content-derived id, so upsert_artifact's
+    ON CONFLICT(artifact_id) never fires for it: the statement is an INSERT of
+    a NEW id for a path the table already has, and SQLite raises
+    "UNIQUE constraint failed: data_artifacts.file_path". The owner's catalog
+    produced 197 of those, and because the colliding row never refreshed, no
+    JSON row in a legacy run directory ever got the run_id its payload
+    declares -- which then starves attach_inferred_run_ids of the evidence
+    every run-less file beside it depends on (bd ReEquity-6js).
+
+    The re-key itself is migrations.migrate_artifact_ids_to_paths, which also
+    moves the dependent preview rows with the artifact. It is called, not
+    reimplemented (AGENTS.md rule 6); its CLI stays as the manual tool. It is
+    idempotent and cheap when nothing needs changing -- one SELECT over
+    data_artifacts and no writes -- so running it on every scan is affordable.
+
+    WHY THIS SEAM: it is the one place every live rescan passes through (the
+    Data Library's scan button via scan_job_manager, the self-tests, and
+    scanner.main()), and it is the first statement of the scan's own session,
+    so the re-key lands before artifact_fingerprints reads the ids the walk
+    compares against -- on the scan's single connection and inside its
+    transaction, which keeps the scan one connection and one transaction. Read
+    paths never reach it: the Experiments tab opens the store with
+    read_only=True and only queries, and the guard below means even a
+    read-only store handed to a scan writes nothing.
+    """
+    if store.read_only or not store.db_path.is_file():
+        return
+    # Imported here, not at module scope: migrations imports this module for
+    # managed_artifact_id / path_artifact_id.
+    from .migrations import migrate_artifact_ids_to_paths
+
+    changes_before = conn.total_changes
+    try:
+        migration = migrate_artifact_ids_to_paths(
+            live_root, dry_run=False, conn=conn
+        )
+    except Exception as exc:
+        if conn.total_changes != changes_before:
+            # It failed PART WAY THROUGH its UPDATEs. Half a re-key must never
+            # be committed with the rest of the scan, so let it escape: nothing
+            # else has run yet (this is the session's first statement), so
+            # store.session() closes without committing and the catalog is left
+            # exactly as it was.
+            raise
+        # It failed before writing anything -- a path-derived id collision is
+        # detected up front, from the SELECT alone. Record it like a per-file
+        # failure instead: the walk still runs and the scan reports
+        # PASS_WITH_ERRORS rather than raising.
+        result["errors"].append({
+            "path": str(store.db_path),
+            "error": f"legacy artifact id re-key failed: {exc}",
+        })
+        return
+    result["artifacts_rekeyed"] = int(migration["artifacts_changed"])
+
+
 def scan_data_folder(
     live_root: Path,
     data_root: Path | None = None,
@@ -517,6 +583,10 @@ def scan_data_folder(
         # sidecar JSON declares (attach_inferred_run_ids). Like files_unchanged,
         # reported but not persisted by record_scan.
         "runs_attached": 0,
+        # Rows whose pre-path-addressed artifact_id this scan re-keyed
+        # (_rekey_legacy_artifact_ids). Reported, not persisted, for the same
+        # reason as the two fields above.
+        "artifacts_rekeyed": 0,
         "errors": [],
         "artifact_type_counts": {},
     }
@@ -532,6 +602,11 @@ def scan_data_folder(
         return result
 
     with store.session() as conn:
+        # First, before anything reads an id: a legacy row must already hold
+        # its path-derived id when the first upsert computes that id, or the
+        # upsert collides on file_path instead of updating the row.
+        _rekey_legacy_artifact_ids(live_root, store, conn, result)
+
         # One query each, before the walk, instead of a SELECT per file. Both are
         # the inputs to the re-hash decision below.
         fingerprints = store.artifact_fingerprints(conn=conn)
