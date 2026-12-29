@@ -218,7 +218,7 @@ def _build_strategy_backtest_panel():
                                 min=100,
                                 step=100,
                                 value=100000,
-                                className="paper-input",
+                                className="paper-input field-num",
                                 debounce=True,
                             ),
                         ],
@@ -233,16 +233,30 @@ def _build_strategy_backtest_panel():
                                 min=1,
                                 step=1,
                                 value=10,
-                                className="paper-input",
+                                className="paper-input field-num",
                                 debounce=True,
                             ),
                         ],
                     ),
+                ],
+            ),
+            # The button is deliberately NOT a child of
+            # .strategy-backtest-controls (bd ReEquity-3d0.9). That grid is
+            # repeat(auto-fit, minmax(--field-min, 1fr)) with the default
+            # align-items: stretch, so a button inside it took a whole 1fr
+            # column and was pulled to the height of the label+input field
+            # boxes next to it -- measured 455 x 88 px at 1440 against 40 px
+            # for every other button on the screen. Its own action row keeps
+            # it at the shared control height, and strategy-run-btn is the
+            # primary style this action deserves (it was the grey help style).
+            html.Div(
+                className="strategy-backtest-actions",
+                children=[
                     html.Button(
                         "Run Backtest",
                         id="strategy-run-backtest",
                         n_clicks=0,
-                        className="strategy-help-btn",
+                        className="strategy-run-btn",
                     ),
                 ],
             ),
@@ -290,7 +304,7 @@ def _strategy_build_ai_advisor_panel():
                         ],
                         value="general",
                         clearable=False,
-                        className="strategy-ai-dropdown",
+                        className="strategy-ai-dropdown field-md",
                     ),
                 ],
                 className="strategy-ai-field",
@@ -365,7 +379,7 @@ def _strategy_build_ai_advisor_panel():
                         min=20,
                         max=2000,
                         step=10,
-                        className="strategy-ai-number",
+                        className="strategy-ai-number field-num",
                     ),
                     html.Button(
                         "Ask Advisor",
