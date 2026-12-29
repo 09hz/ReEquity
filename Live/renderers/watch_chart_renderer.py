@@ -18,10 +18,6 @@ class WatchChartRenderer:
         fig = go.Figure()
         fig.update_layout(
             title=title,
-            template="plotly_dark",
-            paper_bgcolor="#0d1b4f",
-            plot_bgcolor="#0d1b4f",
-            font={"color": "#e8f1ff"},
             dragmode="pan",
             hovermode="x unified",
         )

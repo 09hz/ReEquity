@@ -127,6 +127,9 @@ hr { border: 0; border-top: 1px solid var(--line); }
 
 /* Main navigation */
 .main-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 0; margin: 0 0 var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-panel); }
+/* dcc.Tab renders div.tab > span with display: block, so the label sat 2px
+   from the top of a 44px tab (audit L3). Flex centres it both ways. */
+.main-tab, .nav-group { display: flex !important; align-items: center; justify-content: center; }
 .main-tab {
   position: relative; min-height: 40px; padding: 0 var(--s3) !important; border: 0 !important; border-right: 1px solid var(--line) !important; border-radius: 0 !important;
   background: var(--surface) !important; color: var(--muted-strong) !important; font-size: var(--fs-sm) !important; font-weight: 650 !important; letter-spacing: .055em !important;
@@ -175,7 +178,9 @@ button:disabled, .disabled, [aria-disabled="true"] { opacity: .42; cursor: not-a
 .danger, .strategy-clear-btn, .paper-reset-btn, .replay-range-cancel { background: var(--surface); color: var(--negative); border-color: var(--negative); }
 .paper-buy-btn { color: var(--positive); border-color: var(--positive); background: var(--surface); }
 .paper-sell-btn, .paper-short-btn { color: var(--negative); border-color: var(--negative); background: var(--surface); }
-.range-btn.active, .active { background: var(--action-bg) !important; color: var(--action-ink) !important; border-color: var(--action-bg) !important; box-shadow: inset 0 -2px 0 var(--action-ink); }
+/* Not Plotly's modebar: its active tool button also carries .active, and this
+   rule painted it as a solid white block (bd ReEquity-fmx, audit M7). */
+.range-btn.active, .active:not(.modebar-btn) { background: var(--action-bg) !important; color: var(--action-ink) !important; border-color: var(--action-bg) !important; box-shadow: inset 0 -2px 0 var(--action-ink); }
 
 input, textarea, select, .paper-input, .newsroom-input, .autolab-input, .macro-overlay-input, .macro-overlay-textarea, .strategy-ai-textarea, .strategy-ai-contextarea, .strategy-ai-number, .research-analyst-number, .research-analyst-question, .data-library-input {
   width: 100%; min-width: 0; min-height: var(--control-h); padding: 6px var(--control-pad-x); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-input); color: var(--control-ink); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .08); outline: 0; font-size: var(--fs-body); line-height: 1.3;
@@ -339,10 +344,12 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .watch-live-guard-detail { color: var(--ink-2); }
 
 /* Workspace tabs */
-.watch-workspace-tabs, .strategy-inner-tabs { display: flex; flex-wrap: wrap; gap: 0; margin-top: var(--s3); border-bottom: 1px solid var(--line-strong); }
-.watch-workspace-tab, .strategy-inner-tab { min-height: 38px; padding: 9px 14px !important; border: 1px solid var(--line) !important; border-bottom: 0 !important; border-radius: var(--radius-sm) var(--radius-sm) 0 0 !important; background: var(--surface) !important; color: var(--muted-strong) !important; font-size: var(--fs-sm) !important; font-weight: 650 !important; letter-spacing: .045em; text-transform: uppercase; }
-.watch-workspace-tab:hover, .strategy-inner-tab:hover { background: var(--surface-3) !important; color: var(--ink) !important; }
-.watch-workspace-tab-selected, .strategy-inner-tab-selected { background: var(--surface-3) !important; color: var(--ink) !important; border-color: var(--line-strong) !important; box-shadow: inset 0 -2px 0 var(--accent); }
+.watch-workspace-tabs, .strategy-inner-tabs, .experiments-views { display: flex; flex-wrap: wrap; gap: 0; margin-top: var(--s3); border-bottom: 1px solid var(--line-strong); }
+.watch-workspace-tab, .strategy-inner-tab, .experiments-view-tab { min-height: 38px; padding: 9px 14px !important; border: 1px solid var(--line) !important; border-bottom: 0 !important; border-radius: var(--radius-sm) var(--radius-sm) 0 0 !important; background: var(--surface) !important; color: var(--muted-strong) !important; font-size: var(--fs-sm) !important; font-weight: 650 !important; letter-spacing: .045em; text-transform: uppercase; }
+.watch-workspace-tab:hover, .strategy-inner-tab:hover, .experiments-view-tab:hover { background: var(--surface-3) !important; color: var(--ink) !important; }
+/* Experiments' Runs / All artifacts used Dash's default tab look: a solid
+   white selected tab unlike every other tab here (audit L7). */
+.watch-workspace-tab-selected, .strategy-inner-tab-selected, .experiments-view-tab-selected { background: var(--surface-3) !important; color: var(--ink) !important; border-color: var(--line-strong) !important; box-shadow: inset 0 -2px 0 var(--accent); }
 .watch-workspace-panel { padding-top: var(--s3); }
 
 /* Paper trading / analytics */
@@ -390,6 +397,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .experiments-health { display: grid; gap: var(--s3); margin-bottom: var(--s3); }
 .experiments-views { margin-bottom: var(--s3); }
 .experiments-runs-view { padding-top: var(--s3); }
+.experiments-diagnostics { margin: var(--s4) 0 0; }
 /* .experiments-table carries min-width: var(--table-wide-min) (980px) and the
    two-column .data-library-main gave the left side 587px, so the run table
    scrolled sideways at every width, forever (bd ReEquity-3d0.9 D5). The master
@@ -532,6 +540,8 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 /* Starting / target cash hold up to 100,000,000: a half-column box left the
    value 54px of room and "12000" showed as "120(" (bd ReEquity-m5i). */
 .autolab-two-col > .autolab-cash-field { grid-column: 1 / -1; }
+/* The Command output heading is the textarea's <label>; it keeps the h3 look. */
+.autolab-card-label-title > label { display: inline; margin: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: none; }
 .macro-overlay-page .macro-overlay-controls {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--s2);
@@ -724,7 +734,8 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
   .topbar { grid-template-columns: 1fr; align-items: start; }
   .quote-strip { text-align: left; }
   .main-tabs, .nav-groups { display: flex; flex-direction: row !important; flex-wrap: nowrap; align-items: stretch; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-gutter: stable; }
-  .main-tab, .nav-group { flex: 0 0 128px; border-right: 1px solid var(--line) !important; border-bottom: 0 !important; white-space: nowrap; }
+  /* Grow to fill the bar: five fixed 128px groups left its right fifth empty. */
+  .main-tab, .nav-group { flex: 1 0 128px; border-right: 1px solid var(--line) !important; border-bottom: 0 !important; white-space: nowrap; }
   .controls-row, .paper-controls-row { display: grid; grid-template-columns: 1fr; }
   /* One column here, but the field caps still hold: a ticker picker at 744px
      was one of the measured defects, not a mobile convenience. */

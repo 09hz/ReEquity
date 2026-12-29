@@ -310,10 +310,8 @@ def register_dashboard_callbacks(app, context: CallbackContext):
                     fig = _empty_figure(f"{symbol} | Loading live candles...")
                     quote_text = f"LIVE · {company_name} ({symbol}) · Loading live data..."
 
-                    metrics = [
-                        html.Div(f"{symbol} / {company_name}", className="metric-price"),
-                        html.Div("Waiting for live candles...", className="metric-muted"),
-                    ]
+                    # No symbol line: the top bar names it (bd ReEquity-fmx).
+                    metrics = [html.Div("Waiting for live candles...", className="metric-muted")]
 
                     stats = [
                         html.Div(

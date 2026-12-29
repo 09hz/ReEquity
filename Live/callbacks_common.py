@@ -35,10 +35,10 @@ RANGE_DAYS = {
 
 def _build_metrics_strip(symbol: str, company: str, last, open_, updated_at, prefix: str = "USD"):
     if last is None:
-        return [
-            html.Div(f"{symbol} / {company}", className="metric-price"),
-            html.Div("Waiting for data...", className="metric-muted"),
-        ]
+        # The top bar already names the symbol; repeating "MSFT / Microsoft"
+        # here in the big monospace price style read as a second header
+        # (bd ReEquity-fmx, audit L5). The price slot waits for a price.
+        return [html.Div("Waiting for data...", className="metric-muted")]
 
     last_f = float(last)
     open_f = float(open_) if open_ not in (None, 0) else last_f
@@ -113,10 +113,6 @@ def _empty_figure(title: str) -> go.Figure:
     fig = go.Figure()
     fig.update_layout(
         title=title,
-        template="plotly_dark",
-        paper_bgcolor="#0d1b4f",
-        plot_bgcolor="#0d1b4f",
-        font={"color": "#e8f1ff"},
         dragmode="pan",
         hovermode="x unified",
     )

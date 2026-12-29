@@ -6,7 +6,7 @@ from dash import dcc, html
 def _date_input(component_id: str, label: str, value: str):
     return html.Div(
         [
-            html.Label(label, className="autolab-label"),
+            html.Label(label, htmlFor=component_id, className="autolab-label"),
             dcc.Input(id=component_id, value=value, className="autolab-input", debounce=True),
         ]
     )
@@ -18,7 +18,7 @@ def _number_input(
     return html.Div(
         **({"className": wrapper_class} if wrapper_class else {}),
         children=[
-            html.Label(label, className="autolab-label"),
+            html.Label(label, htmlFor=component_id, className="autolab-label"),
             dcc.Input(
                 id=component_id,
                 type="number",
@@ -103,7 +103,7 @@ def build_theme_run_card() -> html.Div:
                 children=[
                     html.Div(
                         [
-                            html.Label("Theme", className="autolab-label"),
+                            html.Label("Theme", htmlFor="main-autolab-theme-input", className="autolab-label"),
                             dcc.Input(
                                 id="main-autolab-theme-input",
                                 value=THEME_RUN_DEFAULT_THEME,
@@ -364,7 +364,7 @@ def build_auto_lab_tab() -> html.Div:
                         className="autolab-card autolab-settings-universe",
                         children=[
                             html.H3("Universe settings", className="surfaceTextWhite"),
-                            html.Label("Symbols", className="autolab-label"),
+                            html.Label("Symbols", htmlFor="main-autolab-symbols", className="autolab-label"),
                             dcc.Input(
                                 id="main-autolab-symbols",
                                 value="AMD,NVDA,MSFT,AAPL,TSLA",
@@ -388,7 +388,7 @@ def build_auto_lab_tab() -> html.Div:
                         className="autolab-card autolab-settings-discovery",
                         children=[
                             html.H3("AI Symbol Discovery", className="surfaceTextWhite"),
-                            html.Label("Theme / focus", className="autolab-label"),
+                            html.Label("Theme / focus", htmlFor="main-autolab-discovery-theme", className="autolab-label"),
                             dcc.Input(
                                 id="main-autolab-discovery-theme",
                                 value="semiconductors, AI infrastructure, liquid large caps",
@@ -402,7 +402,7 @@ def build_auto_lab_tab() -> html.Div:
                                     html.Div(
                                         [
                                             html.Label(
-                                                "Action", className="autolab-label"
+                                                "Action", htmlFor="main-autolab-suggest-symbols", className="autolab-label"
                                             ),
                                             html.Button(
                                                 "Suggest Symbols",
@@ -474,7 +474,7 @@ def build_auto_lab_tab() -> html.Div:
                                     _number_input("main-autolab-top-n", "Top N validation", 3, 1, 20, 1),
                                 ],
                             ),
-                            html.Label("Sizing mode", className="autolab-label"),
+                            html.Label("Sizing mode", htmlFor="main-autolab-sizing-mode", className="autolab-label"),
                             dcc.Dropdown(
                                 id="main-autolab-sizing-mode",
                                 options=[
@@ -590,7 +590,7 @@ def build_auto_lab_tab() -> html.Div:
                         className="autolab-help",
                     ),
                     html.Label(
-                        "Promoted candidate", className="autolab-label"
+                        "Promoted candidate", htmlFor="main-autolab-paper-review-candidate", className="autolab-label"
                     ),
                     dcc.Dropdown(
                         id="main-autolab-paper-review-candidate",
@@ -660,7 +660,7 @@ def build_auto_lab_tab() -> html.Div:
                     # The heading is the textarea's label: a <label> inside the
                     # <h3>, so the box has an accessible name and looks unchanged.
                     html.H3(
-                        html.Label("Command output"),
+                        html.Label("Command output", htmlFor="main-autolab-command-output"),
                         className="surfaceTextWhite autolab-card-label-title",
                     ),
                     dcc.Textarea(
