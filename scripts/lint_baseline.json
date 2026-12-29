@@ -1,8 +1,8 @@
 {
  "_totals": {
   "ruff": 115,
-  "ruff-format": 267,
-  "mypy": 201
+  "ruff-format": 264,
+  "mypy": 199
  },
  "ruff": {
   "Live/app.py": {
@@ -66,9 +66,6 @@
    "F401": 1,
    "F841": 1
   },
-  "Live/services/research/macro_overlay/cli.py": {
-   "F401": 1
-  },
   "Live/services/ai/strategy_grammar_guard.py": {
    "B023": 2
   },
@@ -115,6 +112,9 @@
    "B905": 1
   },
   "Live/services/research/fred_newsroom_adapter.py": {
+   "F401": 1
+  },
+  "Live/services/research/macro_overlay/cli.py": {
    "F401": 1
   },
   "Live/services/research/newsroom_callbacks.py": {
@@ -253,15 +253,6 @@
   "Live/renderers/watch_chart_renderer.py": {
    "unformatted": 1
   },
-  "Live/scripts/diagnose_auto_lab_capital_callback_v22_2_3.py": {
-   "unformatted": 1
-  },
-  "Live/scripts/diagnose_auto_lab_ui_overlap_v22_1.py": {
-   "unformatted": 1
-  },
-  "Live/scripts/v22_0_auto_lab_ui_launcher.py": {
-   "unformatted": 1
-  },
   "Live/services/ai/__init__.py": {
    "unformatted": 1
   },
@@ -386,30 +377,6 @@
    "unformatted": 1
   },
   "Live/services/ai/research_analyst_callbacks.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/macro_overlay/cli.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/macro_overlay/csv_runner.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/macro_overlay/download_fred_macro.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/macro_overlay/reporter.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/macro_overlay/safety.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/macro_overlay/sim_guard.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/macro_overlay/strategy_journal.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/macro_overlay/ui_callbacks.py": {
    "unformatted": 1
   },
   "Live/services/ai/research_aware_advisor.py": {
@@ -593,6 +560,30 @@
    "unformatted": 1
   },
   "Live/services/research/http_identity.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/macro_overlay/cli.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/macro_overlay/csv_runner.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/macro_overlay/download_fred_macro.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/macro_overlay/reporter.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/macro_overlay/safety.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/macro_overlay/sim_guard.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/macro_overlay/strategy_journal.py": {
+   "unformatted": 1
+  },
+  "Live/services/research/macro_overlay/ui_callbacks.py": {
    "unformatted": 1
   },
   "Live/services/research/news_feeds.py": {
@@ -1010,12 +1001,6 @@
   "Live/core/StrategyEngine.py": {
    "arg-type": 2,
    "operator": 2
-  },
-  "Live/scripts/diagnose_auto_lab_capital_callback_v22_2_3.py": {
-   "type-var": 1
-  },
-  "Live/scripts/diagnose_auto_lab_ui_overlap_v22_1.py": {
-   "var-annotated": 1
   },
   "Live/services/ai/__init__.py": {
    "assignment": 3,
