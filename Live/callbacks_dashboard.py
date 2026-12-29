@@ -308,12 +308,13 @@ def register_dashboard_callbacks(app, context: CallbackContext):
                         pass
 
                     fig = _empty_figure(f"{symbol} | Loading live candles...")
-                    quote_text = f"LIVE · {company_name} ({symbol}) · Loading live data..."
+                    # The quote strip sits beside the pair title, which already
+                    # names the symbol: it carries only the live status, not a
+                    # second "Company (SYM)" in monospace (bd ReEquity-fmx, L5).
+                    quote_text = "LIVE · Loading live data..."
 
-                    metrics = [
-                        html.Div(f"{symbol} / {company_name}", className="metric-price"),
-                        html.Div("Waiting for live candles...", className="metric-muted"),
-                    ]
+                    # No symbol line: the top bar names it (bd ReEquity-fmx).
+                    metrics = [html.Div("Waiting for live candles...", className="metric-muted")]
 
                     stats = [
                         html.Div(
@@ -342,7 +343,7 @@ def register_dashboard_callbacks(app, context: CallbackContext):
 
             if bars is None or bars.empty:
                 fig = _empty_figure(f"{symbol} | Waiting for live candles...")
-                quote_text = f"LIVE · {company_name} ({symbol}) · Waiting for candles"
+                quote_text = "LIVE · Waiting for candles"
                 return quote_text, fig, [], []
 
             latest_time = str(bars.iloc[-1]["time"])
@@ -367,7 +368,7 @@ def register_dashboard_callbacks(app, context: CallbackContext):
             ):
                 updated = snap.updated_at.strftime("%H:%M:%S") if snap.updated_at else "--:--:--"
                 quote_text = (
-                    f"LIVE · {company_name} ({symbol}) · Updated {updated} · "
+                    f"LIVE · Updated {updated} · "
                     f"Last {current_price:,.2f}"
                 )
                 open_val = float(bars.iloc[0]["open"])
@@ -423,7 +424,7 @@ def register_dashboard_callbacks(app, context: CallbackContext):
 
             updated = snap.updated_at.strftime("%H:%M:%S") if snap.updated_at else "--:--:--"
             quote_text = (
-                f"LIVE · {company_name} ({symbol}) · Updated {updated} · "
+                f"LIVE · Updated {updated} · "
                 f"Last {current_price:,.2f}"
             )
 

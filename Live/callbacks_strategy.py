@@ -239,10 +239,6 @@ def register_strategy_callbacks(app, context: CallbackContext):
 
             fig.update_layout(
                 title="Cumulative Realized PnL",
-                template="plotly_dark",
-                paper_bgcolor="#10101a",
-                plot_bgcolor="#0a0a12",
-                font={"color": "#f1f1f8"},
                 height=280,
                 margin=dict(l=42, r=24, t=50, b=38),
                 showlegend=False,
@@ -322,13 +318,11 @@ def register_strategy_callbacks(app, context: CallbackContext):
 
             fig.update_xaxes(
                 showgrid=True,
-                gridcolor="rgba(255,255,255,0.06)",
             )
 
             fig.update_yaxes(
                 title="PnL $",
                 showgrid=True,
-                gridcolor="rgba(255,255,255,0.06)",
                 zeroline=False,
             )
 
@@ -385,10 +379,6 @@ def register_strategy_callbacks(app, context: CallbackContext):
 
         fig.update_layout(
             title="Backtest Cumulative PnL",
-            template="plotly_dark",
-            paper_bgcolor="#10101a",
-            plot_bgcolor="#0a0a12",
-            font={"color": "#f1f1f8"},
             height=300,
             margin=dict(l=42, r=24, t=50, b=38),
             showlegend=False,
@@ -437,13 +427,11 @@ def register_strategy_callbacks(app, context: CallbackContext):
                 fig.update_yaxes(
                     title="PnL $",
                     showgrid=True,
-                    gridcolor="rgba(255,255,255,0.06)",
                     zeroline=False,
                 )
 
                 fig.update_xaxes(
                     showgrid=True,
-                    gridcolor="rgba(255,255,255,0.06)",
                 )
 
         return dcc.Graph(

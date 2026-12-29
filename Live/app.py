@@ -72,6 +72,12 @@ from ui.navigation import (
 )
 from services.experiments.ui import build_experiments_layout
 from services.jobs.leave_guard import build_leave_guard_layout
+from ui.chart_theme import install_chart_theme
+from ui.index_page import INDEX_STRING
+
+# Every figure takes the stylesheet's colours from one Plotly template; it must
+# be the default before the layout below builds its first figure.
+install_chart_theme()
 
 try:
     from services.paper_trading_service import PaperTradingService
@@ -127,6 +133,7 @@ SYMBOL_OPTIONS = market_data_provider.get_symbol_options() or rt.get_symbol_opti
 
 app = Dash(__name__, suppress_callback_exceptions=True)
 app.title = APP_TITLE
+app.index_string = INDEX_STRING
 
 app.layout = html.Div(
     className="app-shell",
