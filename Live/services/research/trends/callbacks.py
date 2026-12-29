@@ -63,17 +63,12 @@ def build_trend_figure(result: TrendResult | None = None) -> go.Figure:
         )
     units = {item.units for item in series}
     figure.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#08080b",
-        plot_bgcolor="#08080b",
-        font={"color": "#f4f4f4"},
         height=560,
         margin={"l": 60, "r": 20, "t": 20, "b": 40},
         showlegend=True,
         legend={"orientation": "v", "x": 0, "y": -0.12, "yanchor": "top"},
         hovermode="x unified",
-        xaxis={"gridcolor": "#343434"},
-        yaxis={"gridcolor": "#343434", "title": units.pop() if len(units) == 1 else ""},
+        yaxis={"title": units.pop() if len(units) == 1 else ""},
     )
     return figure
 

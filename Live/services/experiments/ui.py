@@ -702,23 +702,35 @@ def build_experiments_layout() -> Any:
             dcc.Store(id="experiments-repo-root", data=str(find_repo_root(Path(__file__)))),
             html.Div(
                 className="experiments-health",
-                children=[
-                    html.Div(id="experiments-status"),
-                    html.Div(id="experiments-counts"),
-                ],
+                children=[html.Div(id="experiments-counts")],
             ),
             dcc.Tabs(
                 id="experiments-views",
                 value="runs",
                 className="experiments-views",
                 children=[
-                    dcc.Tab(label="Runs", value="runs", children=[build_runs_view()]),
+                    dcc.Tab(
+                        label="Runs",
+                        value="runs",
+                        className="experiments-view-tab",
+                        selected_className="experiments-view-tab-selected",
+                        children=[build_runs_view()],
+                    ),
                     dcc.Tab(
                         label="All artifacts",
                         value="artifacts",
+                        className="experiments-view-tab",
+                        selected_className="experiments-view-tab-selected",
                         children=[build_all_artifacts_view()],
                     ),
                 ],
+            ),
+            # Store diagnostics (status, backend, repo path) are for checking the
+            # install, not for reading results: they sat first on the page, above
+            # the runs (bd ReEquity-fmx, audit L7). Same panel, after the content.
+            html.Div(
+                className="experiments-health experiments-diagnostics",
+                children=[html.Div(id="experiments-status")],
             ),
         ],
     )

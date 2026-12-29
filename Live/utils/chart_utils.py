@@ -201,9 +201,6 @@ def create_candlestick_figure(
         )
 
     fig.update_layout(
-        paper_bgcolor="black",
-        plot_bgcolor="black",
-        font={"color": "white"},
         dragmode="pan",
         hovermode="x unified",
         margin={"l": 40, "r": 20, "t": 50, "b": 40},
@@ -222,7 +219,6 @@ def create_candlestick_figure(
 
     fig.update_yaxes(
         showgrid=True,
-        gridcolor="rgba(255,255,255,0.05)",
         zeroline=False,
         showline=False,
         side="right",
