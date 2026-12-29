@@ -210,6 +210,18 @@
     ]
   },
   {
+    "callback": "control_setup_modal",
+    "inputs": [
+      "setup-keys-open-request.data",
+      "setup-keys-skip.n_clicks",
+      "setup-keys-result.data"
+    ],
+    "outputs": [
+      "setup-keys-modal.className"
+    ],
+    "state": []
+  },
+  {
     "callback": "export_json",
     "inputs": [
       "newsroom-export-json.n_clicks"
@@ -565,6 +577,17 @@
     ]
   },
   {
+    "callback": "render_setup_status",
+    "inputs": [
+      "main-tabs.value",
+      "setup-keys-result.data"
+    ],
+    "outputs": [
+      "setup-keys-status.children"
+    ],
+    "state": []
+  },
+  {
     "callback": "render_strategy_help_content",
     "inputs": [
       "strategy-show-language-guide.n_clicks",
@@ -660,6 +683,16 @@
       "paper-price-source.value",
       "replay-date.date"
     ]
+  },
+  {
+    "callback": "request_setup_modal",
+    "inputs": [
+      "setup-keys-open.n_clicks"
+    ],
+    "outputs": [
+      "setup-keys-open-request.data"
+    ],
+    "state": []
   },
   {
     "callback": "run_or_refresh",
@@ -904,6 +937,20 @@
       "data-library-scan-cancel-btn.disabled"
     ],
     "state": []
+  },
+  {
+    "callback": "submit_setup_form",
+    "inputs": [
+      "setup-keys-save.n_clicks"
+    ],
+    "outputs": [
+      "setup-keys-result.data",
+      "setup-keys-message.children",
+      "{\"key\": [\"ALL\"], \"type\": \"setup-keys-field\"}.value"
+    ],
+    "state": [
+      "{\"key\": [\"ALL\"], \"type\": \"setup-keys-field\"}.value"
+    ]
   },
   {
     "callback": "suggest_symbols",

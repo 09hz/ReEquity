@@ -55,7 +55,9 @@ pytestmark = pytest.mark.smoke
 # Bank indicator across countries on the Economic Trends screen.
 # 66 -> 67 (bd ReEquity-liz.12.4): hand_off_to_brief appends the charted trend
 # observations to the Newsroom research brief.
-EXPECTED_CALLBACK_COUNT = 67
+# 67 -> 71 (bd ReEquity-bhp): the setup keys form - control_setup_modal,
+# request_setup_modal, submit_setup_form and render_setup_status.
+EXPECTED_CALLBACK_COUNT = 71
 
 # Wiring the dropped Auto Lab self-test checked by source-text substring
 # (bd ReEquity-37j.7). Held here as behaviour against the registered callbacks:
