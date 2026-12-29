@@ -18,7 +18,8 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -90,13 +91,15 @@ def parse_health(log_text: str) -> tuple[int, int] | None:
     return (int(match.group(1)), int(match.group(2))) if match else None
 
 
-@pytest.fixture(scope="session")
-def live_app(tmp_path_factory, safety_env) -> Iterator[LiveApp]:
-    """Live/app.py serving on a free port, with the suite's safety env forced."""
-    catalog_before = _md5(REAL_CATALOG)
+@contextmanager
+def serve_app(env_overrides: Mapping[str, str | None], log_path: Path) -> Iterator[LiveApp]:
+    """Live/app.py serving on a free port with ``env_overrides``; stopped on exit.
+
+    A value of ``None`` in ``env_overrides`` removes that variable.
+    """
     port = _free_port()
-    log_path = tmp_path_factory.mktemp("live_app") / "app.log"
-    env = {**os.environ, **safety_env, "PORT": str(port), "PYTHONUNBUFFERED": "1"}
+    merged = {**os.environ, **env_overrides, "PORT": str(port), "PYTHONUNBUFFERED": "1"}
+    env = {key: value for key, value in merged.items() if value is not None}
 
     with log_path.open("w", encoding="utf-8") as log:
         proc = subprocess.Popen(
@@ -129,6 +132,15 @@ def live_app(tmp_path_factory, safety_env) -> Iterator[LiveApp]:
             proc.kill()
             proc.wait()
 
+
+@pytest.fixture(scope="session")
+def live_app(tmp_path_factory, safety_env) -> Iterator[LiveApp]:
+    """Live/app.py serving on a free port, with the suite's safety env forced."""
+    catalog_before = _md5(REAL_CATALOG)
+    log_path = tmp_path_factory.mktemp("live_app") / "app.log"
+    with serve_app(safety_env, log_path) as app:
+        yield app
+
     assert _md5(REAL_CATALOG) == catalog_before, (
         f"the browser session changed the real catalog {REAL_CATALOG}; app log: {log_path}"
     )
@@ -153,9 +165,9 @@ def chromium() -> Iterator[Any]:
         browser.close()
 
 
-@pytest.fixture
-def app_page(chromium, live_app) -> Iterator[AppPage]:
-    """A fresh page on the app's first screen; browser errors land in ``errors``."""
+@contextmanager
+def open_app_page(chromium: Any, url: str) -> Iterator[AppPage]:
+    """A fresh page on ``url``'s first screen; browser errors land in ``errors``."""
     context = chromium.new_context(viewport={"width": 1600, "height": 1000})
     page = context.new_page()
     result = AppPage(page=page)
@@ -166,8 +178,17 @@ def app_page(chromium, live_app) -> Iterator[AppPage]:
 
     page.on("console", record_console)
     page.on("pageerror", lambda exc: result.errors.append(f"pageerror: {exc}"))
-    page.goto(live_app.url)
-    page.wait_for_selector("#nav-groups .tab")
-    result.settle()
-    yield result
-    context.close()
+    try:
+        page.goto(url)
+        page.wait_for_selector("#nav-groups .tab")
+        result.settle()
+        yield result
+    finally:
+        context.close()
+
+
+@pytest.fixture
+def app_page(chromium, live_app) -> Iterator[AppPage]:
+    """A fresh page on the app's first screen; browser errors land in ``errors``."""
+    with open_app_page(chromium, live_app.url) as result:
+        yield result

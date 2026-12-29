@@ -249,6 +249,9 @@ def test_startup_health_covers_the_known_subsystems(app_module):
         # Added by bd ReEquity-ffe: the Settings health panel's own callback.
         # Boot now reports 14 of 14.
         "SUBSYSTEM HEALTH",
+        # Added by bd ReEquity-bhp: the first-run / Settings setup keys form.
+        # Boot now reports 15 of 15.
+        "SETUP KEYS",
     }
 
     missing = expected - recorded

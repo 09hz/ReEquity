@@ -95,6 +95,17 @@ def load_env_file(path: str | Path, *, override: bool = False) -> int:
     return loaded
 
 
+#: Names the ONE .env file to load and to save to, instead of the discovered
+#: ones. Lets tests and a throwaway run use a temporary file so the setup form
+#: (services/setup_keys) can never touch the real .env (bd ReEquity-bhp).
+ENV_FILE_OVERRIDE_VAR = "REEQUITY_ENV_FILE"
+
+
+def env_file_override() -> Path | None:
+    raw = str(os.environ.get(ENV_FILE_OVERRIDE_VAR, "") or "").strip()
+    return Path(raw).expanduser() if raw else None
+
+
 def discover_app_env_files() -> list[Path]:
     """
     Return likely app .env files in stable order.
@@ -102,7 +113,14 @@ def discover_app_env_files() -> list[Path]:
     The app can be launched from PowerShell, VS Code, PyCharm, or another IDE.
     This discovers paths relative to this file instead of relying only on the
     current working directory.
+
+    When REEQUITY_ENV_FILE is set, that file is the only candidate.
     """
+    override = env_file_override()
+    if override is not None:
+        resolved = override.resolve()
+        return [resolved] if resolved.is_file() else []
+
     live_dir = Path(__file__).resolve().parents[2]
     repo_root = live_dir.parent
     cwd = Path.cwd()

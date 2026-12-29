@@ -13,6 +13,7 @@ from services.market_data.provider_factory import (
     get_ibkr_connection_settings,
 )
 from services.net.redaction import redact_url_secrets
+from services.setup_keys import build_setup_keys_settings_section
 
 
 TRUE_VALUES = {"1", "true", "yes", "y", "on", "enabled"}
@@ -178,7 +179,9 @@ def build_settings_tab() -> html.Div:
                     html.H2("Settings", className="settings-title"),
                     html.Div(_ai_mode_label(), className="settings-mode-badge"),
                     html.P(
-                        "Read-only configuration and safety locks. Change values in .env or your run environment, then restart the app.",
+                        "Configuration and safety locks. Set API keys and the IBKR connection under "
+                        "API keys and identity; change anything else in .env or your run environment, "
+                        "then restart the app.",
                         className="settings-muted",
                     ),
                 ],
@@ -196,6 +199,12 @@ def build_settings_tab() -> html.Div:
                 [_build_source_health()],
                 "Whether each source answers and accepts its key. Checked only "
                 "when you press the button.",
+            ),
+            _section(
+                "API keys and identity",
+                build_setup_keys_settings_section(),
+                "What each key is for and whether it is set. Secret values are "
+                "write-only: they are saved to .env and never shown here (bd ReEquity-bhp).",
             ),
             _section(
                 "Market Data",

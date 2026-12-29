@@ -899,3 +899,18 @@ td.figure-cell, th.figure-cell { text-align: right; }
   --Dash-Stroke-Weak: var(--line);
   --Dash-Fill-Disabled: var(--surface-3);
 }
+
+/* Setup keys dialog and Settings status (bd ReEquity-bhp). Own block, existing
+   tokens only, so a theme change restyles it with everything else. */
+.setup-keys-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-start; justify-content: center; padding: var(--s6) var(--s3); overflow-y: auto; background: color-mix(in srgb, var(--black) 70%, transparent); }
+.setup-keys-modal-hidden { display: none; }
+.setup-keys-dialog { width: 100%; max-width: var(--field-max-text); padding: var(--s4); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-float); color: var(--ink); }
+.setup-keys-group { margin: var(--s3) 0 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.setup-keys-legend { padding: 0 var(--s1); color: var(--ink); font-size: var(--fs-md); font-weight: 650; }
+.setup-keys-field { display: flex; flex-direction: column; gap: var(--s1); margin-top: var(--s3); }
+.setup-keys-label { color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; }
+.setup-keys-hint { color: var(--muted); font-size: var(--fs-sm); }
+.setup-keys-message { min-height: var(--s4); margin-top: var(--s3); color: var(--muted-strong); font-size: var(--fs-body); overflow-wrap: anywhere; }
+.setup-keys-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+.setup-keys-actions > button { flex: 0 0 auto; }
+.setup-keys-status-group { margin-top: var(--s3); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 650; letter-spacing: .02em; }
