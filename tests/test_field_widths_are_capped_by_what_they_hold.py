@@ -23,14 +23,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
+from stylesheet import css_rules
 
 pytestmark = pytest.mark.smoke
-
-CSS_PATH = Path(__file__).resolve().parents[1] / "Live" / "assets" / "style.workstation.css"
 
 # What each control holds -> the width token it must be capped at.
 NUM, SM, MD, LG, TEXT = (
@@ -88,42 +86,6 @@ EXPECTED_CAPS: dict[str, str] = {
 FIELD_CAP_CLASSES = ("field-num", "field-sm", "field-md", "field-lg", "field-text")
 
 
-# --------------------------------------------------------------------------
-# A small CSS reader: (media, selector list, declarations) for every rule.
-# --------------------------------------------------------------------------
-
-
-def css_rules(text: str) -> list[tuple[str, list[str], dict[str, str]]]:
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    rules: list[tuple[str, list[str], dict[str, str]]] = []
-
-    def parse(block: str, media: str) -> None:
-        pos = 0
-        while True:
-            open_at = block.find("{", pos)
-            if open_at < 0:
-                return
-            head = block[pos:open_at].strip()
-            depth, i = 1, open_at + 1
-            while depth:
-                depth += {"{": 1, "}": -1}.get(block[i], 0)
-                i += 1
-            body = block[open_at + 1 : i - 1]
-            if head.startswith("@media"):
-                parse(body, head)
-            elif not head.startswith("@"):
-                decls = {}
-                for part in body.split(";"):
-                    if ":" in part:
-                        key, value = part.split(":", 1)
-                        decls[key.strip()] = value.strip()
-                rules.append((media, [s.strip() for s in head.split(",")], decls))
-            pos = i
-
-    parse(text, "")
-    return rules
-
-
 def _max_width_token(rules, selector: str) -> str | None:
     found = None
     for media, selectors, decls in rules:
@@ -175,7 +137,7 @@ def _layouts() -> list[Any]:
 
 @pytest.fixture(scope="module")
 def rules():
-    return css_rules(CSS_PATH.read_text(encoding="utf-8"))
+    return css_rules()
 
 
 @pytest.fixture(scope="module")

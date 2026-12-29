@@ -55,10 +55,12 @@
 
   --table-min: 760px;
   --table-wide-min: 980px;
-  /* Viewport-relative so a long table uses the screen instead of putting a
-     460px window inside a page that also scrolls (the "double scroll"). */
-  --table-box-max: min(64vh, 720px);
-  --list-box-max: min(56vh, 620px);
+  /* Inner scroll boxes (long tables, previews, reports) are sized to the
+     viewport and never in pixels: a fixed 460px window inside a page that
+     also scrolls is the "double scroll" (bd ReEquity-3d0.9 D5). At 70vh the
+     whole box, header included, fits on screen while it is being scrolled. */
+  --table-box-max: 70vh;
+  --list-box-max: 60vh;
 
   --s1: 4px;
   --s2: 8px;
@@ -243,7 +245,10 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .control-box, .stat-card, .analytics-card, .paper-summary-card, .experiments-card, .experiments-count-tile, .newsroom-source-card { padding: var(--s3); }
 .experiments-card { color: var(--ink); }
 
-.autolab-card{ color: var(--ink); min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-panel);}
+/* Padded like every other card: Auto Lab's titles and fields sat flush against
+   the card border (bd ReEquity-3d0.9, seen in the 1440 screenshot). */
+.autolab-card{ color: var(--ink); min-width: 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-panel);}
+.autolab-card > h3:first-child, .autolab-card > .autolab-title:first-child { margin-top: 0; }
 
 /* Rows and grids */
 .controls-row, .controls-row-top, .controls-row-bottom, .paper-controls-row, .paper-button-group, .paper-control-row, .range-row, .chart-control-row, .strategy-lab-actions, .strategy-ai-actions, .strategy-ai-context-actions, .strategy-help-button-row, .newsroom-button-row, .newsroom-pill-row, .autolab-action-row, .autolab-memory-controls, .macro-overlay-button-row, .data-library-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s3); }
@@ -268,11 +273,13 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .analytics-table td, .paper-table td, .experiments-table td, .macro-overlay-table td, .autolab-theme-table td, .paper-table-card td { height: 34px; padding: 7px 10px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); vertical-align: middle; white-space: nowrap; }
 .analytics-table tbody tr:nth-child(even) td, .paper-table tbody tr:nth-child(even) td, .experiments-table tbody tr:nth-child(even) td, .macro-overlay-table tbody tr:nth-child(even) td { background: var(--surface-2); }
 .analytics-table tbody tr:hover td, .paper-table tbody tr:hover td, .experiments-table tbody tr:hover td, .macro-overlay-table tbody tr:hover td { background: var(--surface-hover); }
-.paper-table-card, .experiments-table-card, .macro-overlay-table-wrap, .data-library-results { overflow: auto; max-width: 100%; scrollbar-gutter: stable; }
-/* A 460px window inside a page that also scrolls is two scrollbars for one
-   list (bd ReEquity-3d0.9 D5). Viewport-relative: the table uses the screen it
-   is on, and the page scroll stays the outer one. */
-.paper-table-card, .experiments-table-card, .data-library-results { max-height: var(--table-box-max); }
+.paper-table-card, .macro-overlay-table-wrap, .data-library-results { overflow: auto; max-width: 100%; scrollbar-gutter: stable; }
+.paper-table-card, .data-library-results { max-height: var(--table-box-max); }
+/* The run table's card is rendered INSIDE #experiments-run-table, which is
+   already a .data-library-results scroll box. Both scrolling made a box in a
+   box with two borders; the outer one is the scroller, the card is plain. */
+.experiments-table-card { min-width: 0; }
+.data-library-results > .experiments-table-card { overflow: visible; max-height: none; border: 0; box-shadow: none; }
 
 /* Dashboard / watch */
 .metrics-strip { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s4); margin: 0 0 var(--s2); padding: 9px var(--s3); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-panel); font-variant-numeric: tabular-nums; }
@@ -359,9 +366,21 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
    scrolled sideways at every width, forever (bd ReEquity-3d0.9 D5). The master
    list is a wide table: it gets the page, and the detail reads below it. */
 .experiments-runs-view .data-library-main { grid-template-columns: minmax(0, 1fr); }
+/* Even at full width the run table measured 2615px in a 1388px card: every
+   cell was nowrap, and run ids, strategy keys and 140-character summaries
+   set the column widths. Long cells wrap (ids may break anywhere); short
+   fixed-shape ones (date, kind, status, module) and the headers stay on one
+   line. The table keeps its 980px floor, so at 760px it still scrolls
+   sideways rather than squeezing nine columns into 744px. */
+.experiments-run-table td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.experiments-run-table td.experiments-cell-fixed { white-space: nowrap; overflow-wrap: normal; }
+.experiments-run-table .experiments-eval-badge { white-space: normal; }
 .experiments-run-filters .DateRangePickerInput { background: var(--surface-input); border-color: var(--line-strong); }
 .experiments-field-table { min-width: 0; margin: var(--s2) 0; }
 .experiments-field-table th { position: static; width: 30%; }
+/* Field values (paths, JSON fragments) wrap too: nowrap pushed the run's
+   experiment table to 1177px in a 1152px panel at 1200 and 728px at 760. */
+.experiments-field-table td { white-space: normal; overflow-wrap: anywhere; }
 .experiments-safety-pill, .newsroom-pill-safe { padding: 5px 8px; border: 1px solid var(--positive); border-radius: 0; color: var(--positive); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; }
 
 /* Auto Lab Theme run (bd ReEquity-3d0.7) */
@@ -408,7 +427,19 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 /* Four number limits: a row of number-sized fields, not two 688px halves. */
 .autolab-review-risk-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 220px)); margin-top: var(--s3); }
 .autolab-paper-review-card .autolab-action-row { margin-top: var(--s3); }
-.autolab-path-box, .autolab-path-box-secondary { font-family: var(--mono); overflow-wrap: anywhere; }
+/* <pre> keeps white-space: pre, which ignores overflow-wrap: the path list
+   measured 1545px inside a 1388px box. pre-wrap keeps the line breaks. */
+.autolab-path-box, .autolab-path-box-secondary { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Latest reports and scripts are documents of 1,000-5,700px each, which made
+   Auto Lab 11 screens long at 1440. Each is a pane sized to the viewport,
+   side by side while two 600px panes fit, and its tables wrap long ids and
+   paths instead of spilling out of the card (948px tables in 690px). Code
+   keeps its lines: a wide script scrolls sideways inside its own pane. */
+.autolab-report-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
+.autolab-report-card .autolab-markdown { max-height: var(--table-box-max); overflow: auto; scrollbar-gutter: stable; }
+.autolab-markdown table { max-width: 100%; border-collapse: collapse; }
+.autolab-markdown th, .autolab-markdown td { padding: 4px 8px; border: 1px solid var(--line); overflow-wrap: anywhere; vertical-align: top; }
+
 .autolab-badge-research, .autolab-badge, .autolab-pill, .newsroom-badge, .newsroom-pill, .data-library-badge, .settings-mode-badge { display: inline-block; padding: 4px 7px; border: 1px solid var(--line-strong); border-radius: 0; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .autolab-status-subtle { color: var(--muted); font-family: var(--mono); }
 .autolab-markdown, .autolab-script-markdown { color: var(--ink); line-height: 1.6; }
@@ -470,7 +501,10 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .data-library-results, .data-library-preview { width: 100%; min-width: 0; max-height: var(--table-box-max); overflow: auto; }
 .data-library-preview { padding: var(--s3); white-space: pre-wrap; overflow-wrap: anywhere; }
 .data-library-table-markdown { width: 100%; min-width: 0; overflow: auto; }
-.data-library-table-markdown table { width: 100%; min-width: 700px; table-layout: fixed; border-collapse: collapse; color: var(--ink); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Fixed layout with percentage columns and ellipsis cells: it fits any
+   width, so the 700px floor only forced a sideways scroll inside the 576px
+   All-artifacts list at 1440. */
+.data-library-table-markdown table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; color: var(--ink); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 .data-library-table-markdown th,
 .data-library-table-markdown td { min-width: 0; padding: 8px 10px; border: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .data-library-table-markdown th { position: sticky; top: 0; z-index: 2; background: var(--header-bg); color: var(--header-ink); font-family: var(--sans); font-size: var(--fs-sm); text-transform: uppercase; }
@@ -627,7 +661,6 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
   .chart-card { min-height: 410px; padding: var(--s1); }
   .chart-graph, .js-plotly-plot, .plot-container, .svg-container { min-height: 390px; }
   .paper-table-grid { grid-template-columns: 1fr; }
-  .paper-table-card, .experiments-table-card, .data-library-results { max-height: min(70vh, 560px); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 

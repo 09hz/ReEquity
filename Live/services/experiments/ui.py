@@ -109,6 +109,11 @@ RUN_TABLE_COLUMNS: Sequence[tuple[str, str]] = (
     ("summary", "Summary"),
 )
 
+# Short, fixed-shape values that read badly when broken across lines
+# ("capture/d"). The other columns (ids, strategy keys, summaries) wrap, so
+# the table fits its card instead of scrolling sideways (bd ReEquity-3d0.9).
+RUN_TABLE_FIXED_COLUMNS = frozenset({"created_at", "kind_label", "status", "module"})
+
 NO_RUN_SELECTED = "Select a run to see its fields and the artifacts it produced."
 NO_ARTIFACT_SELECTED = "Select an artifact to preview Markdown, JSON, or CSV catalog data."
 
@@ -294,7 +299,12 @@ def render_run_table(runs: Sequence[Mapping[str, Any]] | None) -> Any:
                                 html.Td(
                                     render_evaluation_source(run.get(key))
                                     if key == "evaluation_source"
-                                    else format_cell(run.get(key))
+                                    else format_cell(run.get(key)),
+                                    className=(
+                                        "experiments-cell-fixed"
+                                        if key in RUN_TABLE_FIXED_COLUMNS
+                                        else None
+                                    ),
                                 )
                                 for key, _ in columns
                             ],
