@@ -200,6 +200,65 @@ def test_waiting_metrics_strip_does_not_repeat_the_symbol_header() -> None:
     assert "Microsoft" not in texts and "MSFT" not in texts
 
 
+def _fake_snapshot():
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    bars = pd.DataFrame(
+        {
+            "time": pd.date_range("2025-01-02 10:00", periods=3, freq="min"),
+            "open": [1.0, 2.0, 3.0],
+            "high": [2.0, 3.0, 4.0],
+            "low": [0.5, 1.5, 2.5],
+            "close": [1.5, 2.5, 3.5],
+            "volume": [10, 20, 30],
+        }
+    )
+    return SimpleNamespace(bars=bars, last=3.5, updated_at=datetime(2025, 1, 2, 10, 3))
+
+
+@pytest.mark.parametrize("state", ["loading", "quoting"])
+def test_markets_quote_strip_does_not_repeat_the_symbol_header(
+    app_module, monkeypatch, state
+) -> None:
+    """The monospace quote strip sits beside the pair title; it gives status only.
+
+    Both the "Loading live data" state (no snapshot yet) and a live quote.
+    """
+    from contextvars import copy_context
+
+    from dash._callback_context import context_value
+    from dash._utils import AttributeDict
+
+    if state == "quoting":
+        monkeypatch.setattr(app_module.rt, "request_symbol", lambda *_a, **_k: None)
+        monkeypatch.setattr(app_module.rt, "get_snapshot", lambda *_a, **_k: _fake_snapshot())
+
+    entries = [
+        entry
+        for entry in app_module.app.callback_map.values()
+        if any(
+            out.component_id == "quote-strip"
+            for out in (entry["output"] if isinstance(entry["output"], list) else [entry["output"]])
+        )
+    ]
+    render = entries[0]["callback"].__wrapped__
+    company = app_module.rt.get_company_name("AAPL")
+
+    def run():
+        context_value.set(
+            AttributeDict(triggered_inputs=[{"prop_id": "main-tabs.value", "value": "dashboard"}])
+        )
+        return render(0, "AAPL", "1 min", {}, "dashboard")
+
+    strip, *_ = copy_context().run(run)
+    assert strip.startswith("LIVE"), strip
+    assert ("Last 3.50" in strip) == (state == "quoting"), strip
+    assert "AAPL" not in strip and company not in strip, (
+        f"the quote strip repeated the pair title in monospace: {strip!r}"
+    )
+
+
 # --- experiments -----------------------------------------------------------------
 
 
