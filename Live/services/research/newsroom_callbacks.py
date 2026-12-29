@@ -18,6 +18,16 @@ from typing import Any
 
 from dash import Input, Output, State, dcc, html
 
+from ui.chart_theme import empty_panel_message
+
+#: Shown in the Results list before a fetch and after one that found nothing,
+#: and under the Evidence Recommendation Queue until it holds candidates
+#: (bd ReEquity-8j5).
+NO_RESULTS_MESSAGE = "No results yet. Choose sources and press Fetch Research."
+NO_RECOMMENDATIONS_MESSAGE = (
+    "No recommendations yet. Add results to the brief, then generate recommendations."
+)
+
 try:
     from services.research.search_links import build_source_search_links
 except Exception:
@@ -427,7 +437,7 @@ def _brief_selection_matches(item: dict[str, Any], selected: set[str]) -> bool:
 
 def _render_result_cards(results: list[dict[str, Any]]) -> list[Any]:
     if not results:
-        return [html.Div("No research links yet. Enter a topic and click Fetch Research Links.", className="newsroom-empty")]
+        return [empty_panel_message(NO_RESULTS_MESSAGE)]
     cards: list[Any] = []
     for item in results:
         url = item.get("url", "")

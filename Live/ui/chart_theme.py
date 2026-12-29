@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import plotly.graph_objects as go
 import plotly.io as pio
+from dash import html
 
 TEMPLATE_NAME = "reequity"
 
@@ -60,6 +61,47 @@ def build_chart_template() -> go.layout.Template:
         modebar={"bgcolor": "rgba(0,0,0,0)", "color": TOKENS["--muted-strong"], "activecolor": ink},
     )
     return template
+
+
+#: Class of the one empty-panel message; styled in style.workstation.css.
+EMPTY_STATE_CLASS = "empty-state"
+
+
+def empty_figure(message: str, *, title: str | None = None, height: int | None = None) -> go.Figure:
+    """The one figure for "nothing to plot" (bd ReEquity-8j5).
+
+    The message sits in the middle of the plot and the axes are hidden, so an
+    empty load reads as a statement instead of a bare -1..6 grid. Colours come
+    from the template, like every other figure. Say what is empty and why
+    ("No candles returned for MSFT (1D)"), not "Loading...": a figure built
+    here is a finished result, not a placeholder.
+    """
+    figure = go.Figure()
+    figure.update_layout(
+        title=title,
+        xaxis={"visible": False},
+        yaxis={"visible": False},
+        showlegend=False,
+        annotations=[
+            {
+                "text": message,
+                "xref": "paper",
+                "yref": "paper",
+                "x": 0.5,
+                "y": 0.5,
+                "showarrow": False,
+                "font": {"size": 15, "color": TOKENS["--muted-strong"]},
+            }
+        ],
+    )
+    if height is not None:
+        figure.update_layout(height=height)
+    return figure
+
+
+def empty_panel_message(text: str):
+    """The one "nothing here yet" line for a list or panel (bd ReEquity-8j5)."""
+    return html.Div(text, className=EMPTY_STATE_CLASS)
 
 
 def install_chart_theme() -> str:

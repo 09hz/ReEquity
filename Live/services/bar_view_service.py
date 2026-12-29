@@ -277,7 +277,9 @@ class BarViewService:
                     current_index=current_index,
                     max_index=max_index,
                     chart_label="Live Market",
-                    error=None,
+                    # The snapshot answered with no bars: a finished, empty
+                    # result, not a load still in flight (bd ReEquity-8j5).
+                    error=None if not live_bars.empty else f"No live candles returned for {symbol}",
                 )
             except Exception as exc:
                 return self.empty_view(
@@ -325,7 +327,10 @@ class BarViewService:
             current_index=current_index,
             max_index=max_index,
             chart_label="Replay Cursor",
-            error=None,
+            # The replay status line and the chart must tell one story: when
+            # the last load came back empty, the chart repeats its message
+            # instead of "Loading Replay Cursor data..." (bd ReEquity-8j5).
+            error=getattr(replay_service, "no_data_message", None) if visible.empty else None,
         )
 
 
