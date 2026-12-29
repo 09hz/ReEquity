@@ -22,12 +22,21 @@ TEMPLATE_NAME = "reequity"
 
 #: Stylesheet tokens the template uses, by token name.
 TOKENS = {
-    "--surface": "#08080b",
-    "--surface-2": "#151515",
-    "--ink": "#f4f4f4",
-    "--muted-strong": "#b8b8b8",
-    "--line": "#343434",
-    "--line-strong": "#666666",
+    "--surface": "#111827",
+    "--surface-2": "#1f2937",
+    "--ink": "#e5e7eb",
+    "--muted-strong": "#d1d5db",
+    "--line": "#374151",
+    "--line-strong": "#6b7280",
+    # Signed-series colours (bd ReEquity-3d0.8). A line or marker is a
+    # graphical object, so the 3:1 fill values are right for it; a chart
+    # ANNOTATION is text and uses the -text shade.
+    "--positive": "#059669",
+    "--positive-text": "#34d399",
+    "--negative": "#dc2626",
+    "--negative-text": "#fca5a5",
+    "--accent": "#f59e0b",
+    "--info": "#2563eb",
 }
 SANS = '"Bahnschrift", "Aptos", "Segoe UI", sans-serif'
 

@@ -1,34 +1,72 @@
 /* ==========================================================================
-   ReEquity — BRUTALIST MINIMAL UI
+   ReEquity — DARK TERMINAL UI
    Single production stylesheet
    ========================================================================== */
 
+/* Palette (bd ReEquity-3d0.8, owner decision 2026-12-22): a dark terminal
+   base, #1F2937 panels, #E5E7EB-family text, GREEN for positive, GOLD/amber
+   for headers, active tabs and key labels, RED for negative, BLUE for
+   informational marks.
+
+   The owner's palette colours (#059669, #DC2626, #2563EB, #F59E0B) are
+   FILL/BORDER/LARGE-TYPE values: at small sizes green and blue fall under
+   4.5:1 on these panels. Every one therefore has a *-text sibling, a lighter
+   step of the same hue, and that is what small text uses. Pick by role:
+     --positive / --negative / --info / --warning   fills, bars, borders, 24px+
+     --positive-text / --negative-text / ...        anything smaller
+
+   MEASURED CONTRAST (sRGB, WCAG 2.1; a test asserts these, see
+   tests/test_theme_tokens_meet_wcag_aa.py). Columns are backgrounds.
+
+                      --bg    --surface  --surface-2  --surface-3  -hover
+     --ink           15.52      14.33       11.86        10.46       9.29
+     --ink-2         18.39      16.98       14.05        12.40      11.01
+     --muted-strong  13.04      12.04        9.96         8.79       7.81
+     --muted          7.57       6.99        5.78         5.10       4.53
+     --positive-text 10.00       9.23        7.64         6.74       5.98
+     --negative-text 10.13       9.35        7.73         6.82       6.06
+     --warning-text  11.51      10.63        8.79         7.76       6.89
+     --warning        8.95       8.26        6.83         6.03       5.36
+     --info-text      7.56       6.98        5.77         5.09       4.52
+   Non-text (3:1 is the bar for borders, bars and control outlines):
+     --positive       5.10 on --bg, 3.90 on --surface-2
+     --negative       3.98 on --bg, 3.04 on --surface-2
+     --info           3.72 on --bg (fills and bars on the page, not on panels)
+     --line-strong    3.98 on --bg, 3.04 on --surface-2 (control borders)
+     --line is a DECORATIVE divider (1.9 on --bg) and never a control border.
+   Reversed pairs: --action-ink on --action-bg 8.26, --header-ink on
+   --header-bg 6.83, --control-ink on --surface-input 14.33. */
+
 :root {
   color-scheme: dark;
-  --bg: #090909;
-  --surface: #08080b;
-  --surface-2: #151515;
-  --surface-3: #1b1b1b;
-  --surface-hover: #202020;
-  --surface-input: #ffffff;
-  --ink: #f4f4f4;
-  --ink-2: #ffffff;
-  --control-ink: #000000;
-  --action-bg: #ffffff;
-  --action-ink: #000000;
-  --header-bg: #ffffff;
-  --header-ink: #000000;
-  --accent: #ffffff;
-  --muted: #898989;
-  --muted-strong: #b8b8b8;
-  --line: #343434;
-  --line-strong: #666666;
+  --bg: #0b0f14;
+  --surface: #111827;
+  --surface-2: #1f2937;
+  --surface-3: #273242;
+  --surface-hover: #2e3a4c;
+  --surface-input: #111827;
+  --ink: #e5e7eb;
+  --ink-2: #f9fafb;
+  --control-ink: #e5e7eb;
+  --action-bg: #f59e0b;
+  --action-ink: #111827;
+  --header-bg: #1f2937;
+  --header-ink: #f59e0b;
+  --accent: #f59e0b;
+  --muted: #9ca3af;
+  --muted-strong: #d1d5db;
+  --line: #374151;
+  --line-strong: #6b7280;
   --white: #ffffff;
   --black: #000000;
-  --positive: #62b67a;
-  --negative: #d36b6b;
-  --warning: #c9a75d;
-  --info: #ffffff;
+  --positive: #059669;
+  --positive-text: #34d399;
+  --negative: #dc2626;
+  --negative-text: #fca5a5;
+  --warning: #f59e0b;
+  --warning-text: #fbbf24;
+  --info: #2563eb;
+  --info-text: #60a5fa;
   --radius: 4px;
   --radius-sm: 2px;
 
@@ -79,12 +117,13 @@
   --fs-xl: 24px;
   --shadow-panel: 0 10px 28px rgba(0, 0, 0, .18);
   --shadow-float: 0 18px 48px rgba(0, 0, 0, .42);
-  --focus-ring: 0 0 0 3px rgba(255, 255, 255, .16);
+  /* Gold, not white: the focus ring has to read against #1F2937 panels. */
+  --focus-ring: 0 0 0 3px rgba(245, 158, 11, .45);
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --sans: "Bahnschrift", "Aptos", "Segoe UI", sans-serif;
   --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
 }
-.dropColor, .textColor { color: var(--black); }
+.dropColor, .textColor { color: var(--control-ink); }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { min-height: 100%; background: var(--bg); }
@@ -101,9 +140,9 @@ body {
 }
 button, input, select, textarea { font: inherit; }
 a { color: var(--ink-2); text-underline-offset: 3px; }
-a:hover { color: var(--white); }
+a:hover { color: var(--accent); }
 hr { border: 0; border-top: 1px solid var(--line); }
-::selection { background: var(--white); color: var(--black); }
+::selection { background: var(--accent); color: var(--action-ink); }
 * { scrollbar-color: var(--line-strong) var(--surface); scrollbar-width: thin; }
 
 /* Layout */
@@ -175,9 +214,9 @@ button:disabled, .disabled, [aria-disabled="true"] { opacity: .42; cursor: not-a
 .primary, .primary-button, .autolab-button-primary, .strategy-run-btn { background: var(--action-bg); color: var(--action-ink); border-color: var(--action-bg); }
 .primary:hover, .primary-button:hover, .autolab-button-primary:hover, .strategy-run-btn:hover { background: var(--surface-2); color: var(--ink); }
 .secondary-button, .autolab-button-secondary, .range-btn { background: var(--surface-2); color: var(--ink); border-color: var(--line-strong); }
-.danger, .strategy-clear-btn, .paper-reset-btn, .replay-range-cancel { background: var(--surface); color: var(--negative); border-color: var(--negative); }
-.paper-buy-btn { color: var(--positive); border-color: var(--positive); background: var(--surface); }
-.paper-sell-btn, .paper-short-btn { color: var(--negative); border-color: var(--negative); background: var(--surface); }
+.danger, .strategy-clear-btn, .paper-reset-btn, .replay-range-cancel { background: var(--surface); color: var(--negative-text); border-color: var(--negative); }
+.paper-buy-btn { color: var(--positive-text); border-color: var(--positive); background: var(--surface); }
+.paper-sell-btn, .paper-short-btn { color: var(--negative-text); border-color: var(--negative); background: var(--surface); }
 /* Not Plotly's modebar: its active tool button also carries .active, and this
    rule painted it as a solid white block (bd ReEquity-fmx, audit M7). */
 .range-btn.active, .active:not(.modebar-btn) { background: var(--action-bg) !important; color: var(--action-ink) !important; border-color: var(--action-bg) !important; box-shadow: inset 0 -2px 0 var(--action-ink); }
@@ -186,10 +225,10 @@ input, textarea, select, .paper-input, .newsroom-input, .autolab-input, .macro-o
   width: 100%; min-width: 0; min-height: var(--control-h); padding: 6px var(--control-pad-x); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-input); color: var(--control-ink); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .08); outline: 0; font-size: var(--fs-body); line-height: 1.3;
 }
 textarea, .strategy-script-input, .strategy-ai-textarea, .strategy-ai-contextarea, .macro-overlay-textarea { min-height: 140px; resize: vertical; font-family: var(--mono); line-height: 1.5; }
-input::placeholder, textarea::placeholder { color: #666; opacity: 1; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent-color: var(--accent); }
 .dash-input-element { background: var(--surface-input) !important; color: var(--control-ink) !important; }
-.dash-input-element:invalid { color: var(--negative) !important; }
+.dash-input-element:invalid { color: var(--negative-text) !important; }
 .dash-input-stepper { border-color: var(--line) !important; color: var(--control-ink) !important; }
 /* Dash 4 puts a dcc.Input's className on BOTH the white container and the
    <input>, so the shared input padding was applied twice, and the steppers
@@ -210,34 +249,32 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .dash-checklist .dash-options-list-option, .dash-radioitems .dash-options-list-option { display: flex; align-items: center; gap: var(--s2); min-height: 24px; margin: 0; padding: 2px 0; background: transparent; color: var(--ink); font-size: var(--fs-sm); font-weight: 600; letter-spacing: .01em; line-height: 1.3; text-transform: none; cursor: pointer; }
 .dash-options-list-option.dash-radioitems-inline, .dash-options-list-option.dash-checklist-inline { display: inline-flex; margin-right: var(--s4); }
 
-/* Dash dropdowns — intentionally black text on white */
-.Select-control, .Select-menu-outer, .VirtualizedSelectOption, .VirtualizedSelectFocusedOption, .dash-dropdown .Select-control, .autolab-dropdown .Select-control, .data-library-dropdown .Select-control { min-height: calc(var(--control-h) - 2px) !important; border-radius: var(--radius-sm) !important; background: var(--surface-input) !important; color: var(--black) !important; border-color: var(--line-strong) !important; }
+/* Dash dropdowns. Dark like every other control since bd ReEquity-3d0.8:
+   the fields were the one white surface left on a dark terminal, and Dash's
+   own dark-on-white defaults need overriding on the trigger, the menu and
+   the focused option alike. */
+.Select-control, .Select-menu-outer, .VirtualizedSelectOption, .VirtualizedSelectFocusedOption, .dash-dropdown .Select-control, .autolab-dropdown .Select-control, .data-library-dropdown .Select-control { min-height: calc(var(--control-h) - 2px) !important; border-radius: var(--radius-sm) !important; background: var(--surface-input) !important; color: var(--control-ink) !important; border-color: var(--line-strong) !important; }
 .Select--single > .Select-control .Select-value,
 .Select-placeholder { line-height: calc(var(--control-h) - 2px) !important; padding-left: var(--control-pad-x) !important; }
 .Select-input { height: calc(var(--control-h) - 2px) !important; padding-left: var(--control-pad-x) !important; }
 .Select-input > input { height: calc(var(--control-h) - 6px) !important; padding: 0 !important; color: var(--control-ink) !important; }
 .Select-placeholder, .Select-value-label, .Select-input > input { color: var(--control-ink) !important; }
-.Select-menu-outer { z-index: 10000 !important; border: 1px solid var(--black) !important; }
-.VirtualizedSelectOption { padding: 9px 11px; }
-.VirtualizedSelectFocusedOption { background: #e8e8e8 !important; }
-.Select-control:hover, .is-focused:not(.is-open) > .Select-control { border-color: var(--black) !important; box-shadow: var(--focus-ring) !important; }
-.dash-dropdown { width: 100%; min-height: var(--control-h) !important; border: 1px solid var(--line-strong) !important; border-radius: var(--radius-sm) !important; background: var(--surface-input) !important; color: var(--black) !important; }
-.dash-dropdown:hover { border-color: var(--black) !important; background: var(--surface-input) !important; color: var(--black) !important; }
+.Select-menu-outer { z-index: 10000 !important; border: 1px solid var(--line-strong) !important; background: var(--surface-2) !important; color: var(--ink) !important; }
+.VirtualizedSelectOption { padding: 9px 11px; background: var(--surface-2) !important; color: var(--ink) !important; }
+.VirtualizedSelectFocusedOption { background: var(--surface-3) !important; color: var(--ink-2) !important; }
+.Select-control:hover, .is-focused:not(.is-open) > .Select-control { border-color: var(--accent) !important; box-shadow: var(--focus-ring) !important; }
+.dash-dropdown { width: 100%; min-height: var(--control-h) !important; border: 1px solid var(--line-strong) !important; border-radius: var(--radius-sm) !important; background: var(--surface-input) !important; color: var(--control-ink) !important; }
+.dash-dropdown:hover { border-color: var(--accent) !important; background: var(--surface-input) !important; color: var(--control-ink) !important; }
 .dash-dropdown-value, .dash-dropdown-trigger-icon { color: var(--control-ink) !important; }
 .dash-dropdown-trigger { min-height: calc(var(--control-h) - 2px) !important; padding: 0 var(--control-pad-x) !important; }
 .dash-dropdown-grid-container { min-height: calc(var(--control-h) - 2px) !important; align-items: center !important; }
 /* Dash ships this box as content-box, so height + border measured 36px next to every 34px control. */
 .dash-range-slider-input { box-sizing: border-box !important; width: 64px !important; min-height: var(--control-h) !important; height: var(--control-h) !important; padding: 0 8px !important; }
 /* Dropdown */
-.strategy-ai-dropdown{color:black;}
-.strategy-help-dropdown{color:black;}
-.black-dropdown{color:black;}
-.black{
-  color:black;
-}
+.strategy-ai-dropdown, .strategy-help-dropdown, .black-dropdown, .black { color: var(--control-ink); }
 
 /* Date picker */
-.date-picker-dark{color:black;}
+.date-picker-dark { color: var(--control-ink); }
 
 .DateRangePickerInput { background-color: var(--surface-input); border-color: var(--line-strong); color: var(--control-ink); }
 .SingleDatePicker, .DatePickerSingle, .SingleDatePickerInput { width: 100%; min-width: 150px; }
@@ -245,7 +282,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
   width: 100% !important;
   min-width: 150px !important;
   min-height: var(--control-h) !important;
-  color: var(--black) !important;
+  color: var(--control-ink) !important;
 }
 .DateInput_input {
   height: var(--control-h) !important;
@@ -298,7 +335,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 /* Tables */
 .analytics-table, .paper-table, .experiments-table, .macro-overlay-table, .autolab-theme-table, .paper-table-card table { width: 100%; min-width: var(--table-min); border-collapse: separate; border-spacing: 0; color: var(--ink); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; table-layout: auto; }
 .experiments-table, .autolab-theme-table { min-width: var(--table-wide-min); }
-.analytics-table th, .paper-table th, .experiments-table th, .macro-overlay-table th, .autolab-theme-table th, .paper-table-card th { position: sticky; top: 0; z-index: 2; padding: 8px 10px; border: 0; border-right: 1px solid #c8c8c8; border-bottom: 1px solid var(--line-strong); background: var(--header-bg); color: var(--header-ink); font-family: var(--sans); font-size: var(--fs-sm); font-weight: 700; letter-spacing: .055em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.analytics-table th, .paper-table th, .experiments-table th, .macro-overlay-table th, .autolab-theme-table th, .paper-table-card th { position: sticky; top: 0; z-index: 2; padding: 8px 10px; border: 0; border-right: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); background: var(--header-bg); color: var(--header-ink); font-family: var(--sans); font-size: var(--fs-sm); font-weight: 700; letter-spacing: .055em; text-align: left; text-transform: uppercase; white-space: nowrap; }
 .analytics-table td, .paper-table td, .experiments-table td, .macro-overlay-table td, .autolab-theme-table td, .paper-table-card td { height: 34px; padding: 7px 10px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); vertical-align: middle; white-space: nowrap; }
 .analytics-table tbody tr:nth-child(even) td, .paper-table tbody tr:nth-child(even) td, .experiments-table tbody tr:nth-child(even) td, .macro-overlay-table tbody tr:nth-child(even) td { background: var(--surface-2); }
 .analytics-table tbody tr:hover td, .paper-table tbody tr:hover td, .experiments-table tbody tr:hover td, .macro-overlay-table tbody tr:hover td { background: var(--surface-hover); }
@@ -314,8 +351,8 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 
 /* Dashboard / watch */
 .metrics-strip { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s4); margin: 0 0 var(--s2); padding: 9px var(--s3); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-panel); font-variant-numeric: tabular-nums; }
-.metric-positive, .analytics-positive { color: var(--positive); }
-.metric-negative, .analytics-negative { color: var(--negative); }
+.metric-positive, .analytics-positive { color: var(--positive-text); }
+.metric-negative, .analytics-negative { color: var(--negative-text); }
 .metric-price { color: var(--ink); font-family: var(--mono); font-size: clamp(20px, 2.1vw, 29px); font-weight: 700; letter-spacing: -.035em; }
 .metric-muted, .paper-empty, .autolab-muted, .experiments-muted, .data-library-muted, .research-analyst-muted, .settings-muted { color: var(--muted); }
 /* The load status ("Ready.", "Loading MSFT...") is read, not decoration: one
@@ -386,7 +423,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 /* Evaluation provenance (bd ReEquity-7ti.4): a proxy-scored row must never look like a real backtest. */
 .experiments-eval-badge { display: inline-block; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 3px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
 .experiments-eval-proxy { color: var(--warning); border-color: var(--warning); }
-.experiments-eval-real { color: var(--positive); border-color: var(--positive); }
+.experiments-eval-real { color: var(--positive-text); border-color: var(--positive); }
 .experiments-eval-other { color: var(--muted); }
 .experiments-row-proxy > td:first-child { box-shadow: inset 3px 0 0 var(--warning); }
 .experiments-header { color: var(--ink); display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
@@ -418,7 +455,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 /* Field values (paths, JSON fragments) wrap too: nowrap pushed the run's
    experiment table to 1177px in a 1152px panel at 1200 and 728px at 760. */
 .experiments-field-table td { white-space: normal; overflow-wrap: anywhere; }
-.experiments-safety-pill, .newsroom-pill-safe { padding: 5px 8px; border: 1px solid var(--positive); border-radius: 0; color: var(--positive); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; }
+.experiments-safety-pill, .newsroom-pill-safe { padding: 5px 8px; border: 1px solid var(--positive); border-radius: 0; color: var(--positive-text); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; }
 
 /* Auto Lab Theme run (bd ReEquity-3d0.7) */
 .autolab-theme-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--s2); }
@@ -436,7 +473,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .research-analyst-question { min-height: 110px; }
 .research-analyst-help, .research-analyst-warning { color: var(--ink); margin: var(--s3) 0; padding: var(--s3); border-left: 3px solid var(--line-strong); background: var(--surface-2); }
 .research-analyst-warning { border-left-color: var(--warning); color: var(--warning); }
-.research-analyst-error-pre { overflow: auto; padding: var(--s3); border: 1px solid var(--negative); color: var(--negative); font-family: var(--mono); white-space: pre-wrap; }
+.research-analyst-error-pre { overflow: auto; padding: var(--s3); border: 1px solid var(--negative); color: var(--negative-text); font-family: var(--mono); white-space: pre-wrap; }
 .research-analyst-markdown { line-height: 1.65; }
 /* Measured 1340 x 2: card chrome, no content, no empty state. The callback
    replaces the children, so :empty stops matching the moment it answers. */
@@ -509,8 +546,8 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .autolab-progress-completed .autolab-progress-fill { background: var(--positive); }
 .autolab-progress-failed .autolab-progress-fill { background: var(--negative); }
 .autolab-progress-message { min-width: 0; overflow: hidden; color: var(--muted-strong); font-family: var(--mono); font-size: var(--fs-sm); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.autolab-progress-completed .autolab-progress-percent, .autolab-progress-completed .autolab-progress-stage { color: var(--positive); }
-.autolab-progress-failed .autolab-progress-percent, .autolab-progress-failed .autolab-progress-stage { color: var(--negative); }
+.autolab-progress-completed .autolab-progress-percent, .autolab-progress-completed .autolab-progress-stage { color: var(--positive-text); }
+.autolab-progress-failed .autolab-progress-percent, .autolab-progress-failed .autolab-progress-stage { color: var(--negative-text); }
 
 /* AutoLab controls: unified scale */
 /* Auto Lab settings: five cards of very different heights (Walk-forward holds
@@ -614,7 +651,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .newsroom-panel-title { margin: 0; color: var(--ink); font-size: 16px; font-weight: 700; }
 .newsroom-panel-subtitle, .newsroom-help-text, .newsroom-source-desc, .newsroom-result-summary { color: var(--muted); }
 .newsroom-authority-primary { border-color: var(--positive); background: var(--positive); color: var(--black); }
-.newsroom-authority-official { border-color: var(--positive); color: var(--positive); }
+.newsroom-authority-official { border-color: var(--positive); color: var(--positive-text); }
 .newsroom-authority-established { border-color: var(--muted-strong); background: var(--surface-3); }
 .newsroom-authority-aggregator { border-color: var(--warning); color: var(--warning); }
 .newsroom-authority-unrated { border-style: dashed; color: var(--muted); }
@@ -670,10 +707,10 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .settings-row-value { color: var(--muted-strong); min-width: 0; overflow-wrap: anywhere; }
 .settings-row-note { color: var(--muted); font-size: 12px; }
 .settings-pill { display: inline-flex; min-width: 42px; min-height: 22px; align-items: center; justify-content: center; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; }
-.settings-pill-on { border-color: var(--positive); color: var(--positive); }
-.settings-pill-off { border-color: var(--negative); color: var(--negative); }
+.settings-pill-on { border-color: var(--positive); color: var(--positive-text); }
+.settings-pill-off { border-color: var(--negative); color: var(--negative-text); }
 .settings-pill-safe { border-color: var(--muted); color: var(--muted-strong); }
-.settings-tab-error { padding: var(--s3); border: 1px solid var(--negative); color: var(--negative); }
+.settings-tab-error { padding: var(--s3); border: 1px solid var(--negative); color: var(--negative-text); }
 .settings-tab-placeholder { padding: var(--s5); border: 1px dashed var(--line-strong); color: var(--muted); text-align: center; }
 
 /* Replay progress */
@@ -682,7 +719,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .replay-range-progress-topline { display: flex; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2); }
 .replay-range-progress-title { font-weight: 700; }
 .replay-range-progress-status, .replay-range-progress-detail, .replay-range-progress-message { color: var(--ink-2); font-family: var(--mono); font-size: 12px; }
-.replay-range-progress-track { height: 7px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--black); overflow: hidden; }
+.replay-range-progress-track { height: 7px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); overflow: hidden; }
 .replay-range-progress-fill { height: 100%; background: var(--accent); transition: width .15s linear; }
 .replay-range-progress-indeterminate { background-image: linear-gradient(45deg, var(--accent) 25%, transparent 25% 50%, var(--accent) 50% 75%, transparent 75%); background-size: 14px 14px; animation: replay-range-working .7s linear infinite; }
 @keyframes replay-range-working { to { background-position: 14px 0; } }
@@ -779,8 +816,8 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
   padding: 0 14px;
   border: 1px solid var(--line-strong);
   border-radius: 0;
-  background: var(--surface);
-  color: var(--white);
+  background: var(--surface-2);
+  color: var(--ink);
   font-weight: 700;
   cursor: pointer;
 }
@@ -793,9 +830,9 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 
 .data-library-button:hover,
 .data-library-button-primary:hover {
-  border-color: var(--white);
-  background: var(--black);
-  color: var(--white);
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  color: var(--ink);
 }
 
 .paper-radio-label {
