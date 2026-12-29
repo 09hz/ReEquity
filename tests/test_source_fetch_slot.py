@@ -15,6 +15,7 @@ import dataclasses
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -55,7 +56,9 @@ def _fake_links(planned, relevance, reason):
 
 
 def _descriptor(key: str, **overrides) -> SourceDescriptor:
-    fields = dict(
+    # Any, not the inferred dict[str, str]: mypy otherwise reports one arg-type
+    # per SourceDescriptor field, so every new field raised the lint ratchet.
+    fields: dict[str, Any] = dict(
         key=key,
         display_name=key.title(),
         category="test",

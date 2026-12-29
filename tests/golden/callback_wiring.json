@@ -793,6 +793,23 @@
     ]
   },
   {
+    "callback": "show_country_comparison",
+    "inputs": [
+      "trends-country-load.n_clicks"
+    ],
+    "outputs": [
+      "trends-country-chart.figure",
+      "trends-country-series-list.children",
+      "trends-country-notes.children",
+      "trends-country-errors.children"
+    ],
+    "state": [
+      "trends-country-indicator.value",
+      "trends-country-codes.value",
+      "trends-country-transform.value"
+    ]
+  },
+  {
     "callback": "show_group",
     "inputs": [
       "nav-groups.value"

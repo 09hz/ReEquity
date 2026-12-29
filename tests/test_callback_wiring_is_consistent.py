@@ -51,7 +51,9 @@ pytestmark = pytest.mark.smoke
 # pane and the run-artifact preview, replacing the one sections refresh.
 # 64 -> 65 (bd ReEquity-ffe): render_subsystem_health fills the Settings
 # health panel at request time instead of freezing it in the layout.
-EXPECTED_CALLBACK_COUNT = 65
+# 65 -> 66 (bd ReEquity-liz.12.3): show_country_comparison charts one World
+# Bank indicator across countries on the Economic Trends screen.
+EXPECTED_CALLBACK_COUNT = 66
 
 # Wiring the dropped Auto Lab self-test checked by source-text substring
 # (bd ReEquity-37j.7). Held here as behaviour against the registered callbacks:

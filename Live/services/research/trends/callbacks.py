@@ -7,6 +7,7 @@ from dash import Input, Output, State, html
 
 from services.research.series import EconomicSeries
 
+from .countries import compare_countries
 from .explorer import Fetch, TrendRequest, TrendResult, load_trend
 from .key_series import WINDOW_YEARS, KeySeriesCard, build_key_series
 from .registry import KNOWN_SERIES
@@ -97,6 +98,29 @@ def render_trend(values, transform, window, *, fetch=None):
             "These series share one axis. If their units differ, "
             "use yoy, pct_change or index_to_100 to compare them."
         )
+    return _render_result(result, notes, list(result.errors))
+
+
+def render_country_comparison(source_indicator, countries, transform, *, fetch=None):
+    """Figure, series list, notes and errors for one press of Compare countries.
+
+    The same figure builder and the same rendering as the explorer: a country
+    comparison is a set of explorer selections, not a second chart.
+    """
+    source_key, _, indicator = str(source_indicator or "").partition("|")
+    comparison = compare_countries(
+        source_key, indicator, list(countries or []), transform or "level", fetch=fetch
+    )
+    errors = list(comparison.result.errors)
+    if comparison.missing:
+        # Before the per-series detail, so a missing country is the first thing read.
+        errors.insert(0, "No data for: " + ", ".join(comparison.missing) + ".")
+    return _render_result(
+        comparison.result, list(comparison.notes) + list(comparison.result.notes), errors
+    )
+
+
+def _render_result(result: TrendResult, notes: list[str], errors: list[str]):
     listed = [
         html.Div(
             [
@@ -111,7 +135,7 @@ def render_trend(values, transform, window, *, fetch=None):
         build_trend_figure(result),
         listed,
         [html.Div(note) for note in notes],
-        [html.Div(error) for error in result.errors],
+        [html.Div(error) for error in errors],
     )
 
 
@@ -198,3 +222,17 @@ def register_trends_callbacks(app) -> None:
     def show_trends(_clicks, values, transform, window):
         # A cleared window box is None; 0 makes rolling_mean say why it cannot run.
         return render_trend(values, transform, window if window is not None else 0)
+
+    @app.callback(
+        Output("trends-country-chart", "figure"),
+        Output("trends-country-series-list", "children"),
+        Output("trends-country-notes", "children"),
+        Output("trends-country-errors", "children"),
+        Input("trends-country-load", "n_clicks"),
+        State("trends-country-indicator", "value"),
+        State("trends-country-codes", "value"),
+        State("trends-country-transform", "value"),
+        prevent_initial_call=True,
+    )
+    def show_country_comparison(_clicks, indicator, countries, transform):
+        return render_country_comparison(indicator, countries, transform)
