@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, html
 
 from services.research.series import EconomicSeries
+from ui.chart_theme import empty_figure
 
 from .countries import compare_countries
 from .explorer import Fetch, TrendRequest, TrendResult, load_trend
@@ -47,8 +48,17 @@ def _curated_title(series: EconomicSeries) -> str:
 
 def build_trend_figure(result: TrendResult | None = None) -> go.Figure:
     """One shared y axis, deliberately: a second scale invites false correlation."""
-    figure = go.Figure()
     series = result.series if result else ()
+    if not series:
+        # Not a bare -1..6 grid: say whether nothing was asked for or
+        # nothing came back (bd ReEquity-8j5).
+        message = (
+            "No series loaded yet."
+            if result is None
+            else "No data returned for the selected series."
+        )
+        return empty_figure(message, height=560)
+    figure = go.Figure()
     for item, color in zip(series, SERIES_COLORS):
         figure.add_trace(
             go.Scatter(

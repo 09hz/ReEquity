@@ -82,9 +82,9 @@ def test_the_chart_template_uses_the_stylesheet_tokens(theme, rules) -> None:
 
 
 def _figures():
-    from callbacks_common import _empty_figure
     from renderers.watch_chart_renderer import WatchChartRenderer
     from services.research.trends.callbacks import build_trend_figure
+    from ui.chart_theme import empty_figure
     from utils.chart_utils import create_candlestick_figure
 
     bars = pd.DataFrame(
@@ -98,8 +98,12 @@ def _figures():
         }
     )
     return {
-        "markets empty": _empty_figure("MSFT | Loading live candles..."),
-        "watch empty": WatchChartRenderer().empty_figure("MSFT | Loading..."),
+        # Markets and Watch had one empty-figure builder each; both now use
+        # the shared ui.chart_theme.empty_figure (bd ReEquity-8j5).
+        "empty": empty_figure("No candles returned for MSFT (1D)", title="MSFT · 1 min"),
+        "watch empty": WatchChartRenderer().base_candles(
+            chart_bars=pd.DataFrame(), symbol="MSFT", display_timeframe="1 min", current_price=None
+        ),
         "trends": build_trend_figure(),
         "candlestick": create_candlestick_figure(bars, "MSFT", "1 min"),
     }

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 from dash import dcc, html
+from services.research.newsroom_callbacks import NO_RECOMMENDATIONS_MESSAGE, NO_RESULTS_MESSAGE
 from services.research.sources import all_sources, default_selected_sources, selector_options
+from ui.chart_theme import empty_panel_message
 from ui.macro_overlay_ui import build_macro_overlay_panel
 
 
@@ -95,7 +97,7 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                                         inputClassName="newsroom-check-input",
                                         labelClassName="newsroom-result-label",
                                     ),
-                                    html.Div(id="newsroom-recommendation-status", className="newsroom-status"),
+                                    html.Div(id="newsroom-recommendation-status", className="newsroom-status", children=empty_panel_message(NO_RECOMMENDATIONS_MESSAGE)),
                                     html.Pre(id="newsroom-recommendation-preview", className="newsroom-brief-preview"),
                                 ],
                             ),
@@ -107,7 +109,7 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                             html.Div("Results", className="newsroom-panel-title"),
                             html.Div("Select results, open links, then add selected items to the research brief.", className="newsroom-help-text"),
                             dcc.Checklist(id="newsroom-result-selection", options=[], value=[], className="newsroom-result-checklist", inputClassName="newsroom-check-input", labelClassName="newsroom-result-label"),
-                            html.Div(id="newsroom-results-list", className="newsroom-results-list"),
+                            html.Div(id="newsroom-results-list", className="newsroom-results-list", children=empty_panel_message(NO_RESULTS_MESSAGE)),
                         ],
                     ),
                 ],

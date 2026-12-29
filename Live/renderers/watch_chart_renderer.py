@@ -3,6 +3,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
+from ui.chart_theme import empty_figure
 from utils.chart_utils import create_candlestick_figure
 
 
@@ -13,17 +14,6 @@ class WatchChartRenderer:
     This is intentionally a thin visual layer. It should not load replay data,
     mutate replay state, run strategy scripts, or touch paper broker state.
     """
-
-    def empty_figure(self, title: str) -> go.Figure:
-        fig = go.Figure()
-        fig.update_layout(
-            title=title,
-            dragmode="pan",
-            hovermode="x unified",
-        )
-        fig.update_xaxes(fixedrange=False, rangeslider_visible=False)
-        fig.update_yaxes(fixedrange=False)
-        return fig
 
     def _normalize_display_timeframe(self, display_timeframe: str | None) -> str:
         raw = str(display_timeframe or "1 min").strip().lower()
@@ -58,8 +48,8 @@ class WatchChartRenderer:
         current_price: float | None,
     ) -> go.Figure:
         if chart_bars is None or chart_bars.empty:
-            return self.empty_figure(
-                f"{symbol} | {display_timeframe} | Waiting for chart data..."
+            return empty_figure(
+                f"No candles to draw for {symbol}", title=f"{symbol} | {display_timeframe}"
             )
 
         fig = create_candlestick_figure(

@@ -317,7 +317,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .metric-positive, .analytics-positive { color: var(--positive); }
 .metric-negative, .analytics-negative { color: var(--negative); }
 .metric-price { color: var(--ink); font-family: var(--mono); font-size: clamp(20px, 2.1vw, 29px); font-weight: 700; letter-spacing: -.035em; }
-.metric-muted, .paper-empty, .autolab-muted, .experiments-muted, .data-library-muted, .newsroom-empty, .research-analyst-muted, .settings-muted { color: var(--muted); }
+.metric-muted, .paper-empty, .autolab-muted, .experiments-muted, .data-library-muted, .research-analyst-muted, .settings-muted { color: var(--muted); }
 /* The load status ("Ready.", "Loading MSFT...") is read, not decoration: one
    rule, --muted-strong at 12px, 10:1 on the panel (was --muted at 11px). */
 .status-text { min-height: 18px; margin: 6px 0 var(--s2); color: var(--muted-strong); font-family: var(--mono); font-size: var(--fs-sm); }
@@ -648,6 +648,9 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 /* Empty until a fetch or a recommendation run fills them: an empty bordered
    box with padding rendered as a 26px bar with nothing in it. */
 .newsroom-result-checklist:empty, .newsroom-results-list:empty, .newsroom-brief-preview:empty, .research-analyst-response:empty { display: none; }
+/* The one "nothing here yet" line (ui.chart_theme.empty_panel_message,
+   bd ReEquity-8j5): a list with no rows says so instead of vanishing. */
+.empty-state { color: var(--muted-strong); font-family: var(--sans); font-size: var(--fs-sm); font-style: italic; padding: var(--s2) 0; }
 .newsroom-recommendation-panel { margin-top: var(--s3); padding: var(--s3); }
 .newsroom-result-selectable { color: var(--ink); cursor: pointer; }
 .newsroom-check-label, .newsroom-result-label { color: var(--ink); }
