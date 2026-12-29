@@ -17,10 +17,6 @@ pytestmark = [pytest.mark.browser, pytest.mark.slow]
 _HEADLINE = re.compile(r"(\d+) of (\d+) subsystems registered")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bd ReEquity-ffe: health panel built before subsystems register",
-)
 def test_settings_health_panel_matches_startup_log(app_page, live_app):
     assert live_app.health is not None, (
         f"no '[HEALTH] N of M subsystems registered' line in {live_app.log_path}"

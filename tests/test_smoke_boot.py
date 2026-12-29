@@ -246,6 +246,9 @@ def test_startup_health_covers_the_known_subsystems(app_module):
         # Research Loop was folded into Auto Lab as its Theme run mode, which
         # registers inside "AI AUTO LAB". Boot then reported 14 of 14, not 15.
         "LEAVE GUARD",
+        # Added by bd ReEquity-ffe: the Settings health panel's own callback.
+        # Boot now reports 14 of 14.
+        "SUBSYSTEM HEALTH",
     }
 
     missing = expected - recorded

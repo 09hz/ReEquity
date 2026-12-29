@@ -96,22 +96,24 @@ def _ai_mode_label() -> str:
 
 
 def _build_subsystem_health() -> Any:
-    """Render the startup health panel. bd ReEquity-37j.3.
+    """The container the startup health panel renders into. bd ReEquity-37j.3.
 
-    Imported lazily and guarded: the panel reports on registration failures, so
-    it must not become one. If it cannot render, say that plainly rather than
-    taking the whole Settings tab down — consistent with the project's
-    always-boot property.
+    Deliberately empty of results: this layout is built before any subsystem
+    registers, so rendering the report here froze it at "1 of 1" (bd
+    ReEquity-ffe). services/platform_health/health_callbacks.py fills it from
+    the live collector each time Settings is opened. If that callback failed
+    to register, the placeholder below stays and says so, rather than showing
+    a stale count that looks healthy.
     """
-    try:
-        from services.platform_health.health_ui import build_subsystem_health_layout
-
-        return build_subsystem_health_layout()
-    except Exception as exc:  # noqa: BLE001 — see docstring
-        return html.Div(
-            f"Subsystem health panel unavailable: {type(exc).__name__}: {exc}",
+    return html.Div(
+        html.Div(
+            "Subsystem health is rendered when Settings opens. If this text stays, "
+            "the health panel callback did not register; check the [HEALTH] lines "
+            "in the startup console.",
             className="settings-muted",
-        )
+        ),
+        id="settings-subsystem-health",
+    )
 
 
 def _build_source_health() -> Any:

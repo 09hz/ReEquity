@@ -408,6 +408,13 @@ with STARTUP_HEALTH.guard("LEAVE GUARD"):
     from services.jobs.leave_guard import register_leave_guard_callbacks
 
     register_leave_guard_callbacks(app)
+
+# Registered last so its own outcome is in the report it renders. It renders
+# at request time, so it shows every guard above (bd ReEquity-ffe).
+with STARTUP_HEALTH.guard("SUBSYSTEM HEALTH"):
+    from services.platform_health.health_callbacks import register_platform_health_callbacks
+
+    register_platform_health_callbacks(app)
 # =============================================================================
 # End subsystem callback registration
 # =============================================================================

@@ -49,7 +49,9 @@ pytestmark = pytest.mark.smoke
 # Experiments tab (1) merged into one Experiments tab with 7: the four catalog
 # callbacks moved unchanged in role, plus the run master list, the run detail
 # pane and the run-artifact preview, replacing the one sections refresh.
-EXPECTED_CALLBACK_COUNT = 64
+# 64 -> 65 (bd ReEquity-ffe): render_subsystem_health fills the Settings
+# health panel at request time instead of freezing it in the layout.
+EXPECTED_CALLBACK_COUNT = 65
 
 # Wiring the dropped Auto Lab self-test checked by source-text substring
 # (bd ReEquity-37j.7). Held here as behaviour against the registered callbacks:
