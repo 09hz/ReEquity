@@ -1,7 +1,7 @@
 {
  "_totals": {
   "ruff": 115,
-  "ruff-format": 264,
+  "ruff-format": 263,
   "mypy": 185
  },
  "ruff": {
@@ -434,9 +434,6 @@
    "unformatted": 1
   },
   "Live/services/config/env_loader.py": {
-   "unformatted": 1
-  },
-  "Live/services/data_catalog/data_library_queries.py": {
    "unformatted": 1
   },
   "Live/services/data_catalog/database_ingestion.py": {
