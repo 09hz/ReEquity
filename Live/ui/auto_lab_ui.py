@@ -12,9 +12,12 @@ def _date_input(component_id: str, label: str, value: str):
     )
 
 
-def _number_input(component_id: str, label: str, value, min_value=None, max_value=None, step=1):
+def _number_input(
+    component_id: str, label: str, value, min_value=None, max_value=None, step=1, wrapper_class=None
+):
     return html.Div(
-        [
+        **({"className": wrapper_class} if wrapper_class else {}),
+        children=[
             html.Label(label, className="autolab-label"),
             dcc.Input(
                 id=component_id,
@@ -358,9 +361,9 @@ def build_auto_lab_tab() -> html.Div:
                 className="autolab-grid autolab-grid-controls",
                 children=[
                     html.Div(
-                        className="autolab-card",
+                        className="autolab-card autolab-settings-universe",
                         children=[
-                            html.H3("Universe settings", className="autolab-title"),
+                            html.H3("Universe settings", className="surfaceTextWhite"),
                             html.Label("Symbols", className="autolab-label"),
                             dcc.Input(
                                 id="main-autolab-symbols",
@@ -382,7 +385,7 @@ def build_auto_lab_tab() -> html.Div:
                         ],
                     ),
                     html.Div(
-                        className="autolab-card",
+                        className="autolab-card autolab-settings-discovery",
                         children=[
                             html.H3("AI Symbol Discovery", className="surfaceTextWhite"),
                             html.Label("Theme / focus", className="autolab-label"),
@@ -398,7 +401,9 @@ def build_auto_lab_tab() -> html.Div:
                                     _number_input("main-autolab-discovery-max-symbols", "Max symbols", 10, 1, 30, 1),
                                     html.Div(
                                         [
-                                            html.Label("Action", className="autolab-label"),
+                                            html.Label(
+                                                "Action", className="autolab-label"
+                                            ),
                                             html.Button(
                                                 "Suggest Symbols",
                                                 id="main-autolab-suggest-symbols",
@@ -416,7 +421,7 @@ def build_auto_lab_tab() -> html.Div:
                         ],
                     ),
                     html.Div(
-                        className="autolab-card",
+                        className="autolab-card autolab-settings-walk-forward",
                         children=[
                             html.H3("Walk-forward settings", className="surfaceTextWhite"),
                             html.Div(
@@ -444,14 +449,22 @@ def build_auto_lab_tab() -> html.Div:
                         ],
                     ),
                     html.Div(
-                        className="autolab-card",
+                        className="autolab-card autolab-settings-capital",
                         children=[
                             html.H3("Capital assumptions", className="surfaceTextWhite"),
                             html.Div(
                                 className="autolab-two-col",
                                 children=[
-                                    _number_input("main-autolab-initial-cash", "Starting cash", 12000, 1, 100000000, 100),
-                                    _number_input("main-autolab-target-cash", "Target cash", 24000, 1, 100000000, 100),
+                                    # Full card width: a half column left 54px of text
+                                    # room, and these hold up to 100,000,000.
+                                    _number_input(
+                                        "main-autolab-initial-cash", "Starting cash", 12000, 1, 100000000, 100,
+                                        wrapper_class="autolab-cash-field",
+                                    ),
+                                    _number_input(
+                                        "main-autolab-target-cash", "Target cash", 24000, 1, 100000000, 100,
+                                        wrapper_class="autolab-cash-field",
+                                    ),
                                 ],
                             ),
                             html.Div(
@@ -480,9 +493,9 @@ def build_auto_lab_tab() -> html.Div:
                         ],
                     ),
                     html.Div(
-                        className="autolab-card",
+                        className="autolab-card autolab-settings-limits",
                         children=[
-                            html.H3("Run limits", className="autolab-label"),
+                            html.H3("Run limits", className="surfaceTextWhite"),
                             html.Div(
                                 className="autolab-two-col",
                                 children=[
@@ -576,7 +589,9 @@ def build_auto_lab_tab() -> html.Div:
                         "Only candidates that passed Tests 2, 3, and 4 appear here. Activation loads the candidate's declared indicators and signals into Watch, applies local risk limits, and never submits an order.",
                         className="autolab-help",
                     ),
-                    html.Label("Promoted candidate", className="autolab-label"),
+                    html.Label(
+                        "Promoted candidate", className="autolab-label"
+                    ),
                     dcc.Dropdown(
                         id="main-autolab-paper-review-candidate",
                         options=[],
@@ -642,7 +657,12 @@ def build_auto_lab_tab() -> html.Div:
             html.Div(
                 className="autolab-card",
                 children=[
-                    html.H3("Command output", className="surfaceTextWhite"),
+                    # The heading is the textarea's label: a <label> inside the
+                    # <h3>, so the box has an accessible name and looks unchanged.
+                    html.H3(
+                        html.Label("Command output"),
+                        className="surfaceTextWhite autolab-card-label-title",
+                    ),
                     dcc.Textarea(
                         id="main-autolab-command-output",
                         value="Ready. Refresh reports or start a research run.",
@@ -651,7 +671,7 @@ def build_auto_lab_tab() -> html.Div:
                 ],
             ),
             html.Div(
-                className="autolab-report-grid",
+                className="autolab-report-grid autolab-report-grid-wide",
                 children=[
                     html.Div(
                         className="autolab-card autolab-report-card",
@@ -677,13 +697,19 @@ def build_auto_lab_tab() -> html.Div:
                     ),
                 ],
             ),
+            # The generated scripts are long code listings (each a 70vh pane)
+            # read after the reports: collapsed until asked for, which took
+            # one viewport off the page (bd ReEquity-m5i).
             html.Div(
                 className="autolab-report-grid",
                 children=[
-                    html.Div(
-                        className="autolab-card autolab-report-card",
+                    html.Details(
+                        className="autolab-card autolab-report-card autolab-script-card",
                         children=[
-                            html.H3("Universe Strategy Script / Algorithm", className="surfaceTextWhite"),
+                            html.Summary(
+                                html.H3("Universe Strategy Script / Algorithm", className="surfaceTextWhite"),
+                                className="autolab-script-summary",
+                            ),
                             dcc.Markdown(
                                 id="main-autolab-universe-script",
                                 children="No universe strategy script loaded yet.",
@@ -691,10 +717,13 @@ def build_auto_lab_tab() -> html.Div:
                             ),
                         ],
                     ),
-                    html.Div(
-                        className="autolab-card autolab-report-card",
+                    html.Details(
+                        className="autolab-card autolab-report-card autolab-script-card",
                         children=[
-                            html.H3("Walk-Forward Strategy Script / Algorithm", className="surfaceTextWhite"),
+                            html.Summary(
+                                html.H3("Walk-Forward Strategy Script / Algorithm", className="surfaceTextWhite"),
+                                className="autolab-script-summary",
+                            ),
                             dcc.Markdown(
                                 id="main-autolab-walk-forward-script",
                                 children="No walk-forward strategy script loaded yet.",

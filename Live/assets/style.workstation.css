@@ -186,6 +186,12 @@ input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent
 .dash-input-element { background: var(--surface-input) !important; color: var(--control-ink) !important; }
 .dash-input-element:invalid { color: var(--negative) !important; }
 .dash-input-stepper { border-color: var(--line) !important; color: var(--control-ink) !important; }
+/* Dash 4 puts a dcc.Input's className on BOTH the white container and the
+   <input>, so the shared input padding was applied twice, and the steppers
+   took the shared button padding (0 14px): a 152px number box kept 54px for
+   its digits (bd ReEquity-m5i). The container holds no text of its own. */
+.dash-input-container { padding: 0 !important; }
+.dash-input-container > .dash-input-stepper { flex: 0 0 var(--control-h-sm); width: var(--control-h-sm); min-width: 0; padding: 0; }
 label:where(:not(.dash-options-list-option)), .control-label, .input-label, .analytics-label, .paper-control-label, .autolab-label, .newsroom-label, .strategy-ai-label, .research-analyst-label { display: block; margin: 0 0 5px; color: var(--muted-strong); font-size: var(--fs-sm); font-weight: 650; letter-spacing: .065em; text-transform: uppercase; }
 /* Dash 4.5 renders every option - Checklist, RadioItems AND the open
    dropdown menu - as label.dash-options-list-option > span(input) +
@@ -441,7 +447,6 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 /* The FRED series list is a long comma list: one 220px column made it a
    tall, narrow block of wrapped ids next to three short path fields. */
 .macro-overlay-series-box { grid-column: span 2; }
-.autolab-grid-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--s2); align-items: end; }
 .macro-overlay-artifacts, .macro-overlay-artifact-list { display: grid; gap: var(--s2); }
 .macro-overlay-artifact-label { color: var(--muted-strong); font-size: var(--fs-sm); text-transform: uppercase; }
 .autolab-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
@@ -464,6 +469,19 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
    paths instead of spilling out of the card (948px tables in 690px). Code
    keeps its lines: a wide script scrolls sideways inside its own pane. */
 .autolab-report-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
+/* The Universe and Walk-Forward reports are mostly wide tables (run, path,
+   return, holdout columns). Side by side each got 654px and wrapped every cell
+   (bd ReEquity-m5i, audit M3): they take the full row, one above the other.
+   The scripts are code that scrolls sideways in its own pane, so they stay
+   side by side. */
+.autolab-report-grid-wide { grid-template-columns: minmax(0, 1fr); }
+.autolab-script-card { align-self: start; }
+.autolab-script-summary { display: flex; align-items: center; gap: var(--s2); cursor: pointer; list-style: none; }
+.autolab-script-summary::-webkit-details-marker { display: none; }
+.autolab-script-summary::before { content: "+"; width: 1.2em; color: var(--muted-strong); font-family: var(--mono); }
+.autolab-script-card[open] > .autolab-script-summary::before { content: "\2212"; }
+.autolab-script-summary > h3 { margin: 0; }
+.autolab-script-card[open] > .autolab-script-summary { margin-bottom: var(--s3); }
 .autolab-report-card .autolab-markdown { max-height: var(--table-box-max); overflow: auto; scrollbar-gutter: stable; }
 .autolab-markdown table { max-width: 100%; border-collapse: collapse; }
 .autolab-markdown th, .autolab-markdown td { padding: 4px 8px; border: 1px solid var(--line); overflow-wrap: anywhere; vertical-align: top; }
@@ -487,10 +505,33 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .autolab-progress-failed .autolab-progress-percent, .autolab-progress-failed .autolab-progress-stage { color: var(--negative); }
 
 /* AutoLab controls: unified scale */
-/* Auto Lab settings cards hold a two-column field grid each. At 220px the
-   1440 row fitted six cards and each number box came out 129px with a 41px
-   input -- smaller than at 760 (235px). 300px gives four cards a row. */
-.autolab-shell .autolab-grid-controls { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s2); align-items: start; }
+/* Auto Lab settings: five cards of very different heights (Walk-forward holds
+   eight fields, Run limits two). Auto-fit columns with align-items: center
+   staggered the card tops (327/403/437/446/475px) and later left Run limits
+   alone on a second row under 450px of empty space (bd ReEquity-m5i). The
+   columns are explicit per width instead, the tall cards span two rows so the
+   short ones stack beside them, and every card stretches to its row: one
+   block with a common top and bottom edge. 300px is still the narrowest card
+   (each holds a two-column field grid). */
+.autolab-grid-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); align-items: stretch; }
+.autolab-grid-controls > .autolab-settings-discovery,
+.autolab-grid-controls > .autolab-settings-walk-forward,
+.autolab-grid-controls > .autolab-settings-capital { grid-row: span 2; }
+@media (max-width: 1271px) {
+  .autolab-grid-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .autolab-grid-controls > .autolab-settings-discovery,
+  .autolab-grid-controls > .autolab-settings-capital { grid-row: auto; }
+}
+@media (max-width: 971px) {
+  .autolab-grid-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .autolab-grid-controls { grid-template-columns: minmax(0, 1fr); }
+  .autolab-grid-controls > .autolab-settings-walk-forward { grid-row: auto; }
+}
+/* Starting / target cash hold up to 100,000,000: a half-column box left the
+   value 54px of room and "12000" showed as "120(" (bd ReEquity-m5i). */
+.autolab-two-col > .autolab-cash-field { grid-column: 1 / -1; }
 .macro-overlay-page .macro-overlay-controls {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--s2);
@@ -689,7 +730,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
      was one of the measured defects, not a mobile convenience. */
   .control-symbol, .control-timeframe, .control-speed, .slider-box, .control-qty, .control-cash { width: 100%; min-width: 0; }
   .newsroom-checklist { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-  .experiments-controls, .research-analyst-controls, .autolab-grid-controls, .macro-overlay-controls, .settings-row { grid-template-columns: 1fr; }
+  .experiments-controls, .research-analyst-controls, .macro-overlay-controls, .settings-row { grid-template-columns: 1fr; }
   .macro-overlay-series-box { grid-column: auto; }
   .autolab-two-col, .newsroom-grid { grid-template-columns: 1fr; }
   .chart-control-row, .range-row, .paper-button-group, .newsroom-button-row { align-items: center; }
