@@ -59,8 +59,19 @@ def _ticker_map() -> dict[str, dict[str, Any]]:
         return _SEC_TICKER_MAP_CACHE["data"]
 
     response = http_client.get("https://www.sec.gov/files/company_tickers.json", headers=sec_headers(), timeout=20)
-    raw = response.json()
+    mapped = parse_company_tickers(response.json())
 
+    _SEC_TICKER_MAP_CACHE["data"] = mapped
+    _SEC_TICKER_MAP_CACHE["loaded_at"] = now
+    return mapped
+
+
+def parse_company_tickers(raw: Any) -> dict[str, dict[str, Any]]:
+    """SEC ``company_tickers.json`` as ``{TICKER: row}``, in the file's order.
+
+    The order is kept (dicts are ordered): the SEC peer index ranks by it.
+    Shared by the newsroom adapter and ``services.research.peers``.
+    """
     mapped: dict[str, dict[str, Any]] = {}
     rows = raw.values() if isinstance(raw, dict) else raw or []
     for row in rows:
@@ -76,9 +87,6 @@ def _ticker_map() -> dict[str, dict[str, Any]]:
                 "cik_padded": str(int(cik)).zfill(10),
                 "title": title,
             }
-
-    _SEC_TICKER_MAP_CACHE["data"] = mapped
-    _SEC_TICKER_MAP_CACHE["loaded_at"] = now
     return mapped
 
 

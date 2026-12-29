@@ -324,7 +324,13 @@ def _run_command(cmd: list[str], cwd: Path) -> tuple[str, int]:
     return output, result.returncode
 
 
-def register_auto_lab_main_callbacks(app, paper_trading_service=None):
+def register_auto_lab_main_callbacks(app, paper_trading_service=None, ibkr_client=None):
+    """Register the Auto Lab tab's callbacks.
+
+    ``ibkr_client`` is the app's market-data client (``RealTimeIB``). Symbol
+    discovery uses it only for read-only contract details, and only while it
+    is connected (bd ReEquity-2oy.4).
+    """
     from dash import Input, Output, State, callback_context, html, no_update
     from dash.exceptions import PreventUpdate
 
@@ -354,9 +360,19 @@ def register_auto_lab_main_callbacks(app, paper_trading_service=None):
     )
     from ui.auto_lab_ui import build_auto_lab_progress_children, register_theme_run_callbacks
 
+    from services.research.peers import (
+        IbkrContractDetailsLookup,
+        PeerResolver,
+        SecSicPeerIndex,
+    )
+    from services.research.peers.sec_sic import default_cache_path
+
     live_root = _live_root()
     package_dir = _package_dir()
     python_exe = sys.executable
+    # Built here, at registration: nothing is read or fetched until the first
+    # Suggest Symbols click, and the cache path follows live_root.
+    sec_peer_index = SecSicPeerIndex(default_cache_path(live_root))
 
     def _paper_review_queue(job_store):
         jobs = _stored_jobs(job_store)
@@ -578,6 +594,7 @@ def register_auto_lab_main_callbacks(app, paper_trading_service=None):
             theme=theme,
             max_symbols=max_symbols or 10,
             exclude_symbols=seen_symbols,
+            resolver=PeerResolver(sec_peer_index, IbkrContractDetailsLookup(ibkr_client)),
         )
         paths = write_symbol_discovery_reports(live_root, packet)
         suggested_value = ",".join(packet.get("suggested_symbols", []))

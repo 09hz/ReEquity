@@ -31,16 +31,39 @@ def render_symbol_discovery_markdown(packet: dict[str, Any]) -> str:
         f"- Theme/focus: `{packet.get('theme', '') or 'none'}`",
         f"- Theme hits: `{', '.join(packet.get('theme_hits', [])) or 'none'}`",
         f"- Suggested universe: `{', '.join(symbols)}`",
-        "",
-        "## Ranked suggestions",
-        "",
-        "| Rank | Symbol | Score | Source | Reason | Tags |",
-        "|---:|---|---:|---|---|---|",
+        f"- IBKR industry detail: {'connected' if packet.get('ibkr_connected') else 'not connected (skipped)'}",
     ]
+    if packet.get("exhausted"):
+        lines.append(
+            "- No more unseen candidates: excluded symbols are not repeated, so this page is short."
+        )
+
+    peer_sources = packet.get("peer_sources") or []
+    if peer_sources:
+        lines.extend(["", "## Peer sources", ""])
+        for item in peer_sources:
+            text = f"- `{item.get('seed')}`: {item.get('source', 'none')}"
+            if item.get("sic"):
+                text += f", SIC {item['sic']} ({item.get('sic_description') or 'no description'})"
+            text += f", {item.get('peer_count', 0)} peer(s)"
+            if item.get("note"):
+                text += f" -- {item['note']}"
+            lines.append(text)
+
+    lines.extend(
+        [
+            "",
+            "## Ranked suggestions",
+            "",
+            "| Rank | Symbol | Score | Data source | Source | Reason | Tags |",
+            "|---:|---|---:|---|---|---|---|",
+        ]
+    )
 
     for idx, row in enumerate(rows, start=1):
         lines.append(
             f"| {idx} | `{row.get('symbol')}` | {float(row.get('score', 0.0)):.2f} | "
+            f"{row.get('data_source', '')} | "
             f"{row.get('source', '')} | {row.get('reason', '')} | {', '.join(row.get('tags', []))} |"
         )
 
