@@ -129,7 +129,7 @@ the runtime coverage walk before any verdict:
 - `services.research.result_validator`
 - `services.research.sec_companyfacts_parser`
 - `services.research.source_quality`
-- `services.research.structured_evidence_callbacks`
+- ~~`services.research.structured_evidence_callbacks`~~ DELETED (bd ReEquity-0ih.5, 2026-12-29): every function was a stub returning None.
 
 ## Known DUPLICATE verdicts (decision, not deletion)
 
@@ -244,7 +244,7 @@ Zero lines executed, not a tool, not an empty file. **Candidate, not a verdict.*
                                                research_analyst_macro_anchors (174),
                                                official_source_resolvers, source_quality,
                                                evidence_quality_gate, research_analyst_scope,
-                                               structured_evidence_callbacks
+                                               structured_evidence_callbacks (deleted, 0ih.5)
       -> Newsroom itself ran (news_feeds, research_brief, research_context all
          executed), so this is a layer BESIDE the live path, not beneath it.
 
