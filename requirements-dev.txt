@@ -7,6 +7,11 @@
 pytest==9.2.0
 coverage==7.17.5
 
+# Browser end-to-end tests (tests/browser/, marker "browser", bd ReEquity-rf5).
+# After installing, fetch the browser once:  .venv/bin/python -m playwright install chromium
+playwright==1.66.1
+pytest-playwright==0.10.0
+
 # Lint / format / type-check ratchet (scripts/lint_ratchet.py, bd ReEquity-37j.6).
 # Not used by pytest. Keep in step with .pre-commit-config.yaml.
 ruff==0.17.8

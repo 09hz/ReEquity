@@ -8,6 +8,7 @@ markers = [
     "smoke: boots the Dash app and asserts wiring integrity (slow-ish, no network)",
     "characterization: locks in CURRENT behaviour as golden output, not correctness",
     "slow: spawns subprocesses or scans trees; seconds rather than milliseconds",
+    "browser: boots Live/app.py and drives it in headless Chromium via Playwright",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning",
