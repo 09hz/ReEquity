@@ -402,6 +402,29 @@ class RealTimeIB:
 
         return contract
 
+    def get_contract_details(self, symbol: str, timeout: float = 10) -> Optional[dict[str, str]]:
+        """IBKR's industry classification for ``symbol``; read-only market data.
+
+        Used by services.research.peers (bd ReEquity-2oy.4). Returns None when
+        IBKR knows no such stock.
+        """
+        return self._run_on_ib_thread(
+            self._get_contract_details_ib_thread, symbol, timeout=timeout
+        )
+
+    def _get_contract_details_ib_thread(self, symbol: str) -> Optional[dict[str, str]]:
+        symbol = self._sanitize_symbol(symbol)
+        rows = self.ib.reqContractDetails(Stock(symbol, "SMART", "USD"))
+        if not rows:
+            return None
+        row = rows[0]
+        return {
+            "industry": str(getattr(row, "industry", "") or ""),
+            "category": str(getattr(row, "category", "") or ""),
+            "subcategory": str(getattr(row, "subcategory", "") or ""),
+            "long_name": str(getattr(row, "longName", "") or ""),
+        }
+
     def _empty_bars(self) -> pd.DataFrame:
         return pd.DataFrame(columns=OHLCV_COLUMNS)
 
