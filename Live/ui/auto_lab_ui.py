@@ -457,12 +457,15 @@ def build_auto_lab_tab() -> html.Div:
                                 children=[
                                     # Full card width: a half column left 54px of text
                                     # room, and these hold up to 100,000,000.
+                                    # step="any": with min=1 a step of 100 made every
+                                    # round amount (the defaults too) :invalid and red
+                                    # (bd ReEquity-k4h); the normalizer is the real guard.
                                     _number_input(
-                                        "main-autolab-initial-cash", "Starting cash", 12000, 1, 100000000, 100,
+                                        "main-autolab-initial-cash", "Starting cash", 12000, 1, 100000000, "any",
                                         wrapper_class="autolab-cash-field",
                                     ),
                                     _number_input(
-                                        "main-autolab-target-cash", "Target cash", 24000, 1, 100000000, 100,
+                                        "main-autolab-target-cash", "Target cash", 24000, 1, 100000000, "any",
                                         wrapper_class="autolab-cash-field",
                                     ),
                                 ],

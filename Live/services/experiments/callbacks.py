@@ -42,6 +42,7 @@ from services.experiments.ui import (
     render_run_table,
     render_status,
     run_select_options,
+    tile_counts,
 )
 
 __all__ = ["register_experiments_callbacks"]
@@ -139,7 +140,7 @@ def register_experiments_callbacks(app) -> None:
         options = run_select_options(runs)
         values = [option["value"] for option in options]
         keep = selected if selected in values else (values[0] if values else None)
-        counts = {**(data.get("counts") or {}), **(data.get("catalog_counts") or {})}
+        counts = tile_counts(data)
         return (
             render_status(data),
             render_counts(counts),

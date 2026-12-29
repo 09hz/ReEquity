@@ -94,7 +94,10 @@ def test_the_capital_inputs_offer_the_same_range_the_normalizer_enforces(
         default,
         MIN_CAPITAL,
         MAX_CAPITAL,
-        100,
+        # Was 100, which pinned the defect: with min=1 the browser's step base
+        # made 12000/24000 :invalid (bd ReEquity-k4h). Validity of the default
+        # is asserted for every number input in test_auto_lab_number_defaults_are_valid.py.
+        "any",
     )
     labels = [c.children for c in parent.children if isinstance(c, html.Label)]
     assert labels == [label]

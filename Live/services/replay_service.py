@@ -50,6 +50,10 @@ class ReplayService:
         self.current_timeframe: str = "1 min"
         self.current_replay_date: Optional[str] = None
         self.current_replay_end_date: Optional[str] = None
+        # Why the last load left the replay empty, for the Watch chart to say
+        # instead of "Loading..." (bd ReEquity-8j5). None while the last load
+        # installed bars, and before any load has run.
+        self.no_data_message: Optional[str] = None
 
     def _range_cache_date_key(self, start_date: Optional[str], end_date: Optional[str]) -> str:
         start_key = str(start_date or "").strip() or "unknown_start"
@@ -725,6 +729,7 @@ class ReplayService:
                     self.current_replay_end_date = end.date().isoformat()
                     self.engine.reset()
                     self.engine.load_from_df(stitched)
+                    self.no_data_message = None
                     if speed is not None:
                         self.engine.set_speed(speed)
                     print(
@@ -748,7 +753,11 @@ class ReplayService:
                 upcoming = f"loading {days[index]}" if index < len(days) else "stitching bars"
                 progress(index, len(days), f"{day} {outcome} · {upcoming}")
 
+        range_label = (
+            f"{symbol} ({load_timeframe}, {start.date().isoformat()} to {end.date().isoformat()})"
+        )
         if not chunks:
+            self.no_data_message = f"No replay history returned for {range_label}"
             raise ValueError("No replay bars found for selected date range.")
 
         stitched = pd.concat(chunks, ignore_index=True)
@@ -756,6 +765,7 @@ class ReplayService:
         stitched = self._normalize_replay_bars(stitched)
 
         if stitched.empty:
+            self.no_data_message = f"No usable replay bars for {range_label}"
             raise ValueError("Replay date range became empty after cleaning.")
 
         range_ok, range_reason = self._validate_range_span(
@@ -775,6 +785,7 @@ class ReplayService:
 
         self.engine.reset()
         self.engine.load_from_df(stitched)
+        self.no_data_message = None
 
         if speed is not None:
             self.engine.set_speed(speed)
@@ -835,7 +846,8 @@ class ReplayService:
                 self.engine.set_speed(speed)
 
             date_label = replay_date or "latest"
-            return f"No replay history returned for {symbol} ({timeframe}, {date_label})", {
+            self.no_data_message = f"No replay history returned for {symbol} ({timeframe}, {date_label})"
+            return self.no_data_message, {
                 "playing": False,
                 "speed": self.engine.speed,
                 "current_index": 1,
@@ -850,6 +862,7 @@ class ReplayService:
 
         self.engine.reset()
         self.engine.load_from_df(hist)
+        self.no_data_message = None
 
         if speed is not None:
             self.engine.set_speed(speed)

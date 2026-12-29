@@ -12,6 +12,7 @@ from services.research.trends.countries import MAX_COUNTRIES, country_sources, c
 from services.research.trends.explorer import TRANSFORM_LABELS, TRANSFORMS
 from services.research.trends.key_series import WINDOW_YEARS
 from services.research.trends.registry import chartable_sources, choices_for
+from ui.chart_theme import empty_panel_message
 
 def _series_options() -> list[dict[str, str]]:
     return [
@@ -42,7 +43,7 @@ def _key_series_panel():
             ),
             dcc.Loading(
                 html.Div(
-                    html.Div("Not loaded yet. Press Load key series.", className="newsroom-empty"),
+                    empty_panel_message("Not loaded yet. Press Load key series."),
                     id="trends-key-cards",
                 )
             ),

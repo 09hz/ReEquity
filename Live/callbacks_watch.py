@@ -18,6 +18,7 @@ import pandas as pd
 from dash import Input, Output, State, no_update, ctx
 
 from config import DEFAULT_SYMBOL
+from ui.chart_theme import empty_figure, empty_panel_message
 
 try:
     from services.watch_chart_state import normalize_watch_chart_state_for_render
@@ -236,10 +237,10 @@ def register_watch_callbacks(app, context: CallbackContext):
                 source_label = "live" if use_live_watch_data else "replay"
 
             if watch_view.is_empty:
+                # error carries the no-data reason once a load has answered;
+                # only before the first load is this still a wait.
                 message = watch_view.error or f"Loading {watch_view.chart_label} data..."
-                fig = watch_chart_renderer.empty_figure(
-                    f"{symbol} | {display_timeframe} | {message}"
-                )
+                fig = empty_figure(message, title=f"{symbol} | {display_timeframe}")
                 fig.update_layout(uirevision=f"watch-{symbol}-{source_label}-empty")
                 return fig
 
@@ -423,7 +424,7 @@ def register_watch_callbacks(app, context: CallbackContext):
 
         except Exception as exc:
             print(f"[WATCH CHART RENDER ERROR] {exc}", flush=True)
-            fig = watch_chart_renderer.empty_figure(f"Replay loading... {exc}")
+            fig = empty_figure(f"Watch chart error: {exc}")
             fig.update_layout(uirevision=f"watch-{symbol or DEFAULT_SYMBOL}-error")
             return fig
 
@@ -493,6 +494,18 @@ def register_watch_metrics_callbacks(app, context: CallbackContext):
                 ),
             )
             company = rt.get_company_name(symbol)
+
+            # The replay status line says why the replay is empty; the strip
+            # agrees with it instead of "Waiting for data..." (bd ReEquity-8j5).
+            if (
+                current_price is None
+                and not use_live_watch_data
+                and getattr(replay_service, "no_data_message", None)
+            ):
+                return [empty_panel_message("No replay data loaded.")]
+            if current_price is None and use_live_watch_data:
+                # The snapshot answered (a pending IBKR load raises instead).
+                return [empty_panel_message("No live candles returned.")]
 
             return _build_watch_metrics_strip(
                 symbol,

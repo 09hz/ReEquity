@@ -11,7 +11,6 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
-import plotly.graph_objects as go
 from dash import html, no_update
 
 if TYPE_CHECKING:
@@ -107,18 +106,6 @@ def _build_stats_grid_from_bars(df):
         _stat_tile("Close", f"{close_v:,.2f}"),
         _stat_tile("Volume", f"{volume_v:,.0f}"),
     ]
-
-
-def _empty_figure(title: str) -> go.Figure:
-    fig = go.Figure()
-    fig.update_layout(
-        title=title,
-        dragmode="pan",
-        hovermode="x unified",
-    )
-    fig.update_xaxes(fixedrange=False, rangeslider_visible=False)
-    fig.update_yaxes(fixedrange=False)
-    return fig
 
 
 def _safe_range_key(value, default="1D") -> str:

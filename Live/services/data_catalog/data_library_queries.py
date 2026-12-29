@@ -146,7 +146,7 @@ def query_artifacts(
     sql = f"""
         SELECT *
         FROM data_artifacts
-        WHERE {' AND '.join(clauses)}
+        WHERE {" AND ".join(clauses)}
         ORDER BY modified_at DESC, indexed_at DESC, file_name ASC
         LIMIT ?
     """
@@ -221,6 +221,22 @@ def artifact_dropdown_options(artifacts: list[dict[str, Any]]) -> list[dict[str,
     return options
 
 
+#: Shown for an empty markdown cell. An empty code span renders as a literal
+#: "``" (bd ReEquity-3x0, audit M4), so an empty value is never wrapped.
+EMPTY_CELL = "—"
+
+
+def _code(value: Any, *, in_table: bool = False) -> str:
+    """``value`` as an inline code span, or EMPTY_CELL when there is nothing."""
+    text = str(value if value is not None else "").strip()
+    if not text:
+        return EMPTY_CELL
+    if in_table:
+        # GFM splits table cells on "|" even inside a code span.
+        text = text.replace("|", "\\|")
+    return f"`` {text} ``" if "`" in text else f"`{text}`"
+
+
 def _markdown_table(rows: list[dict[str, Any]]) -> str:
     if not rows:
         return "No artifacts found."
@@ -229,13 +245,19 @@ def _markdown_table(rows: list[dict[str, Any]]) -> str:
         "|---|---|---:|---:|---|---|---|",
     ]
     for item in rows[:50]:
+        cell = {
+            key: _code(item.get(key), in_table=True)
+            for key in ("artifact_type", "file_name", "extension", "symbol", "theme", "run_id")
+        }
         lines.append(
-            f"| `{item.get('artifact_type', '')}` | `{item.get('file_name', '')}` | "
-            f"`{item.get('extension', '')}` | {int(item.get('size_bytes') or 0)} | "
-            f"`{item.get('symbol', '')}` | `{item.get('theme', '')}` | `{item.get('run_id') or ''}` |"
+            f"| {cell['artifact_type']} | {cell['file_name']} | {cell['extension']} | "
+            f"{int(item.get('size_bytes') or 0)} | "
+            f"{cell['symbol']} | {cell['theme']} | {cell['run_id']} |"
         )
     if len(rows) > 50:
-        lines.append(f"| ... | {len(rows) - 50} more rows not shown in table preview |  |  |  |  |  |")
+        lines.append(
+            f"| ... | {len(rows) - 50} more rows not shown in table preview |  |  |  |  |  |"
+        )
     return "\n".join(lines)
 
 
@@ -247,7 +269,9 @@ def _get_artifact_by_id(store: DataCatalogStore, artifact_id: str) -> dict[str, 
     if "data_artifacts" not in store.tables():
         return None
     with store.session() as conn:
-        row = conn.execute("SELECT * FROM data_artifacts WHERE artifact_id = ?", [artifact_id]).fetchone()
+        row = conn.execute(
+            "SELECT * FROM data_artifacts WHERE artifact_id = ?", [artifact_id]
+        ).fetchone()
     return _row_to_artifact(row) if row else None
 
 
@@ -269,7 +293,9 @@ def _preview_row(store: DataCatalogStore, table: str, artifact_id: str) -> sqlit
     if table not in store.tables():
         return None
     with store.session() as conn:
-        return conn.execute(f"SELECT * FROM {table} WHERE artifact_id = ?", [artifact_id]).fetchone()
+        return conn.execute(
+            f"SELECT * FROM {table} WHERE artifact_id = ?", [artifact_id]
+        ).fetchone()
 
 
 def _format_json_preview(store: DataCatalogStore, artifact_id: str) -> str:
@@ -288,7 +314,14 @@ def _format_json_preview(store: DataCatalogStore, artifact_id: str) -> str:
     ]
     if item.get("error"):
         lines.append(f"- Error: `{item.get('error')}`")
-    lines.extend(["", "```json", json.dumps(preview, indent=2, ensure_ascii=False, default=str)[:12000], "```"])
+    lines.extend(
+        [
+            "",
+            "```json",
+            json.dumps(preview, indent=2, ensure_ascii=False, default=str)[:12000],
+            "```",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -309,13 +342,23 @@ def _format_csv_preview(store: DataCatalogStore, artifact_id: str) -> str:
     if item.get("error"):
         lines.append(f"- Error: `{item.get('error')}`")
     if headers and sample:
-        lines.extend(["", "| " + " | ".join(headers[:12]) + " |", "|" + "|".join(["---"] * min(len(headers), 12)) + "|"])
+        lines.extend(
+            [
+                "",
+                "| " + " | ".join(headers[:12]) + " |",
+                "|" + "|".join(["---"] * min(len(headers), 12)) + "|",
+            ]
+        )
         for row in sample[:20]:
-            lines.append("| " + " | ".join(str(row.get(header, ""))[:80] for header in headers[:12]) + " |")
+            lines.append(
+                "| " + " | ".join(str(row.get(header, ""))[:80] for header in headers[:12]) + " |"
+            )
     return "\n".join(lines)
 
 
-def _format_markdown_preview(store: DataCatalogStore, artifact_id: str, live_root: Path, artifact: dict[str, Any]) -> str:
+def _format_markdown_preview(
+    store: DataCatalogStore, artifact_id: str, live_root: Path, artifact: dict[str, Any]
+) -> str:
     row = _preview_row(store, "markdown_documents", artifact_id)
     if row:
         item = dict(row)
@@ -345,14 +388,14 @@ def get_artifact_preview(live_root: Path | None = None, artifact_id: str = "") -
     header = [
         f"# {artifact.get('file_name', '')}",
         "",
-        f"- Artifact type: `{artifact.get('artifact_type', '')}`",
-        f"- Extension: `{artifact.get('extension', '')}`",
+        f"- Artifact type: {_code(artifact.get('artifact_type'))}",
+        f"- Extension: {_code(artifact.get('extension'))}",
         f"- Size: `{artifact.get('size_bytes', 0)} bytes`",
-        f"- Path: `{artifact.get('file_path', '')}`",
-        f"- Source module: `{artifact.get('source_module', '')}`",
-        f"- Symbol: `{artifact.get('symbol', '')}`",
-        f"- Theme: `{artifact.get('theme', '')}`",
-        f"- Tags: `{', '.join(artifact.get('tags', []))}`",
+        f"- Path: {_code(artifact.get('file_path'))}",
+        f"- Source module: {_code(artifact.get('source_module'))}",
+        f"- Symbol: {_code(artifact.get('symbol'))}",
+        f"- Theme: {_code(artifact.get('theme'))}",
+        f"- Tags: {_code(', '.join(artifact.get('tags') or []))}",
         "",
         "---",
         "",

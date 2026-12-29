@@ -30,6 +30,7 @@ scan job (bd ReEquity-8ez: no broker calls, no orders).
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -43,6 +44,7 @@ __all__ = [
     "build_experiments_layout",
     "coerce_payload",
     "format_cell",
+    "format_timestamp",
     "is_proxy_evaluation_source",
     "render_counts",
     "render_evaluation_source",
@@ -50,6 +52,7 @@ __all__ = [
     "render_run_table",
     "render_status",
     "run_select_options",
+    "tile_counts",
 ]
 
 #: The only value that means "the real engine produced this number". Every
@@ -98,13 +101,16 @@ RUN_FILTER_OPTIONS = [
 ]
 
 RUN_TABLE_COLUMNS: Sequence[tuple[str, str]] = (
-    ("evaluation_source", "Evaluation"),
     ("created_at", "Created"),
     ("kind_label", "Kind"),
     ("run_id", "Run"),
     ("symbol", "Symbol"),
     ("strategy", "Strategy"),
     ("status", "Status"),
+    # After Status, not first: most runs never record provenance, and a
+    # blank leading column pushed the identifying columns off-screen
+    # (bd ReEquity-3x0, audit H2).
+    ("evaluation_source", "Evaluation"),
     ("module", "Module"),
     ("summary", "Summary"),
 )
@@ -131,6 +137,35 @@ def format_cell(value: Any) -> str:
         return f"{value:.4f}"
     text = str(value)
     return text if len(text) <= 140 else text[:137] + "..."
+
+
+def format_timestamp(value: Any) -> str:
+    """``2026-11-28T22:05:38.626932+00:00`` -> ``2026-11-28 22:05 UTC``.
+
+    Offset-aware values are shown in UTC; a naive one is shown as written,
+    minus seconds, without claiming a zone. Anything unparseable (a bare
+    date included) is returned unchanged. Display only: rows are still
+    ordered by the raw ``created_at`` string in ``queries.list_runs``.
+    """
+    text = str(value or "").strip()
+    if "T" not in text and " " not in text:
+        return text
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text
+    if moment.tzinfo is None:
+        return moment.strftime("%Y-%m-%d %H:%M")
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _run_cell(key: str, run: Mapping[str, Any]) -> Any:
+    value = run.get(key)
+    if key == "evaluation_source":
+        return render_evaluation_source(value)
+    if key == "created_at":
+        return format_timestamp(value)
+    return format_cell(value)
 
 
 def is_proxy_evaluation_source(value: Any) -> bool:
@@ -219,6 +254,21 @@ def render_status(payload_data: Mapping[str, Any]) -> Any:
     return html.Div(children=children, className="experiments-card")
 
 
+def tile_counts(payload_data: Mapping[str, Any]) -> dict[str, Any]:
+    """The values behind the count tiles, in display order.
+
+    Quant table row counts, then catalog counts - except the Symbols tile,
+    which shows the distinct symbols the runs reference
+    (``queries.count_run_symbols``), not the ``symbols`` table's rows: that
+    table is not filled by the run path, so it read 0 beside runs on AMD,
+    NVDA and others (bd ReEquity-3x0).
+    """
+    counts = {**(payload_data.get("counts") or {}), **(payload_data.get("catalog_counts") or {})}
+    if "symbols" in counts and "run_symbol_count" in payload_data:
+        counts["symbols"] = payload_data["run_symbol_count"]
+    return counts
+
+
 def render_counts(counts: Mapping[str, Any] | None) -> Any:
     """Tile grid of row counts; ``-1`` reads "not created", not 0 (bd ReEquity-e9s.1)."""
     counts = counts or {}
@@ -297,9 +347,8 @@ def render_run_table(runs: Sequence[Mapping[str, Any]] | None) -> Any:
                         html.Tr(
                             [
                                 html.Td(
-                                    render_evaluation_source(run.get(key))
-                                    if key == "evaluation_source"
-                                    else format_cell(run.get(key)),
+                                    _run_cell(key, run),
+                                    title=str(run.get(key) or "") if key == "created_at" else None,
                                     className=(
                                         "experiments-cell-fixed"
                                         if key in RUN_TABLE_FIXED_COLUMNS

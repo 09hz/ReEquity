@@ -16,6 +16,7 @@ import pandas as pd
 from dash import Input, Output, State, html, no_update, ctx
 
 from config import DEFAULT_SYMBOL, DEFAULT_TIMEFRAME
+from ui.chart_theme import empty_figure, empty_panel_message
 from utils.chart_utils import create_candlestick_figure
 
 from callbacks_common import (
@@ -25,7 +26,6 @@ from callbacks_common import (
     _build_stats_grid_from_bars,
     _clean_relayout_range,
     _default_chart_state,
-    _empty_figure,
     _range_key_from_button,
     _safe_range_key,
 )
@@ -238,9 +238,40 @@ def register_dashboard_chart_state_callbacks(app, context: CallbackContext):
 
 
 
+def no_candles_view(symbol: str, timeframe: str, range_key: str):
+    """Quote strip, figure, metrics and stats for a load that returned no bars.
+
+    A finished result, not a wait: the CSV provider with no files, IBKR
+    off-hours or a symbol with no data all land here, and the screen used to
+    say "Loading live candles..." forever (bd ReEquity-8j5). The range is
+    named so pressing 1D/1W/1Y visibly changes the message.
+    """
+    message = f"No candles returned for {symbol} ({range_key})"
+    fig = empty_figure(message, title=f"{symbol} · {timeframe}")
+    fig.update_layout(uirevision=f"dashboard-{symbol}-{timeframe}-empty-{range_key}")
+    return (
+        # Status only: the pair title beside it names the symbol (bd ReEquity-fmx).
+        "LIVE · No candles returned",
+        fig,
+        # No symbol: the pair title above names it (bd ReEquity-fmx).
+        [empty_panel_message(f"No candles returned ({range_key}, interval {timeframe}).")],
+        [],
+    )
+
+
 def register_dashboard_callbacks(app, context: CallbackContext):
     """The live dashboard chart, quote strip, metrics strip and stats grid."""
     rt = context.rt
+    # In CSV mode RealTimeIB is never started, so it answers "No loaded state"
+    # forever and the chart said "Loading live candles..." forever
+    # (bd ReEquity-8j5). There the configured provider is the bar source. The
+    # IBKR provider wraps this same rt, so it is never asked twice.
+    provider = context.market_data_provider
+    offline_provider = (
+        provider
+        if provider is not None and provider is not rt and getattr(provider, "rt", None) is not rt
+        else None
+    )
 
     # ------------------------------------------------------------
     # Dashboard
@@ -296,18 +327,28 @@ def register_dashboard_callbacks(app, context: CallbackContext):
             # RealTimeIB can briefly lag after a symbol switch.
             # Instead of throwing "No loaded state", show a loading chart and retry
             # on the next ui-interval tick.
+            state = dashboard_chart_state or {}
+            range_key = _safe_range_key(state.get("range_key"), "1D")
+
             try:
                 snap = rt.get_snapshot(symbol, timeframe)
             except Exception as snapshot_exc:
                 msg = str(snapshot_exc)
 
-                if "No loaded state" in msg:
+                if "No loaded state" in msg and offline_provider is not None:
+                    snap = offline_provider.get_snapshot(symbol, timeframe)
+                elif "No loaded state" in msg:
                     try:
                         rt.request_symbol(symbol)
                     except Exception:
                         pass
 
-                    fig = _empty_figure(f"{symbol} | Loading live candles...")
+                    # Only IBKR gets here: the request is queued and has not
+                    # answered yet, so this one really is a wait.
+                    fig = empty_figure(
+                        f"Loading live candles for {symbol}...",
+                        title=f"{symbol} · {timeframe}",
+                    )
                     # The quote strip sits beside the pair title, which already
                     # names the symbol: it carries only the live status, not a
                     # second "Company (SYM)" in monospace (bd ReEquity-fmx, L5).
@@ -327,7 +368,8 @@ def register_dashboard_callbacks(app, context: CallbackContext):
 
                     return quote_text, fig, metrics, stats
 
-                raise
+                else:
+                    raise
 
             bars = snap.bars.copy() if snap.bars is not None else pd.DataFrame()
 
@@ -342,9 +384,7 @@ def register_dashboard_callbacks(app, context: CallbackContext):
                 ).copy()
 
             if bars is None or bars.empty:
-                fig = _empty_figure(f"{symbol} | Waiting for live candles...")
-                quote_text = "LIVE · Waiting for candles"
-                return quote_text, fig, [], []
+                return no_candles_view(symbol, timeframe, range_key)
 
             latest_time = str(bars.iloc[-1]["time"])
             latest_open = float(bars.iloc[-1]["open"])
@@ -353,8 +393,6 @@ def register_dashboard_callbacks(app, context: CallbackContext):
             latest_close = float(bars.iloc[-1]["close"])
             current_price = float(snap.last) if snap.last is not None else latest_close
 
-            state = dashboard_chart_state or {}
-            range_key = _safe_range_key(state.get("range_key"), "1D")
             mode = state.get("mode", "live")
             redraw_key = (
                 f"{symbol}-{timeframe}-{mode}-{range_key}-"
@@ -445,5 +483,5 @@ def register_dashboard_callbacks(app, context: CallbackContext):
 
         except Exception as exc:
             print(f"[DASHBOARD RENDER ERROR] {exc}", flush=True)
-            fig = _empty_figure(f"Loading dashboard... {exc}")
-            return f"Loading dashboard... {exc}", fig, [], []
+            fig = empty_figure(f"Markets chart error: {exc}")
+            return f"Markets chart error: {exc}", fig, [], []
