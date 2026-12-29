@@ -273,26 +273,26 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 /* Dropdown */
 .strategy-ai-dropdown, .strategy-help-dropdown, .black-dropdown, .black { color: var(--control-ink); }
 
-/* Date picker */
+/* Date picker. Dash 4.5 ships its own (.dash-datepicker-*), not react-dates:
+   out of the box the popover is white with navy days and a purple month nav.
+   The legacy .DateRangePicker*/.DateInput* rules were removed with this block
+   (bd ReEquity-3d0.8) -- they styled a component the app no longer renders. */
 .date-picker-dark { color: var(--control-ink); }
-
-.DateRangePickerInput { background-color: var(--surface-input); border-color: var(--line-strong); color: var(--control-ink); }
-.SingleDatePicker, .DatePickerSingle, .SingleDatePickerInput { width: 100%; min-width: 150px; }
-.DateInput, .DateInput_input {
-  width: 100% !important;
-  min-width: 150px !important;
-  min-height: var(--control-h) !important;
-  color: var(--control-ink) !important;
-}
-.DateInput_input {
-  height: var(--control-h) !important;
-  padding: 6px var(--control-pad-x) !important;
-  border: 1px solid var(--line-strong) !important;
-  border-radius: var(--radius-sm) !important;
-  background: var(--surface-input) !important;
-  color: var(--control-ink) !important;
-  font-size: var(--fs-body) !important;
-}
+.dash-datepicker { width: 100%; min-width: 150px; background: var(--surface-input) !important; border-color: var(--line-strong) !important; color: var(--control-ink) !important; }
+.dash-datepicker-input-wrapper { min-height: var(--control-h); }
+.dash-datepicker-input { min-height: calc(var(--control-h) - 2px) !important; background: transparent !important; color: var(--control-ink) !important; font-size: var(--fs-body) !important; }
+.dash-datepicker-input::placeholder { color: var(--muted) !important; }
+.dash-datepicker-clear, .dash-datepicker-separator { color: var(--muted) !important; }
+.dash-datepicker-clear:hover { color: var(--ink-2) !important; }
+.dash-datepicker-content { background: var(--surface-2) !important; border: 1px solid var(--line-strong) !important; color: var(--ink) !important; box-shadow: var(--shadow-float); }
+.dash-datepicker-month-nav { color: var(--accent) !important; }
+.dash-datepicker-month-nav:hover { background: var(--surface-3) !important; }
+.dash-datepicker-calendar-month-header, .dash-datepicker-calendar-weekday { color: var(--muted-strong) !important; }
+.dash-datepicker-calendar-date, .dash-datepicker-calendar-date-inside { color: var(--ink) !important; }
+.dash-datepicker-calendar-date:hover { background: var(--surface-hover) !important; color: var(--ink-2) !important; }
+.dash-datepicker-calendar-padding, .dash-datepicker-calendar-date-outside { color: var(--muted) !important; }
+.dash-datepicker-calendar-date-selected, .dash-datepicker-calendar-date-start, .dash-datepicker-calendar-date-end { background: var(--accent) !important; color: var(--action-ink) !important; }
+.dash-datepicker-calendar-date-in-range { background: var(--surface-3) !important; color: var(--ink-2) !important; }
 
 /* Shared panels/cards */
 .chart-card, .control-box, .stat-card, .analytics-card, .paper-trading-panel, .paper-summary-panel, .paper-summary-card, .paper-table-card, .strategy-lab-panel, .strategy-section-panel, .strategy-editor-panel, .strategy-backtest-panel, .strategy-help-panel, .strategy-ai-advisor-panel, .trade-analytics-panel, .experiments-card, .experiments-count-tile, .experiments-table-card, .research-analyst-panel, .research-analyst-response, .research-analyst-sources, .macro-overlay-safety, .macro-overlay-series-box, .macro-overlay-summary, .autolab-capital-card, .autolab-memory-card, .autolab-report-card, .data-library-results, .newsroom-panel, .newsroom-source-card, .newsroom-brief-panel, .newsroom-recommendation-panel, .settings-section, .replay-range-job-panel {
@@ -449,7 +449,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .experiments-run-table td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
 .experiments-run-table td.experiments-cell-fixed { white-space: nowrap; overflow-wrap: normal; }
 .experiments-run-table .experiments-eval-badge { white-space: normal; }
-.experiments-run-filters .DateRangePickerInput { background: var(--surface-input); border-color: var(--line-strong); }
+.experiments-run-filters .dash-datepicker { background: var(--surface-input); border-color: var(--line-strong); }
 .experiments-field-table { min-width: 0; margin: var(--s2) 0; }
 .experiments-field-table th { position: static; width: 30%; }
 /* Field values (paths, JSON fragments) wrap too: nowrap pushed the run's
