@@ -564,6 +564,16 @@
     ]
   },
   {
+    "callback": "render_subsystem_health",
+    "inputs": [
+      "main-tabs.value"
+    ],
+    "outputs": [
+      "settings-subsystem-health.children"
+    ],
+    "state": []
+  },
+  {
     "callback": "render_trade_analytics_content",
     "inputs": [
       "watch-workspace-tabs.value",
