@@ -37,19 +37,25 @@ import os
 
 # MUST run before any `Live/` import. pytest imports conftest first, so this is
 # the only reliable place for it.
-os.environ.setdefault("ALGOTRADER_ENABLE_QUANT_WIRING", "0")
-os.environ.setdefault("ALGOTRADER_ENABLE_DIRECT_PRODUCER_WIRING", "0")
-# Artifact DB ingestion is ON by default as of bd ReEquity-5ut.12 (ReEquity is a
-# local-first tool, so the catalog should fill up on a stock install). The test
-# suite must NOT inherit that: any test calling save_json() without
-# ingest=False would otherwise write rows into the real catalog at
-# Live/data/catalog/data_catalog.sqlite. That is precisely how one unguarded
-# 25-test run previously produced 102 artifacts and 102 rows in each of two
-# tables. Tests that exercise ingestion deliberately set this to "1" themselves
-# via monkeypatch, against a tmp_path repo root.
-os.environ.setdefault("ALGOTRADER_ARTIFACT_DB_INGEST", "0")
-# Keep IBKR autostart off: Live/app.py only skips rt.start() for non-ibkr.
-os.environ.setdefault("MARKET_DATA_PROVIDER", "csv")
+# SAFETY_ENV is also what the browser tests (tests/browser/conftest.py) force
+# into the environment of the Live/app.py subprocess they boot.
+SAFETY_ENV = {
+    "ALGOTRADER_ENABLE_QUANT_WIRING": "0",
+    "ALGOTRADER_ENABLE_DIRECT_PRODUCER_WIRING": "0",
+    # Artifact DB ingestion is ON by default as of bd ReEquity-5ut.12 (ReEquity
+    # is a local-first tool, so the catalog should fill up on a stock install).
+    # The test suite must NOT inherit that: any test calling save_json() without
+    # ingest=False would otherwise write rows into the real catalog at
+    # Live/data/catalog/data_catalog.sqlite. That is precisely how one unguarded
+    # 25-test run previously produced 102 artifacts and 102 rows in each of two
+    # tables. Tests that exercise ingestion deliberately set this to "1"
+    # themselves via monkeypatch, against a tmp_path repo root.
+    "ALGOTRADER_ARTIFACT_DB_INGEST": "0",
+    # Keep IBKR autostart off: Live/app.py only skips rt.start() for non-ibkr.
+    "MARKET_DATA_PROVIDER": "csv",
+}
+for _name, _value in SAFETY_ENV.items():
+    os.environ.setdefault(_name, _value)
 
 from pathlib import Path  # noqa: E402  (deliberate: env must be set first)
 
@@ -97,6 +103,12 @@ def app_module():
     except Exception as exc:  # pragma: no cover - this IS the failure we report
         pytest.fail(f"Live/app.py failed to import: {type(exc).__name__}: {exc}")
     return app_module
+
+
+@pytest.fixture(scope="session")
+def safety_env() -> dict[str, str]:
+    """The env guards above, for tests that spawn the app in a subprocess."""
+    return dict(SAFETY_ENV)
 
 
 @pytest.fixture(scope="session")
