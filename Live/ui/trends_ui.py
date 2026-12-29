@@ -84,7 +84,7 @@ def build_trends_layout():
                         options=_series_options(),
                         value=[],
                         multi=True,
-                        className="textColor",
+                        className="textColor field-lg",
                         placeholder="Pick one or more series",
                     ),
                     html.Label("Transform", className="newsroom-label"),
@@ -94,12 +94,12 @@ def build_trends_layout():
                         value="level",
                         clearable=False,
                         searchable=False,
-                        className="textColor",
+                        className="textColor field-sm",
                     ),
                     html.Label("Rolling mean window (observations)", className="newsroom-label"),
                     dcc.Input(
                         id="trends-window", type="number", min=1, step=1, value=3,
-                        className="newsroom-input",
+                        className="newsroom-input field-num",
                     ),
                     html.Div(
                         html.Button("Load", id="trends-load", n_clicks=0, className="newsroom-btn"),

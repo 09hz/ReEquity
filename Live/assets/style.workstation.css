@@ -47,7 +47,7 @@
      cap to the field's wrapper where there is one, else to the control. */
   --field-min: 180px;
   --field-wide-min: 280px;
-  --field-max-num: 120px;   /* counts, limits, ports, percentages */
+  --field-max-num: 168px;   /* counts, cash, limits, percentages: Dash steppers take 64px of the box, 6 digits must still show */
   --field-max-sm: 220px;    /* short enumerations: interval, speed, style */
   --field-max-md: 380px;    /* pickers: symbol, template, status */
   --field-max-lg: 560px;    /* long single-line text and long option labels */
@@ -159,6 +159,8 @@ hr { border: 0; border-top: 1px solid var(--line); }
 /* Shared controls */
 button, .primary-button, .secondary-button, .paper-btn, .newsroom-btn, .autolab-button, .strategy-run-btn, .strategy-clear-btn, .strategy-help-btn, .range-btn, .replay-range-cancel {
   min-height: var(--control-h); padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink);
+  /* One line, so one height: a wrapped label made a 41-43px button (Suggest Symbols, Run Walk-Forward Validation). Rows wrap instead. */
+  white-space: nowrap;
   font-size: var(--fs-body); font-weight: 650; letter-spacing: .02em; cursor: pointer; box-shadow: none; transition: background-color .16s var(--ease-out), color .16s var(--ease-out), border-color .16s var(--ease-out), transform .16s var(--ease-out);
 }
 button:hover, .primary-button:hover, .secondary-button:hover, .paper-btn:hover, .newsroom-btn:hover, .autolab-button:hover, .strategy-run-btn:hover, .strategy-clear-btn:hover, .strategy-help-btn:hover, .range-btn:hover { background: var(--surface-hover); color: var(--ink); border-color: var(--accent); }
@@ -200,7 +202,8 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .dash-dropdown-value, .dash-dropdown-trigger-icon { color: var(--control-ink) !important; }
 .dash-dropdown-trigger { min-height: calc(var(--control-h) - 2px) !important; padding: 0 var(--control-pad-x) !important; }
 .dash-dropdown-grid-container { min-height: calc(var(--control-h) - 2px) !important; align-items: center !important; }
-.dash-range-slider-input { width: 64px !important; min-height: var(--control-h) !important; height: var(--control-h) !important; padding: 0 8px !important; }
+/* Dash ships this box as content-box, so height + border measured 36px next to every 34px control. */
+.dash-range-slider-input { box-sizing: border-box !important; width: 64px !important; min-height: var(--control-h) !important; height: var(--control-h) !important; padding: 0 8px !important; }
 /* Dropdown */
 .strategy-ai-dropdown{color:black;}
 .strategy-help-dropdown{color:black;}
@@ -402,7 +405,8 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .autolab-help { color: var(--ink); padding: var(--s3); border: 1px solid var(--line); background: var(--surface-2); overflow: auto; }
 .autolab-paper-review-card { margin-top: var(--s3); border-left: 3px solid var(--accent); }
 .autolab-review-preview { margin: var(--s3) 0; padding: var(--s3); border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font-family: var(--mono); white-space: pre-wrap; }
-.autolab-review-risk-grid { margin-top: var(--s3); }
+/* Four number limits: a row of number-sized fields, not two 688px halves. */
+.autolab-review-risk-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 220px)); margin-top: var(--s3); }
 .autolab-paper-review-card .autolab-action-row { margin-top: var(--s3); }
 .autolab-path-box, .autolab-path-box-secondary { font-family: var(--mono); overflow-wrap: anywhere; }
 .autolab-badge-research, .autolab-badge, .autolab-pill, .newsroom-badge, .newsroom-pill, .data-library-badge, .settings-mode-badge { display: inline-block; padding: 4px 7px; border: 1px solid var(--line-strong); border-radius: 0; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
@@ -424,7 +428,10 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 .autolab-progress-failed .autolab-progress-percent, .autolab-progress-failed .autolab-progress-stage { color: var(--negative); }
 
 /* AutoLab controls: unified scale */
-.autolab-shell .autolab-grid-controls,
+/* Auto Lab settings cards hold a two-column field grid each. At 220px the
+   1440 row fitted six cards and each number box came out 129px with a 41px
+   input -- smaller than at 760 (235px). 300px gives four cards a row. */
+.autolab-shell .autolab-grid-controls { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s2); align-items: start; }
 .macro-overlay-page .macro-overlay-controls {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--s2);
@@ -569,47 +576,28 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 
 /* ==========================================================================
    Field width caps (bd ReEquity-3d0.9)
-   A control should be as wide as its content needs. Measured before this
-   block, at 1440: a 2-digit rolling-mean window 1276px, a 4-digit token count
-   1298px, "General" 1388px, "Level" 1366px, one ticker 915px.
-   Ids are used deliberately where a control has no class of its own: ids are
-   the pinned contract here (tests/golden/callback_wiring.json), so an id
-   selector is the STABLE choice, not the brittle one. Cap the field wrapper
-   where there is one so the label caps with it, else cap the control.
+   A control is as wide as its content needs, not as wide as the grid cell it
+   landed in. Measured at 1440 before the caps: a 2-digit rolling-mean window
+   1366px, a 4-digit token count 1388px, "Level" 1366px, one ticker 915px.
+
+   The cap is a CLASS on the control (field-num / -sm / -md / -lg / -text),
+   so the layout builders say what a field holds and a test can check it.
+   A Dash 4 dcc.Input puts className on the <input>, but the white box the user
+   sees is the .dash-input-container around it: capping the <input> alone left
+   the box full width (#trends-window: input 120px inside a 1366px box), so the
+   container is capped through :has(). Field wrappers that already name their
+   content (.control-symbol, ...) carry the cap themselves, label included.
    ========================================================================== */
+.field-num, .dash-input-container:has(> .field-num) { max-width: var(--field-max-num); }
+.field-sm, .dash-input-container:has(> .field-sm) { max-width: var(--field-max-sm); }
+.field-md, .dash-input-container:has(> .field-md) { max-width: var(--field-max-md); }
+.field-lg, .dash-input-container:has(> .field-lg) { max-width: var(--field-max-lg); }
+.field-text, .dash-input-container:has(> .field-text) { max-width: var(--field-max-text); }
+
 .control-symbol { max-width: var(--field-max-md); }
 .control-timeframe, .control-speed { max-width: var(--field-max-sm); }
-.control-qty { max-width: var(--field-max-num); }
-
-#symbol-dropdown, #watch-symbol-dropdown { max-width: var(--field-max-md); }
-#timeframe-dropdown, #watch-timeframe-dropdown, #replay-speed { max-width: var(--field-max-sm); }
-
-#trends-series { max-width: var(--field-max-lg); }
-#trends-transform { max-width: var(--field-max-sm); }
-#trends-window { max-width: var(--field-max-num); }
-
-#research-analyst-style { max-width: var(--field-max-sm); }
-#research-analyst-question { max-width: var(--field-max-text); }
-#newsroom-topic-input { max-width: var(--field-max-lg); }
-
-#strategy-ai-advisor-template { max-width: var(--field-max-md); }
-#strategy-ai-advisor-max-output { max-width: var(--field-max-num); }
-#strategy-example-dropdown { max-width: var(--field-max-md); }
+.control-qty, .control-cash { max-width: var(--field-max-num); }
 .strategy-ai-textarea, .strategy-ai-contextarea { max-width: var(--field-max-text); }
-
-#main-autolab-theme-input, #main-autolab-paper-review-candidate { max-width: var(--field-max-lg); }
-#main-autolab-symbols { max-width: var(--field-max-text); }
-
-#experiments-run-select, #experiments-run-artifact-select, #data-library-artifact-select { max-width: var(--field-max-lg); }
-#experiments-symbol-filter { max-width: var(--field-max-num); }
-#experiments-strategy-filter, #data-library-search-input { max-width: var(--field-max-md); }
-#experiments-row-limit, #experiments-status-filter, #data-library-extension-filter, #data-library-run-filter { max-width: var(--field-max-sm); }
-#data-library-limit-input { max-width: var(--field-max-num); }
-
-/* Long prose on a button is a layout problem of its own: the Newsroom's
-   "Generate Missing Evidence Recommendations" measured 340px. Wrap to two
-   lines inside a sane width instead of pushing the row apart. */
-.newsroom-button-row > button, .autolab-action-row > button { max-width: var(--field-max-sm); min-height: var(--control-h); height: auto; padding-top: 5px; padding-bottom: 5px; line-height: 1.2; white-space: normal; }
 
 /* Responsive */
 @media (max-width: 1200px) {
@@ -625,9 +613,10 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
   .main-tabs, .nav-groups { display: flex; flex-direction: row !important; flex-wrap: nowrap; align-items: stretch; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-gutter: stable; }
   .main-tab, .nav-group { flex: 0 0 128px; border-right: 1px solid var(--line) !important; border-bottom: 0 !important; white-space: nowrap; }
   .controls-row, .paper-controls-row { display: grid; grid-template-columns: 1fr; }
-  .control-symbol, .control-timeframe, .control-speed, .slider-box, .control-qty { width: 100%; min-width: 0; max-width: none; }
+  /* One column here, but the field caps still hold: a ticker picker at 744px
+     was one of the measured defects, not a mobile convenience. */
+  .control-symbol, .control-timeframe, .control-speed, .slider-box, .control-qty, .control-cash { width: 100%; min-width: 0; }
   .newsroom-checklist { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-  .newsroom-button-row > button, .autolab-action-row > button { max-width: none; }
   .experiments-controls, .research-analyst-controls, .autolab-grid-controls, .macro-overlay-controls, .settings-row { grid-template-columns: 1fr; }
   .autolab-two-col, .newsroom-grid { grid-template-columns: 1fr; }
   .chart-control-row, .range-row, .paper-button-group, .newsroom-button-row { align-items: center; }

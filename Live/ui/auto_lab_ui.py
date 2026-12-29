@@ -24,7 +24,7 @@ def _number_input(component_id: str, label: str, value, min_value=None, max_valu
                 max=max_value,
                 step=step,
                 debounce=False,
-                className="autolab-input",
+                className="autolab-input field-num",
             ),
         ]
     )
@@ -104,7 +104,7 @@ def build_theme_run_card() -> html.Div:
                             dcc.Input(
                                 id="main-autolab-theme-input",
                                 value=THEME_RUN_DEFAULT_THEME,
-                                className="autolab-input",
+                                className="autolab-input field-lg",
                                 debounce=True,
                             ),
                         ]
@@ -583,7 +583,7 @@ def build_auto_lab_tab() -> html.Div:
                         value=None,
                         placeholder="Run or refresh walk-forward validation",
                         clearable=False,
-                        className="autolab-dropdown",
+                        className="autolab-dropdown field-lg",
                     ),
                     html.Div(
                         id="main-autolab-paper-review-preview",
