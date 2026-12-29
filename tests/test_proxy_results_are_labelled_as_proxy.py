@@ -83,12 +83,31 @@ def _real_evaluation(cid: str) -> ThemeEvaluation:
 
 
 def _store_a_research_loop_proxy_row(repo: Path) -> None:
-    """A backtest + walk-forward row shaped like the retired Research Loop's."""
+    """A backtest + walk-forward row shaped like the retired Research Loop's.
+
+    Under its experiment_runs row, as the Research Loop wrote them (on the
+    owner's catalog its run has its parent row, zero orphans). The parent is
+    required since the links became declared foreign keys (bd ReEquity-e9s.2);
+    before that this fixture stored children of an experiment that did not
+    exist, a shape no real catalog has.
+    """
     from services.database.backend import connect_database
     from services.database.config import load_database_config
-    from services.quant_schema.repository import insert_backtest_run, insert_walk_forward_run
+    from services.quant_schema.repository import (
+        insert_backtest_run,
+        insert_experiment_run,
+        insert_walk_forward_run,
+    )
 
     with connect_database(load_database_config(repo_root=str(repo))) as db:
+        insert_experiment_run(
+            db,
+            experiment_id="research_loop_old",
+            module="research_loop",
+            experiment_name="Research Loop: proxy era",
+            status="PASS",
+            commit=False,
+        )
         insert_backtest_run(
             db,
             backtest_run_id="bt_research_loop_old_cand_proxy_AMD",
