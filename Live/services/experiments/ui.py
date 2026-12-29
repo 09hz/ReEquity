@@ -109,6 +109,11 @@ RUN_TABLE_COLUMNS: Sequence[tuple[str, str]] = (
     ("summary", "Summary"),
 )
 
+# Short, fixed-shape values that read badly when broken across lines
+# ("capture/d"). The other columns (ids, strategy keys, summaries) wrap, so
+# the table fits its card instead of scrolling sideways (bd ReEquity-3d0.9).
+RUN_TABLE_FIXED_COLUMNS = frozenset({"created_at", "kind_label", "status", "module"})
+
 NO_RUN_SELECTED = "Select a run to see its fields and the artifacts it produced."
 NO_ARTIFACT_SELECTED = "Select an artifact to preview Markdown, JSON, or CSV catalog data."
 
@@ -294,7 +299,12 @@ def render_run_table(runs: Sequence[Mapping[str, Any]] | None) -> Any:
                                 html.Td(
                                     render_evaluation_source(run.get(key))
                                     if key == "evaluation_source"
-                                    else format_cell(run.get(key))
+                                    else format_cell(run.get(key)),
+                                    className=(
+                                        "experiments-cell-fixed"
+                                        if key in RUN_TABLE_FIXED_COLUMNS
+                                        else None
+                                    ),
                                 )
                                 for key, _ in columns
                             ],
@@ -420,7 +430,7 @@ def build_runs_view() -> Any:
                             type="text",
                             placeholder="AMD",
                             debounce=True,
-                            className="data-library-input",
+                            className="data-library-input field-num",
                         ),
                         small=True,
                     ),
@@ -431,7 +441,7 @@ def build_runs_view() -> Any:
                             type="text",
                             placeholder="strategy, family, theme...",
                             debounce=True,
-                            className="data-library-input",
+                            className="data-library-input field-md",
                         ),
                     ),
                     _field(
@@ -441,7 +451,7 @@ def build_runs_view() -> Any:
                             options=[],
                             value=None,
                             placeholder="Any status",
-                            className="data-library-dropdown",
+                            className="data-library-dropdown field-sm",
                         ),
                         small=True,
                     ),
@@ -461,7 +471,7 @@ def build_runs_view() -> Any:
                             value=100,
                             searchable=False,
                             clearable=False,
-                            className="data-library-dropdown",
+                            className="data-library-dropdown field-sm",
                         ),
                         small=True,
                     ),
@@ -485,7 +495,7 @@ def build_runs_view() -> Any:
                                 options=[],
                                 value=None,
                                 placeholder="Select a run...",
-                                className="data-library-dropdown",
+                                className="data-library-dropdown field-lg",
                             ),
                             html.Div(id="experiments-run-table", className="data-library-results"),
                         ],
@@ -501,7 +511,7 @@ def build_runs_view() -> Any:
                                 options=[],
                                 value=None,
                                 placeholder="Select one of this run's artifacts...",
-                                className="data-library-dropdown",
+                                className="data-library-dropdown field-lg",
                             ),
                             html.Div(
                                 id="experiments-run-artifacts", className="data-library-results"
@@ -580,7 +590,7 @@ def build_all_artifacts_view() -> Any:
                             options=EXTENSION_OPTIONS,
                             value="",
                             clearable=False,
-                            className="data-library-dropdown",
+                            className="data-library-dropdown field-sm",
                         ),
                         small=True,
                     ),
@@ -591,7 +601,7 @@ def build_all_artifacts_view() -> Any:
                             options=RUN_FILTER_OPTIONS,
                             value="",
                             clearable=False,
-                            className="data-library-dropdown",
+                            className="data-library-dropdown field-sm",
                         ),
                         small=True,
                     ),
@@ -602,7 +612,7 @@ def build_all_artifacts_view() -> Any:
                             type="text",
                             placeholder="symbol, theme, filename, path, tag...",
                             debounce=True,
-                            className="data-library-input",
+                            className="data-library-input field-md",
                         ),
                     ),
                     _field(
@@ -615,7 +625,7 @@ def build_all_artifacts_view() -> Any:
                             max=500,
                             step=10,
                             debounce=True,
-                            className="data-library-input",
+                            className="data-library-input field-num",
                         ),
                         small=True,
                     ),
@@ -639,7 +649,7 @@ def build_all_artifacts_view() -> Any:
                                 options=[],
                                 value=None,
                                 placeholder="Select an artifact to preview...",
-                                className="data-library-dropdown",
+                                className="data-library-dropdown field-lg",
                             ),
                             html.Div(
                                 id="data-library-results-table", className="data-library-results"

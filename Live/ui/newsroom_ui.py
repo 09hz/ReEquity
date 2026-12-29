@@ -55,7 +55,7 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                         children=[
                             html.Div("Research Search", className="newsroom-panel-title"),
                             html.Label("Topic, ticker, or question", className="newsroom-label"),
-                            dcc.Input(id="newsroom-topic-input", type="text", value="inflation rates Fed market conditions", debounce=True, className="newsroom-input", placeholder="Example: MSFT inflation rates Fed semiconductors"),
+                            dcc.Input(id="newsroom-topic-input", type="text", value="inflation rates Fed market conditions", debounce=True, className="newsroom-input field-lg", placeholder="Example: MSFT inflation rates Fed semiconductors"),
                             html.Label("Sources", className="newsroom-label"),
                             dcc.Checklist(id="newsroom-source-filter", options=source_options, value=default_selected_sources(), className="newsroom-checklist", inputClassName="newsroom-check-input", labelClassName="newsroom-check-label"),
                             html.Div([html.Button("Fetch Research", id="newsroom-fetch", n_clicks=0, className="newsroom-btn primary"), html.Button("Add Selected to Brief", id="newsroom-add-selected", n_clicks=0, className="newsroom-btn"), html.Button("Clear Brief", id="newsroom-clear-brief", n_clicks=0, className="newsroom-btn danger")], className="newsroom-button-row"),
@@ -119,7 +119,7 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                                 id="research-analyst-question",
                                 value="",
                                 placeholder="Example: What are the most important highlights, how valid is the evidence, and what is the likely market/stock impact?",
-                                className="research-analyst-question",
+                                className="research-analyst-question field-text",
                             ),
                             html.Div(
                                 className="research-analyst-controls",
@@ -135,7 +135,7 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                                                 max=8000,
                                                 step=100,
                                                 value=3000,
-                                                className="research-analyst-number",
+                                                className="research-analyst-number field-num",
                                             ),
                                             html.Div(
                                                 "Recommended: 3,000-5,000 for market impact, sector, and correlation questions. This is an output-token cap, not a credit estimate.",
@@ -158,10 +158,20 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
                                                 value="concise",
                                                 clearable=False,
                                                 searchable= False,
-                                                className = "textColor"
+                                                className = "textColor field-sm"
                                             ),
                                         ],
                                     ),
+                                ],
+                            ),
+                            # Own row, not a cell of .research-analyst-controls
+                            # (bd ReEquity-3d0.9): that grid is auto-fit over
+                            # FIELDS, so the button took a whole 1fr column --
+                            # 441px for a 160px label -- and would stretch to
+                            # the field height the day align-items changes.
+                            html.Div(
+                                className="research-analyst-actions",
+                                children=[
                                     html.Button(
                                         "Ask Research Analyst",
                                         id="research-analyst-ask",
