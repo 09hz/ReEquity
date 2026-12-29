@@ -2,7 +2,7 @@
  "_totals": {
   "ruff": 115,
   "ruff-format": 264,
-  "mypy": 199
+  "mypy": 185
  },
  "ruff": {
   "Live/app.py": {
@@ -1156,9 +1156,6 @@
   "tests/test_series_ordering_and_cache.py": {
    "arg-type": 2,
    "attr-defined": 1
-  },
-  "tests/test_source_fetch_slot.py": {
-   "arg-type": 14
   },
   "tests/test_source_health.py": {
    "union-attr": 1

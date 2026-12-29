@@ -293,6 +293,21 @@
     ]
   },
   {
+    "callback": "hand_off_to_brief",
+    "inputs": [
+      "trends-handoff.n_clicks"
+    ],
+    "outputs": [
+      "newsroom-brief-store.data  (allow_duplicate)",
+      "newsroom-brief-preview.children  (allow_duplicate)",
+      "trends-handoff-status.children  (allow_duplicate)"
+    ],
+    "state": [
+      "trends-handoff-items.data",
+      "newsroom-brief-store.data"
+    ]
+  },
+  {
     "callback": "handle_manual_paper_trade",
     "inputs": [
       "paper-buy.n_clicks",
@@ -793,6 +808,23 @@
     ]
   },
   {
+    "callback": "show_country_comparison",
+    "inputs": [
+      "trends-country-load.n_clicks"
+    ],
+    "outputs": [
+      "trends-country-chart.figure",
+      "trends-country-series-list.children",
+      "trends-country-notes.children",
+      "trends-country-errors.children"
+    ],
+    "state": [
+      "trends-country-indicator.value",
+      "trends-country-codes.value",
+      "trends-country-transform.value"
+    ]
+  },
+  {
     "callback": "show_group",
     "inputs": [
       "nav-groups.value"
@@ -849,7 +881,10 @@
       "trends-chart.figure",
       "trends-series-list.children",
       "trends-notes.children",
-      "trends-errors.children"
+      "trends-errors.children",
+      "trends-handoff-items.data",
+      "trends-handoff.disabled",
+      "trends-handoff-status.children"
     ],
     "state": [
       "trends-series.value",

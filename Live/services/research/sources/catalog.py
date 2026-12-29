@@ -7,6 +7,7 @@ from services.research.series import (
     fetch_fred_series,
     fetch_treasury_series,
     fetch_worldbank_series,
+    worldbank_series_id,
 )
 from services.research.source_health import (
     BEA_HEALTH,
@@ -17,6 +18,7 @@ from services.research.source_health import (
 
 from .descriptor import (
     ChartableSeries,
+    CountrySeries,
     DiagnosticsSpec,
     FeedSpec,
     PlanRule,
@@ -412,6 +414,27 @@ _SOURCES: dict[str, SourceDescriptor] = {
             ChartableSeries("CHN/NY.GDP.MKTP.CD", "China GDP (current US$)", "Growth", "A"),
             ChartableSeries("USA/FP.CPI.TOTL.ZG", "United States Inflation, Annual %", "Prices", "A"),
             ChartableSeries("USA/SL.UEM.TOTL.ZS", "United States Unemployment, % of labor force", "Labor", "A"),
+        ),
+        # The only wired source whose series id is (country, indicator), so the
+        # only one the trends screen can compare across countries (bd
+        # ReEquity-liz.12.3). IMF would be the other, but it has no fetcher.
+        country_series=CountrySeries(
+            series_id=worldbank_series_id,
+            indicators=(
+                ChartableSeries("NY.GDP.MKTP.CD", "GDP (current US$)", "Growth", "A"),
+                ChartableSeries("NY.GDP.MKTP.KD.ZG", "GDP growth (annual %)", "Growth", "A"),
+                ChartableSeries("FP.CPI.TOTL.ZG", "Inflation, consumer prices (annual %)", "Prices", "A"),
+                ChartableSeries("SL.UEM.TOTL.ZS", "Unemployment (% of labor force)", "Labor", "A"),
+                ChartableSeries("BN.CAB.XOKA.GD.ZS", "Current account balance (% of GDP)", "External", "A"),
+                ChartableSeries("GC.DOD.TOTL.GD.ZS", "Central government debt (% of GDP)", "Fiscal", "A"),
+            ),
+            countries=(
+                ("USA", "United States"), ("CHN", "China"), ("JPN", "Japan"),
+                ("DEU", "Germany"), ("GBR", "United Kingdom"), ("FRA", "France"),
+                ("ITA", "Italy"), ("CAN", "Canada"), ("IND", "India"),
+                ("BRA", "Brazil"), ("MEX", "Mexico"), ("KOR", "Korea, Rep."),
+                ("AUS", "Australia"), ("EMU", "Euro area"), ("WLD", "World"),
+            ),
         ),
         route_builder=_route_global, route_priority=90,
     ),

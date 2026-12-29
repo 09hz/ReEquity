@@ -49,6 +49,7 @@ from .worldbank_series import (
     WorldBankSeriesError,
     clear_worldbank_cache,
     fetch_worldbank_series,
+    worldbank_series_id,
 )
 
 
@@ -101,5 +102,6 @@ __all__ = [
     "level",
     "pct_change",
     "rolling_mean",
+    "worldbank_series_id",
     "yoy",
 ]

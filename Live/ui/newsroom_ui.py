@@ -29,6 +29,18 @@ def _load_source_cards() -> list[Any]:
     return cards
 
 
+def build_research_brief_store() -> Any:
+    """The research brief, mounted at the app root rather than inside the tab.
+
+    dcc.Tabs unmounts the screens that are not showing, and a session Store
+    that remounts restores its sessionStorage copy over whatever its data
+    became meanwhile. Inside the Newsroom tab, an item another screen added
+    (Economic Trends, bd ReEquity-liz.12.4) was therefore wiped the moment
+    the user opened the Newsroom to look at it. Measured in a browser.
+    """
+    return dcc.Store(id="newsroom-brief-store", data=[], storage_type="session")
+
+
 def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
     source_options = selector_options()
 
@@ -36,7 +48,6 @@ def build_newsroom_tab(*args: Any, **kwargs: Any) -> Any:
         className="newsroom-page",
         children=[
             dcc.Store(id="newsroom-results-store", data=[], storage_type="session"),
-            dcc.Store(id="newsroom-brief-store", data=[], storage_type="session"),
             dcc.Store(id="newsroom-recommendations-store", data=[], storage_type="session"),
             dcc.Download(id="newsroom-download-json"),
             dcc.Download(id="newsroom-download-markdown"),
