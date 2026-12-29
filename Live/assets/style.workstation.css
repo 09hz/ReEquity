@@ -254,6 +254,13 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 
 .chart-card, .paper-trading-panel, .strategy-lab-panel, .trade-analytics-panel, .research-analyst-panel, .newsroom-panel, .settings-section { padding: var(--s3); }
 .control-box, .stat-card, .analytics-card, .paper-summary-card, .experiments-card, .experiments-count-tile, .newsroom-source-card { padding: var(--s3); }
+/* Strategy Lab's inner panels had card chrome and no padding: titles,
+   fields and buttons sat on the border (bd ReEquity-3d0.9, 1440 screenshots). */
+.strategy-section-panel, .strategy-ai-advisor-panel { padding: var(--s3); }
+.strategy-ai-advisor-panel .strategy-ai-label { margin-top: var(--s3); }
+/* An answer box with nothing in it rendered as an empty bordered bar. */
+.strategy-ai-response:empty { display: none; }
+.research-analyst-response, .macro-overlay-summary { padding: var(--s3); }
 .experiments-card { color: var(--ink); }
 
 /* Padded like every other card: Auto Lab's titles and fields sat flush against
@@ -275,7 +282,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
    columns of 163px and a 164x249 column of wrapped words (bd ReEquity-3d0.9,
    owner: "the sources in the Research Room [are] too small"). */
 .newsroom-source-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s3); }
-.paper-table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--s3); }
+.paper-table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--s3); margin-top: var(--s3); }
 
 /* Tables */
 .analytics-table, .paper-table, .experiments-table, .macro-overlay-table, .autolab-theme-table, .paper-table-card table { width: 100%; min-width: var(--table-min); border-collapse: separate; border-spacing: 0; color: var(--ink); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; table-layout: auto; }
@@ -286,6 +293,8 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .analytics-table tbody tr:hover td, .paper-table tbody tr:hover td, .experiments-table tbody tr:hover td, .macro-overlay-table tbody tr:hover td { background: var(--surface-hover); }
 .paper-table-card, .macro-overlay-table-wrap, .data-library-results { overflow: auto; max-width: 100%; scrollbar-gutter: stable; }
 .paper-table-card, .data-library-results { max-height: var(--table-box-max); }
+/* Positions / Orders / Fills titles sat flush against the card border. */
+.paper-table-card { padding: var(--s2) var(--s3); }
 /* The run table's card is rendered INSIDE #experiments-run-table, which is
    already a .data-library-results scroll box. Both scrolling made a box in a
    box with two borders; the outer one is the scroller, the card is plain. */
@@ -342,6 +351,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .trade-analytics-content, .trade-analytics-content-tabbed { min-width: 0; }
 .analytics-pnl-chart { min-height: 320px; }
 .analytics-section-title, .paper-table-title, .strategy-backtest-title { color: var(--ink); margin: 0 0 var(--s3); font-size: 14px; font-weight: 700; text-transform: uppercase; }
+.analytics-section-title { margin-top: var(--s4); }
 
 /* Strategy */
 .strategy-script-input { width: 100%; min-height: 240px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-input); color: var(--control-ink); font-family: var(--mono); font-size: 12px; resize: vertical; }
@@ -403,7 +413,9 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .autolab-theme-blocking-warning > strong { color: var(--warning); text-transform: uppercase; }
 
 /* Research Analyst */
-.research-analyst-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); justify-content: start; gap: var(--s2) var(--s3); align-items: end; }
+/* Two short fields: 1fr columns across the 1340px panel put Output style
+   420px away from the token count it belongs with. Cells sized to the fields. */
+.research-analyst-controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 280px)); justify-content: start; gap: var(--s2) var(--s3); align-items: start; }
 .research-analyst-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s3); }
 .research-analyst-actions > button { flex: 0 0 auto; }
 .research-analyst-control-max-output { min-width: 240px; max-width: 280px; }
@@ -426,6 +438,9 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .macro-overlay-hero{ margin-bottom: var(--s3); padding: var(--s3); border: 1px solid var(--line-strong); background: var(--surface); }
 .autolab-safety-banner { color: var(--ink); margin-bottom: var(--s3); padding: var(--s3); border: 1px solid var(--line-strong); background: var(--surface); }
 .macro-overlay-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--field-min), 1fr)); gap: var(--s2); align-items: end; }
+/* The FRED series list is a long comma list: one 220px column made it a
+   tall, narrow block of wrapped ids next to three short path fields. */
+.macro-overlay-series-box { grid-column: span 2; }
 .autolab-grid-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--s2); align-items: end; }
 .macro-overlay-artifacts, .macro-overlay-artifact-list { display: grid; gap: var(--s2); }
 .macro-overlay-artifact-label { color: var(--muted-strong); font-size: var(--fs-sm); text-transform: uppercase; }
@@ -479,8 +494,11 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .macro-overlay-page .macro-overlay-controls {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--s2);
-  align-items: center;
+  align-items: start;
 }
+/* The action row is one grid cell otherwise: three buttons stacked in 220px. */
+.macro-overlay-controls > .macro-overlay-button-row { grid-column: 1 / -1; }
+.macro-overlay-safety { padding: var(--s2) var(--s3); }
 .autolab-shell .autolab-field {
   flex: 1 1 220px;
   min-width: 200px;
@@ -578,7 +596,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .newsroom-result-checklist .dash-options-list-option + .dash-options-list-option { margin-top: var(--s2); }
 /* Empty until a fetch or a recommendation run fills them: an empty bordered
    box with padding rendered as a 26px bar with nothing in it. */
-.newsroom-result-checklist:empty, .newsroom-results-list:empty, .newsroom-recommendation-panel .newsroom-brief-preview:empty { display: none; }
+.newsroom-result-checklist:empty, .newsroom-results-list:empty, .newsroom-brief-preview:empty, .research-analyst-response:empty { display: none; }
 .newsroom-recommendation-panel { margin-top: var(--s3); padding: var(--s3); }
 .newsroom-result-selectable { color: var(--ink); cursor: pointer; }
 .newsroom-check-label, .newsroom-result-label { color: var(--ink); }
@@ -672,6 +690,7 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
   .control-symbol, .control-timeframe, .control-speed, .slider-box, .control-qty, .control-cash { width: 100%; min-width: 0; }
   .newsroom-checklist { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .experiments-controls, .research-analyst-controls, .autolab-grid-controls, .macro-overlay-controls, .settings-row { grid-template-columns: 1fr; }
+  .macro-overlay-series-box { grid-column: auto; }
   .autolab-two-col, .newsroom-grid { grid-template-columns: 1fr; }
   .chart-control-row, .range-row, .paper-button-group, .newsroom-button-row { align-items: center; }
   /* Was flex: 1 1 calc(50% - s2), which inflated #dashboard-reset-view to

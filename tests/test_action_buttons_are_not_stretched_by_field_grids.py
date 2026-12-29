@@ -142,3 +142,26 @@ def test_run_backtest_is_a_primary_action_in_its_own_row() -> None:
         assert not (_classes(parent) & FIELD_GRID_CLASSES), (
             f"Run Backtest is back inside {sorted(_classes(parent))}"
         )
+
+
+def test_an_action_row_inside_a_field_grid_spans_the_grid() -> None:
+    """A row of buttons that is one cell of an auto-fit grid stacks its buttons.
+
+    Measured on the Newsroom's Macro Overlay at 1440px: the three action
+    buttons sat one above the other in a 220px cell (bd ReEquity-3d0.9).
+    """
+    from stylesheet import declarations, css_rules
+    from ui.macro_overlay_ui import build_macro_overlay_panel
+
+    rows_in_grids = set()
+    for node in _components(build_macro_overlay_panel()):
+        if _classes(node) & FIELD_GRID_CLASSES:
+            for child in _direct_children(node):
+                for cls in _classes(child):
+                    if cls.endswith("button-row"):
+                        rows_in_grids.add((sorted(_classes(node) & FIELD_GRID_CLASSES)[0], cls))
+    assert rows_in_grids, "expected the Macro Overlay action row inside its field grid"
+    rules = css_rules()
+    for grid, row in rows_in_grids:
+        span = declarations(rules, f".{grid} > .{row}").get("grid-column")
+        assert span == "1 / -1", f".{grid} > .{row} must span the grid, got {span!r}"
