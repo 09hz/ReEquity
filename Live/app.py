@@ -400,6 +400,7 @@ with STARTUP_HEALTH.guard("AI AUTO LAB"):
     register_auto_lab_main_callbacks(
         app,
         paper_trading_service=paper_trading_service,
+        ibkr_client=rt,
     )
 
 # One guard for the one Experiments tab. "DATA LIBRARY" and "QUANT DASHBOARD"

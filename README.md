@@ -418,8 +418,12 @@ and be imported declaratively by `Live/app.py` rather than appended to it.
   provider limits, or on what is already in the local CSV cache.
 - Replay completeness depends on available historical bars and cache quality.
 - Dense Plotly charts with many overlays are browser-intensive.
-- Symbol discovery draws on a finite local peer/theme catalog and cycles once
-  candidates are exhausted.
+- Symbol discovery finds peers by SEC SIC code (cached under `Live/data/sec_industry/`,
+  ranked by SEC's size-ordered ticker list), adds IBKR industry detail when
+  connected, and falls back to a small curated catalog. Themes still match the
+  curated catalog. SIC peers grow as the cache fills (at most 40 uncached SEC
+  lookups per seed per click). Excluded symbols are never repeated, so paging
+  ends when candidates run out.
 - Auto Lab runtime grows with symbols, date range, candidate count, rolling
   windows and stress configurations.
 - Rows stored by the retired Research Loop may be proxy-evaluated; the
