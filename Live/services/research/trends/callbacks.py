@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import plotly.graph_objects as go
 from dash import Input, Output, State, html
 
@@ -9,6 +11,7 @@ from services.research.series import EconomicSeries
 
 from .countries import compare_countries
 from .explorer import Fetch, TrendRequest, TrendResult, load_trend
+from .handoff import add_to_brief, observation_items
 from .key_series import WINDOW_YEARS, KeySeriesCard, build_key_series
 from .registry import KNOWN_SERIES
 
@@ -77,9 +80,14 @@ def build_trend_figure(result: TrendResult | None = None) -> go.Figure:
 
 def render_trend(values, transform, window, *, fetch=None):
     """Figure, series list, notes and errors for one press of Load."""
+    return explore(values, transform, window, fetch=fetch)[1]
+
+
+def explore(values, transform, window, *, fetch=None):
+    """The loaded result (None when nothing was selected) and its rendering."""
     values = list(values or [])
     if not values:
-        return build_trend_figure(), [], [], [html.Div("Select at least one series.")]
+        return None, (build_trend_figure(), [], [], [html.Div("Select at least one series.")])
 
     notes: list[str] = []
     if len(values) > MAX_SERIES:
@@ -98,7 +106,7 @@ def render_trend(values, transform, window, *, fetch=None):
             "These series share one axis. If their units differ, "
             "use yoy, pct_change or index_to_100 to compare them."
         )
-    return _render_result(result, notes, list(result.errors))
+    return result, _render_result(result, notes, list(result.errors))
 
 
 def render_country_comparison(source_indicator, countries, transform, *, fetch=None):
@@ -213,6 +221,9 @@ def register_trends_callbacks(app) -> None:
         Output("trends-series-list", "children"),
         Output("trends-notes", "children"),
         Output("trends-errors", "children"),
+        Output("trends-handoff-items", "data"),
+        Output("trends-handoff", "disabled"),
+        Output("trends-handoff-status", "children"),
         Input("trends-load", "n_clicks"),
         State("trends-series", "value"),
         State("trends-transform", "value"),
@@ -221,7 +232,11 @@ def register_trends_callbacks(app) -> None:
     )
     def show_trends(_clicks, values, transform, window):
         # A cleared window box is None; 0 makes rolling_mean say why it cannot run.
-        return render_trend(values, transform, window if window is not None else 0)
+        window = window if window is not None else 0
+        result, rendered = explore(values, transform, window)
+        # Built now, from what is on the chart, so the button hands off exactly that.
+        items = observation_items(result, transform, window) if result else []
+        return (*rendered, items, not items, "")
 
     @app.callback(
         Output("trends-country-chart", "figure"),
@@ -236,3 +251,29 @@ def register_trends_callbacks(app) -> None:
     )
     def show_country_comparison(_clicks, indicator, countries, transform):
         return render_country_comparison(indicator, countries, transform)
+
+
+def register_trends_handoff_callbacks(app) -> None:
+    """The one callback that crosses screens: Economic Trends -> Newsroom brief.
+
+    Kept out of ``register_trends_callbacks`` because it writes the Newsroom's
+    ``newsroom-brief-store`` and ``newsroom-brief-preview``, so it needs both
+    layouts; the app registers it after the Newsroom (bd ReEquity-liz.12.4).
+    """
+
+    @app.callback(
+        Output("newsroom-brief-store", "data", allow_duplicate=True),
+        Output("newsroom-brief-preview", "children", allow_duplicate=True),
+        Output("trends-handoff-status", "children", allow_duplicate=True),
+        Input("trends-handoff", "n_clicks"),
+        State("trends-handoff-items", "data"),
+        State("newsroom-brief-store", "data"),
+        prevent_initial_call=True,
+    )
+    def hand_off_to_brief(_clicks, items, brief):
+        from services.research.newsroom_callbacks import _brief_markdown
+
+        updated, status = add_to_brief(
+            brief, list(items or []), added_at=datetime.now().isoformat(timespec="seconds")
+        )
+        return updated, _brief_markdown(updated), status

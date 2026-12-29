@@ -84,10 +84,15 @@ _SERIES_PROFILES: tuple[tuple[str, RecencyProfile], ...] = (
     ("annual", RecencyProfile("series_annual", grace_days=500, half_life_days=365)),
 )
 _SERIES_DEFAULT = dict(_SERIES_PROFILES)["monthly"]
+# The series layer's own codes (EconomicSeries.frequency). Without these an
+# annual "A" fell through to the monthly default, and a current World Bank
+# print weighed 0.0 (bd ReEquity-liz.12.4).
+_FREQUENCY_CODES = {"d": "daily", "w": "weekly", "m": "monthly", "q": "quarterly", "a": "annual"}
 
 
 def _series_profile(frequency: str) -> RecencyProfile | None:
     freq = str(frequency or "").strip().lower()
+    freq = _FREQUENCY_CODES.get(freq, freq)
     for prefix, profile in _SERIES_PROFILES:
         if freq.startswith(prefix):
             return profile

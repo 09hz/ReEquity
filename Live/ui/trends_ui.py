@@ -9,19 +9,9 @@ from dash import dcc, html
 
 from services.research.trends.callbacks import build_trend_figure, option_value
 from services.research.trends.countries import MAX_COUNTRIES, country_sources, coverage_statement
-from services.research.trends.explorer import TRANSFORMS
+from services.research.trends.explorer import TRANSFORM_LABELS, TRANSFORMS
 from services.research.trends.key_series import WINDOW_YEARS
 from services.research.trends.registry import chartable_sources, choices_for
-
-_TRANSFORM_LABELS = {
-    "level": "Level",
-    "change": "Change from prior period",
-    "pct_change": "Percent change from prior period",
-    "yoy": "Percent change from year ago",
-    "rolling_mean": "Rolling mean",
-    "index_to_100": "Index to 100",
-}
-
 
 def _series_options() -> list[dict[str, str]]:
     return [
@@ -107,7 +97,7 @@ def _country_panel():
             html.Label("Transform", className="newsroom-label"),
             dcc.Dropdown(
                 id="trends-country-transform",
-                options=[{"label": _TRANSFORM_LABELS[name], "value": name} for name in transforms],
+                options=[{"label": TRANSFORM_LABELS[name], "value": name} for name in transforms],
                 value="level",
                 clearable=False,
                 searchable=False,
@@ -163,7 +153,7 @@ def build_trends_layout():
                     html.Label("Transform", className="newsroom-label"),
                     dcc.Dropdown(
                         id="trends-transform",
-                        options=[{"label": _TRANSFORM_LABELS[name], "value": name} for name in TRANSFORMS],
+                        options=[{"label": TRANSFORM_LABELS[name], "value": name} for name in TRANSFORMS],
                         value="level",
                         clearable=False,
                         searchable=False,
@@ -193,6 +183,18 @@ def build_trends_layout():
                             html.Div(id="trends-series-list"),
                         ]
                     ),
+                    dcc.Store(id="trends-handoff-items", data=[]),
+                    html.Div(
+                        html.Button("Add latest values to research brief", id="trends-handoff",
+                                    n_clicks=0, disabled=True, className="newsroom-btn"),
+                        className="newsroom-button-row",
+                    ),
+                    html.Div(
+                        "Adds the last point of each charted series, as transformed, to the "
+                        "Newsroom research brief. No AI is called.",
+                        className="newsroom-help-text",
+                    ),
+                    html.Div(id="trends-handoff-status", className="newsroom-status"),
                 ],
             ),
             _country_panel(),

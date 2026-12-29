@@ -34,6 +34,16 @@ TRANSFORMS: dict[str, Callable[..., EconomicSeries]] = {
     "index_to_100": index_to_100,
 }
 
+#: What each transform is called on screen and in a handed-off observation.
+TRANSFORM_LABELS = {
+    "level": "Level",
+    "change": "Change from prior period",
+    "pct_change": "Percent change from prior period",
+    "yoy": "Percent change from year ago",
+    "rolling_mean": "Rolling mean",
+    "index_to_100": "Index to 100",
+}
+
 FREQUENCY_NAMES = {"D": "daily", "W": "weekly", "M": "monthly", "Q": "quarterly", "A": "annual"}
 
 #: Transforms that count observations back, so a missing period shifts them.

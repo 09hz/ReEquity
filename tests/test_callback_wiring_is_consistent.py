@@ -53,7 +53,9 @@ pytestmark = pytest.mark.smoke
 # health panel at request time instead of freezing it in the layout.
 # 65 -> 66 (bd ReEquity-liz.12.3): show_country_comparison charts one World
 # Bank indicator across countries on the Economic Trends screen.
-EXPECTED_CALLBACK_COUNT = 66
+# 66 -> 67 (bd ReEquity-liz.12.4): hand_off_to_brief appends the charted trend
+# observations to the Newsroom research brief.
+EXPECTED_CALLBACK_COUNT = 67
 
 # Wiring the dropped Auto Lab self-test checked by source-text substring
 # (bd ReEquity-37j.7). Held here as behaviour against the registered callbacks:

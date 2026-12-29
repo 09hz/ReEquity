@@ -60,7 +60,7 @@ from ui.tabs_ui import (
     build_dashboard_tab,
     build_watch_tab,
 )
-from ui.newsroom_ui import build_newsroom_tab
+from ui.newsroom_ui import build_newsroom_tab, build_research_brief_store
 from ui.trends_ui import build_trends_layout
 from ui.settings_ui import build_settings_tab
 from ui.auto_lab_ui import build_auto_lab_tab
@@ -228,6 +228,11 @@ app.layout = html.Div(
         # (bd ReEquity-guc).
         build_leave_guard_layout(),
 
+        # The research brief lives here, not in the Newsroom tab: other screens
+        # add to it, and a session Store inside an unmounted tab discards what
+        # they add when it remounts (bd ReEquity-liz.12.4).
+        build_research_brief_store(),
+
         # General UI/live refresh.
         dcc.Interval(id="ui-interval", interval=UI_INTERVAL_MS, n_intervals=0),
 
@@ -342,9 +347,14 @@ with STARTUP_HEALTH.guard("NEWSROOM"):
     register_newsroom_callbacks(app)
 
 with STARTUP_HEALTH.guard("ECONOMIC TRENDS"):
-    from services.research.trends.callbacks import register_trends_callbacks
+    from services.research.trends.callbacks import (
+        register_trends_callbacks,
+        register_trends_handoff_callbacks,
+    )
 
     register_trends_callbacks(app)
+    # Writes the Newsroom brief, so it is registered after NEWSROOM.
+    register_trends_handoff_callbacks(app)
 
 with STARTUP_HEALTH.guard("NAVIGATION"):
     from ui.navigation import register_navigation_callbacks

@@ -293,6 +293,21 @@
     ]
   },
   {
+    "callback": "hand_off_to_brief",
+    "inputs": [
+      "trends-handoff.n_clicks"
+    ],
+    "outputs": [
+      "newsroom-brief-store.data  (allow_duplicate)",
+      "newsroom-brief-preview.children  (allow_duplicate)",
+      "trends-handoff-status.children  (allow_duplicate)"
+    ],
+    "state": [
+      "trends-handoff-items.data",
+      "newsroom-brief-store.data"
+    ]
+  },
+  {
     "callback": "handle_manual_paper_trade",
     "inputs": [
       "paper-buy.n_clicks",
@@ -866,7 +881,10 @@
       "trends-chart.figure",
       "trends-series-list.children",
       "trends-notes.children",
-      "trends-errors.children"
+      "trends-errors.children",
+      "trends-handoff-items.data",
+      "trends-handoff.disabled",
+      "trends-handoff-status.children"
     ],
     "state": [
       "trends-series.value",
