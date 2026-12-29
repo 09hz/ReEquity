@@ -17,6 +17,7 @@ from config import DEFAULT_SYMBOL
 from core.RiskGuard import TradeIntent
 
 from callbacks_common import CallbackContext, _is_today_or_latest_replay_date
+from ui.chart_theme import SIGNED_LINE, TOKENS
 
 
 def register_paper_callbacks(app, context: CallbackContext):
@@ -697,8 +698,8 @@ def _add_trade_markers_to_fig(fig, bars, fills_df):
                 marker=dict(
                     symbol="triangle-up",
                     size=16,
-                    color="#22c55e",
-                    line=dict(width=1, color="#ffffff"),
+                    color=SIGNED_LINE[True],
+                    line=dict(width=1, color=TOKENS["--ink"]),
                 ),
                 text=buys["label"],
                 textposition="top center",
@@ -717,8 +718,8 @@ def _add_trade_markers_to_fig(fig, bars, fills_df):
                 marker=dict(
                     symbol="triangle-down",
                     size=16,
-                    color="#ef4444",
-                    line=dict(width=1, color="#ffffff"),
+                    color=SIGNED_LINE[False],
+                    line=dict(width=1, color=TOKENS["--ink"]),
                 ),
                 text=sells["label"],
                 textposition="bottom center",

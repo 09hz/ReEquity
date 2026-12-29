@@ -20,6 +20,7 @@ from dash import Input, Output, State, html, dcc, no_update, ctx
 from config import DEFAULT_SYMBOL
 
 from callbacks_common import CallbackContext
+from ui.chart_theme import REFERENCE_LINE, SIGNED_LINE
 
 try:
     from core.StrategyFunctionRegistry import get_function_reference_markdown
@@ -286,7 +287,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
             df["cumulative_pnl"] = df["realized_pnl"].cumsum()
 
             final_pnl = float(df["cumulative_pnl"].iloc[-1])
-            line_color = "#34d399" if final_pnl >= 0 else "#ff6b6b"
+            line_color = SIGNED_LINE[final_pnl >= 0]
 
             fig.add_trace(
                 go.Scatter(
@@ -308,7 +309,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                 y=0,
                 line_width=1,
                 line_dash="dot",
-                line_color="rgba(148, 163, 184, 0.7)",
+                line_color=REFERENCE_LINE,
             )
 
             fig.update_layout(
@@ -396,7 +397,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                 df["cumulative_pnl"] = df["equity"] - float(initial_cash)
 
                 final_pnl = float(df["cumulative_pnl"].iloc[-1])
-                line_color = "#34d399" if final_pnl >= 0 else "#ff6b6b"
+                line_color = SIGNED_LINE[final_pnl >= 0]
 
                 fig.add_trace(
                     go.Scatter(
@@ -417,7 +418,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                     y=0,
                     line_width=1,
                     line_dash="dot",
-                    line_color="rgba(148, 163, 184, 0.7)",
+                    line_color=REFERENCE_LINE,
                 )
 
                 fig.update_layout(

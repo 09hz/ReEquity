@@ -37,8 +37,34 @@ TOKENS = {
     "--negative-text": "#fca5a5",
     "--accent": "#f59e0b",
     "--info": "#2563eb",
+    "--info-text": "#60a5fa",
 }
 SANS = '"Bahnschrift", "Aptos", "Segoe UI", sans-serif'
+MONO = '"Cascadia Mono", "Consolas", "Courier New", monospace'
+
+#: Colour of a signed series, by sign. A line or marker is a graphical object
+#: (3:1), so these are the lighter steps: a #059669 line on #111827 reads as a
+#: smudge next to a #34D399 one.
+SIGNED_LINE = {True: TOKENS["--positive-text"], False: TOKENS["--negative-text"]}
+
+#: The price/zero reference line drawn over a series.
+REFERENCE_LINE = TOKENS["--muted-strong"]
+
+#: Fixed hue order for multi-series charts (Economic Trends compares up to
+#: eight). It starts with the palette's own blue, gold, green and red steps and
+#: continues with four further hues at the same lightness, so every line clears
+#: 3:1 on --surface and no two neighbours are a red/green pair. Never cycled:
+#: its length is what caps the number of comparable series.
+SERIES_COLORS = (
+    TOKENS["--info-text"],
+    TOKENS["--accent"],
+    TOKENS["--positive-text"],
+    "#f87171",
+    "#a78bfa",
+    "#22d3ee",
+    "#e879f9",
+    "#a3e635",
+)
 
 
 def build_chart_template() -> go.layout.Template:
@@ -68,7 +94,13 @@ def build_chart_template() -> go.layout.Template:
         # block on the active button was the stylesheet's generic .active
         # rule, excluded there for .modebar-btn.
         modebar={"bgcolor": "rgba(0,0,0,0)", "color": TOKENS["--muted-strong"], "activecolor": ink},
+        colorway=list(SERIES_COLORS),
     )
+    # Figures are numbers: a monospaced, tabular axis keeps the digits in
+    # column as a chart pans (bd ReEquity-3d0.8).
+    template.layout.xaxis.tickfont = {"family": MONO}
+    template.layout.yaxis.tickfont = {"family": MONO}
+    template.layout.hoverlabel.font.family = MONO
     return template
 
 

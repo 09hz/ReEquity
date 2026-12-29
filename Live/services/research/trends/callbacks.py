@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, html
 
 from services.research.series import EconomicSeries
-from ui.chart_theme import empty_figure
+from ui.chart_theme import SERIES_COLORS, empty_figure
 
 from .countries import compare_countries
 from .explorer import Fetch, TrendRequest, TrendResult, load_trend
@@ -16,11 +16,8 @@ from .handoff import add_to_brief, observation_items
 from .key_series import WINDOW_YEARS, KeySeriesCard, build_key_series
 from .registry import KNOWN_SERIES
 
-#: Fixed hue order, dark-surface steps. Never cycled: it also caps the chart.
-SERIES_COLORS = (
-    "#338ced", "#e76624", "#00a888", "#d28e05",
-    "#e24d8b", "#0aac23", "#9887ef", "#eb6263",
-)
+#: The chart's hue order is the theme's one series palette (bd ReEquity-3d0.8);
+#: its length is what caps the number of comparable series.
 MAX_SERIES = len(SERIES_COLORS)
 
 _LABELS = {(choice.source_key, choice.series_id): choice.label for choice in KNOWN_SERIES}
