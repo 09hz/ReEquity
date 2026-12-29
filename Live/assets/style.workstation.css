@@ -229,7 +229,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent-color: var(--accent); }
 .dash-input-element { background: var(--surface-input) !important; color: var(--control-ink) !important; }
 .dash-input-element:invalid { color: var(--negative-text) !important; }
-.dash-input-stepper { border-color: var(--line) !important; color: var(--control-ink) !important; }
+/* The stepper buttons beside a number input are Dash-rendered, not the
+   browser's: unset they keep a white UA background and read as two
+   light flashes in a dark panel (bd ReEquity-3d0.8). */
+.dash-input-stepper { background: var(--surface-input) !important; border-color: var(--line) !important; color: var(--control-ink) !important; }
 /* Dash 4 puts a dcc.Input's className on BOTH the white container and the
    <input>, so the shared input padding was applied twice, and the steppers
    took the shared button padding (0 14px): a 152px number box kept 54px for
@@ -365,6 +368,22 @@ label:where(:not(.dash-options-list-option)), .control-label, .input-label, .ana
 .stat-row:last-child { border-bottom: 0; }
 .stat-label { color: var(--muted); }
 .stat-value, .analytics-value, .paper-summary-value, .experiments-count-value { color: var(--ink); font-family: var(--mono); font-weight: 700; }
+/* Figures (bd ReEquity-3d0.8). A number only reads against the number above
+   it when the digits are the same width, so every value slot -- the KPI
+   cards, the quote strip, and .figure-cell, the class Live/ui/figures.py
+   puts on a formatted number -- is mono + tabular-nums. The sign colours are
+   the AA-safe -text shades, and the text itself always carries a +/- or
+   accounting parentheses: colour is never the only signal.
+   Right alignment is for a COLUMN of figures, i.e. a table cell. Inside a
+   KPI card the value sits under a left-aligned label, and right-aligning it
+   there only pulls that pair apart; the quote strip is a flex row, where
+   alignment within the item means nothing. */
+.stat-value, .analytics-value, .paper-summary-value, .experiments-count-value,
+.metric-price, .metric-positive, .metric-negative, .figure-cell { font-variant-numeric: tabular-nums; }
+.figure-cell { font-family: var(--mono); }
+td.figure-cell, th.figure-cell { text-align: right; }
+.figure-positive { color: var(--positive-text); }
+.figure-negative { color: var(--negative-text); }
 .stats-grid { margin-top: var(--s2); font-variant-numeric: tabular-nums; }
 .stat-tile { display: grid; gap: 4px; min-height: 68px; align-content: center; }
 .stat-tile-label { font-size: var(--fs-sm); letter-spacing: .05em; text-transform: uppercase; }
