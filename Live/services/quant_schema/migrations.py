@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 
@@ -271,25 +274,83 @@ _EXPERIMENT_RUNS_INDEX = (
 )
 
 
-def _experiment_runs_ddl(table: str = "experiment_runs") -> str:
-    """The typed ``experiment_runs`` DDL. Single definition (rule 6).
+# ---------------------------------------------------------------------------
+# Declared foreign keys (bd ReEquity-e9s.2)
+#
+# child table -> ((child column, parent table, parent column), ...)
+#
+# Order matters: a table is rebuilt before any table that references it
+# (strategy_runs before backtest_runs).
+#
+# ON DELETE RESTRICT, deliberately. Nothing in the app deletes an experiment
+# or a strategy run -- there is no DELETE against these tables anywhere -- so
+# the only delete is a hand-run one. CASCADE would let that silently take
+# every backtest, walk-forward and universe row of the run with it, and SET
+# NULL would leave research results that no longer say what produced them.
+# RESTRICT makes such a delete fail loudly instead.
+#
+# artifact_id is NOT declared, on any table, and that is a decision:
+#
+# * There is no single parent. Theme runs record the catalog's path-derived id
+#   of their theme_report.json (theme_persistence.report_artifact_id) BEFORE
+#   any scan has created that data_artifacts row, so an FK would reject every
+#   live Theme run. result_capture records the artifact writer's id, which
+#   lives in db_ingested_artifacts -- the second registry; on the owner's
+#   catalog 8 of its 15 ids are absent from data_artifacts.
+# * The owner's real catalog holds 32 rows (experiment_runs 1, strategy_runs 5,
+#   backtest_runs 15, walk_forward_runs 5, universe_runs 1,
+#   data_quality_events 5) whose artifact_id is the retired Research Loop's
+#   ABSOLUTE FILE PATH of its report (bd ReEquity-3d0.6). That path maps to
+#   one data_artifacts row and two db_ingested_artifacts rows, so no id can
+#   be substituted without guessing, and real rows are not rewritten to
+#   satisfy a constraint.
+# * data_artifacts ids are re-keyed by a catalog rescan
+#   (data_catalog.migrations.migrate_artifact_ids_to_paths).
+# ---------------------------------------------------------------------------
 
-    ``table`` lets the rebuild build the same shape under a temporary name.
+QUANT_FOREIGN_KEYS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "strategy_runs": (("experiment_id", "experiment_runs", "experiment_id"),),
+    "backtest_runs": (
+        ("strategy_run_id", "strategy_runs", "strategy_run_id"),
+        ("experiment_id", "experiment_runs", "experiment_id"),
+    ),
+    "walk_forward_runs": (("experiment_id", "experiment_runs", "experiment_id"),),
+    "universe_runs": (("experiment_id", "experiment_runs", "experiment_id"),),
+}
+
+FOREIGN_KEY_ON_DELETE = "RESTRICT"
+
+
+def _table_ddl(table: str, name: str | None = None) -> str:
+    """The typed DDL for ``table``. Single definition (rule 6).
+
+    Built from ``_required_columns()``: the first column is the primary key,
+    and ``QUANT_FOREIGN_KEYS`` supplies the REFERENCES clauses, so a fresh
+    catalog gets exactly the constraints the rebuild declares. ``name`` lets
+    a rebuild stage the same shape under a temporary name.
     """
-    return f"""
-        CREATE TABLE IF NOT EXISTS "{table}" (
-            experiment_id TEXT PRIMARY KEY,
-            module TEXT,
-            experiment_name TEXT,
-            status TEXT,
-            started_at {ts_t},
-            finished_at {ts_t},
-            config_json {json_t},
-            notes TEXT,
-            artifact_id TEXT,
-            created_at {ts_t}
-        )
-        """
+    columns = _required_columns()[table]
+    primary_key = next(iter(columns))
+    references = {
+        column: (parent, parent_column)
+        for column, parent, parent_column in QUANT_FOREIGN_KEYS.get(table, ())
+    }
+    lines = []
+    for column, column_type in columns.items():
+        line = f"{column} {column_type}"
+        if column == primary_key:
+            line += " PRIMARY KEY"
+        if column in references:
+            parent, parent_column = references[column]
+            line += f" REFERENCES {parent}({parent_column}) ON DELETE {FOREIGN_KEY_ON_DELETE}"
+        lines.append(line)
+    body = ",\n            ".join(lines)
+    return f"\n        CREATE TABLE IF NOT EXISTS {name or table} (\n            {body}\n        )\n        "
+
+
+def _experiment_runs_ddl(table: str = "experiment_runs") -> str:
+    """The typed ``experiment_runs`` DDL under ``table`` (for the rebuild)."""
+    return _table_ddl("experiment_runs", table)
 
 
 def _empty(value: Any) -> bool:
@@ -444,122 +505,206 @@ def _rebuild_legacy_experiment_runs(db: Any) -> bool:
     return True
 
 
+# ---------------------------------------------------------------------------
+# The one-time foreign-key rebuild (bd ReEquity-e9s.2)
+#
+# SQLite cannot ADD a constraint to an existing table, so a catalog created
+# before the constraints existed gets each child table rebuilt once: stage the
+# typed DDL (which now carries REFERENCES) under *_fk_rebuild, copy every row
+# verbatim, drop, rename, restore the table's indexes and triggers. Same shape
+# as the experiment_runs rebuild above.
+#
+# It never loses a row to get a constraint. A table is REFUSED -- logged,
+# reported, and left exactly as it was -- when any row would violate the new
+# constraint (an orphan), or when it carries a column the typed schema does
+# not have. Refusal is per table; the others still get their constraints.
+# ---------------------------------------------------------------------------
+
+logger = logging.getLogger(__name__)
+
+FK_DECLARED = "declared"
+FK_ALREADY_DECLARED = "already declared"
+FK_REFUSED = "refused"
+FK_DEFERRED = "deferred"
+
+
+def _connection(db: Any) -> Any:
+    return db.conn if hasattr(db, "conn") else db
+
+
+def _scalar(db: Any, sql: str) -> Any:
+    cur = _cursor(db)
+    try:
+        cur.execute(sql)
+        row = cur.fetchone()
+        return None if row is None else tuple(row)[0]
+    finally:
+        cur.close()
+
+
+def _declared_foreign_keys(db: Any, table: str) -> set[tuple[str, str, str, str]]:
+    """``{(column, parent, parent_column, on_delete)}`` as SQLite reports it."""
+    rows = _fetch_dicts(db, f'PRAGMA foreign_key_list("{table}")')
+    return {
+        (str(row["from"]), str(row["table"]), str(row["to"]), str(row["on_delete"]).upper())
+        for row in rows
+    }
+
+
+def _expected_foreign_keys(table: str) -> set[tuple[str, str, str, str]]:
+    return {
+        (column, parent, parent_column, FOREIGN_KEY_ON_DELETE)
+        for column, parent, parent_column in QUANT_FOREIGN_KEYS[table]
+    }
+
+
+def orphan_counts(db: Any, table: str) -> dict[str, int]:
+    """Rows of ``table`` that a declared foreign key would reject, per link.
+
+    A NULL reference is not an orphan: the columns stay nullable, and SQLite
+    does not check a NULL foreign key.
+    """
+    counts: dict[str, int] = {}
+    for column, parent, parent_column in QUANT_FOREIGN_KEYS[table]:
+        count = _scalar(
+            db,
+            f'SELECT COUNT(*) FROM "{table}" AS child WHERE child."{column}" IS NOT NULL '
+            f'AND NOT EXISTS (SELECT 1 FROM "{parent}" AS parent '
+            f'WHERE parent."{parent_column}" = child."{column}")',
+        )
+        counts[f"{table}.{column} -> {parent}.{parent_column}"] = int(count or 0)
+    return counts
+
+
+@contextmanager
+def _foreign_keys_suspended(db: Any) -> Iterator[bool]:
+    """Turn enforcement off for a schema rebuild; yield whether it could be.
+
+    Dropping a table that other tables reference is an implicit DELETE, which
+    an enforced constraint rejects even when the rows come straight back under
+    the same name -- this is SQLite's documented table-rebuild procedure, and
+    deferring the constraints does not help. ``PRAGMA foreign_keys`` is a
+    silent no-op inside a transaction, so on a connection that already has one
+    open this yields False and the caller must not rebuild referenced tables.
+    The previous setting is always restored; each rebuild re-checks its own
+    table with ``PRAGMA foreign_key_check`` before committing.
+    """
+    conn = _connection(db)
+    if getattr(conn, "in_transaction", False):
+        yield False
+        return
+    previous = int(_scalar(db, "PRAGMA foreign_keys") or 0)
+    _execute(db, "PRAGMA foreign_keys = OFF")
+    try:
+        yield True
+    finally:
+        _execute(db, f"PRAGMA foreign_keys = {'ON' if previous else 'OFF'}")
+
+
+def _rebuild_with_foreign_keys(db: Any, table: str) -> str:
+    """Rebuild one child table so it carries its declared constraints."""
+    typed = list(_required_columns()[table])
+    existing = _column_names(db, table)
+    if not existing:
+        return f"{FK_REFUSED}: table does not exist"
+    extra = sorted(existing - set(typed))
+    if extra:
+        return (
+            f"{FK_REFUSED}: columns not in the typed schema would be lost: "
+            f"{', '.join(extra)}"
+        )
+    orphans = {link: n for link, n in orphan_counts(db, table).items() if n}
+    if orphans:
+        detail = "; ".join(f"{n} row(s) {link} reference nothing" for link, n in orphans.items())
+        return f"{FK_REFUSED}: {detail}"
+
+    from .repository import copy_table_rows
+
+    staged = f"{table}_fk_rebuild"
+    columns = [column for column in typed if column in existing]
+    rows_before = int(_scalar(db, f'SELECT COUNT(*) FROM "{table}"') or 0)
+    dependants = [
+        str(row["sql"])
+        for row in _fetch_dicts(
+            db,
+            "SELECT sql FROM sqlite_master WHERE tbl_name = '"
+            + table
+            + "' AND type IN ('index', 'trigger') AND sql IS NOT NULL",
+        )
+    ]
+    savepoint = f"quant_fk_rebuild_{table}"
+    _execute(db, f"SAVEPOINT {savepoint}")
+    try:
+        _execute(db, f'DROP TABLE IF EXISTS "{staged}"')
+        _execute(db, _table_ddl(table, staged))
+        copied = copy_table_rows(db, source=table, target=staged, columns=columns)
+        if copied != rows_before:
+            raise RuntimeError(f"copied {copied} of {rows_before} rows")
+        _execute(db, f'DROP TABLE "{table}"')
+        _execute(db, f'ALTER TABLE "{staged}" RENAME TO "{table}"')
+        for sql in dependants:
+            _execute(db, sql)
+        violations = _fetch_dicts(db, f'PRAGMA foreign_key_check("{table}")')
+        if violations:
+            raise RuntimeError(f"{len(violations)} foreign key violation(s) after the copy")
+        if _declared_foreign_keys(db, table) != _expected_foreign_keys(table):
+            raise RuntimeError("rebuilt table does not carry the declared constraints")
+    except Exception as exc:
+        _execute(db, f"ROLLBACK TO {savepoint}")
+        _execute(db, f"RELEASE {savepoint}")
+        return f"{FK_REFUSED}: rebuild failed and was rolled back: {type(exc).__name__}: {exc}"
+    _execute(db, f"RELEASE {savepoint}")
+    return f"{FK_DECLARED}: {rows_before} row(s) kept"
+
+
+def declare_foreign_keys(db: Any, *, suspended: bool | None = None) -> dict[str, str]:
+    """Give every child table its declared constraints. Once; safe to re-run.
+
+    Returns ``{table: outcome}`` where outcome starts with ``declared``,
+    ``already declared``, ``refused`` (table untouched, reason given) or
+    ``deferred`` (the connection had an open transaction). Every outcome that
+    is not a success is logged at WARNING. ``suspended`` is for
+    ``migrate_quant_schema``, which already holds enforcement off.
+    """
+    report: dict[str, str] = {}
+    pending = []
+    for table in QUANT_FOREIGN_KEYS:
+        if _declared_foreign_keys(db, table) == _expected_foreign_keys(table):
+            report[table] = FK_ALREADY_DECLARED
+        else:
+            pending.append(table)
+
+    if pending:
+        if suspended is None:
+            with _foreign_keys_suspended(db) as off:
+                report.update(_rebuild_pending(db, pending, off))
+        else:
+            report.update(_rebuild_pending(db, pending, suspended))
+
+    for table, outcome in report.items():
+        if outcome.startswith((FK_REFUSED, FK_DEFERRED)):
+            logger.warning("quant schema foreign keys: %s %s", table, outcome)
+        elif outcome.startswith(FK_DECLARED):
+            logger.info("quant schema foreign keys: %s %s", table, outcome)
+    return {table: report[table] for table in QUANT_FOREIGN_KEYS}
+
+
+def _rebuild_pending(db: Any, pending: list[str], suspended: bool) -> dict[str, str]:
+    if not suspended:
+        return {
+            table: f"{FK_DEFERRED}: the connection has an open transaction, "
+            "so enforcement could not be suspended for the rebuild"
+            for table in pending
+        }
+    return {table: _rebuild_with_foreign_keys(db, table) for table in pending}
+
+
 def _statements(db: Any = None) -> list[str]:
     # The DDL is SQLite-only and no longer depends on the connection; ``db`` is
     # optional and ignored (tests pass a connection to inspect the DDL).
+    # One generated CREATE TABLE per typed table, parents before children.
     return [
-        f"""
-        CREATE TABLE IF NOT EXISTS symbols (
-            symbol TEXT PRIMARY KEY,
-            name TEXT,
-            asset_type TEXT,
-            exchange TEXT,
-            currency TEXT,
-            sector TEXT,
-            industry TEXT,
-            active {bool_t},
-            metadata_json {json_t},
-            created_at {ts_t},
-            updated_at {ts_t}
-        )
-        """,
-        _experiment_runs_ddl(),
-        f"""
-        CREATE TABLE IF NOT EXISTS strategy_runs (
-            strategy_run_id TEXT PRIMARY KEY,
-            experiment_id TEXT,
-            artifact_id TEXT,
-            strategy_name TEXT,
-            strategy_family TEXT,
-            symbol TEXT,
-            timeframe TEXT,
-            parameters_json {json_t},
-            signal_count {int_t},
-            status TEXT,
-            created_at {ts_t}
-        )
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS backtest_runs (
-            backtest_run_id TEXT PRIMARY KEY,
-            strategy_run_id TEXT,
-            experiment_id TEXT,
-            artifact_id TEXT,
-            symbol TEXT,
-            strategy_name TEXT,
-            timeframe TEXT,
-            start_date TEXT,
-            end_date TEXT,
-            initial_capital {real_t},
-            ending_capital {real_t},
-            total_return {real_t},
-            cagr {real_t},
-            sharpe {real_t},
-            sortino {real_t},
-            max_drawdown {real_t},
-            win_rate {real_t},
-            profit_factor {real_t},
-            trade_count {int_t},
-            turnover {real_t},
-            fees {real_t},
-            slippage {real_t},
-            status TEXT,
-            metrics_json {json_t},
-            created_at {ts_t}
-        )
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS walk_forward_runs (
-            walk_forward_run_id TEXT PRIMARY KEY,
-            experiment_id TEXT,
-            artifact_id TEXT,
-            symbol TEXT,
-            strategy_name TEXT,
-            timeframe TEXT,
-            train_start TEXT,
-            train_end TEXT,
-            test_start TEXT,
-            test_end TEXT,
-            window_count {int_t},
-            avg_sharpe {real_t},
-            median_sharpe {real_t},
-            avg_return {real_t},
-            max_drawdown {real_t},
-            pass_rate {real_t},
-            stability_score {real_t},
-            status TEXT,
-            metrics_json {json_t},
-            created_at {ts_t}
-        )
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS universe_runs (
-            universe_run_id TEXT PRIMARY KEY,
-            experiment_id TEXT,
-            artifact_id TEXT,
-            universe_name TEXT,
-            theme TEXT,
-            symbol_count {int_t},
-            selected_count {int_t},
-            symbols_json {json_t},
-            ranking_json {json_t},
-            status TEXT,
-            created_at {ts_t}
-        )
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS data_quality_events (
-            event_id TEXT PRIMARY KEY,
-            artifact_id TEXT,
-            symbol TEXT,
-            dataset_name TEXT,
-            severity TEXT,
-            event_type TEXT,
-            message TEXT,
-            details_json {json_t},
-            created_at {ts_t}
-        )
-        """,
+        *(_table_ddl(table) for table in QUANT_TABLES),
         _EXPERIMENT_RUNS_INDEX,
         "CREATE INDEX IF NOT EXISTS idx_strategy_runs_symbol ON strategy_runs(symbol)",
         "CREATE INDEX IF NOT EXISTS idx_strategy_runs_strategy ON strategy_runs(strategy_name)",
@@ -576,7 +721,12 @@ def _statements(db: Any = None) -> list[str]:
     ]
 
 
-def migrate_quant_schema(db: Any) -> None:
+def migrate_quant_schema(db: Any) -> dict[str, str]:
+    """Bring the typed schema up to date; return the foreign-key report.
+
+    The report is ``declare_foreign_keys``'s ``{table: outcome}``. Callers that
+    only need the migration to happen may ignore it; refusals are logged.
+    """
     statements = _statements()
     table_statements = [statement for statement in statements if "CREATE TABLE" in statement.upper()]
     index_statements = [
@@ -587,13 +737,20 @@ def migrate_quant_schema(db: Any) -> None:
 
     for statement in table_statements:
         _execute(db, statement)
-    # Before the generic column top-up: the rebuild replaces the whole table,
-    # so ALTERing typed columns onto the merged one first would be wasted work.
-    _rebuild_legacy_experiment_runs(db)
-    _upgrade_legacy_tables(db)
+    # Both rebuilds drop and recreate tables that others may reference, so
+    # they run with enforcement suspended (see _foreign_keys_suspended).
+    with _foreign_keys_suspended(db) as suspended:
+        # Before the generic column top-up: the rebuild replaces the whole
+        # table, so ALTERing typed columns onto the merged one first would be
+        # wasted work.
+        _rebuild_legacy_experiment_runs(db)
+        _upgrade_legacy_tables(db)
+        # After the top-up, so every typed column exists to be copied.
+        report = declare_foreign_keys(db, suspended=suspended)
     for statement in index_statements:
         _execute(db, statement)
     _commit(db)
+    return report
 
 
 def quant_table_counts(db: Any) -> dict[str, int]:

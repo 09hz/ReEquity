@@ -142,6 +142,35 @@ def insert_experiment_run_rows(
     return len(rows)
 
 
+def copy_table_rows(
+    db: Any,
+    *,
+    source: str,
+    target: str,
+    columns: list[str] | tuple[str, ...],
+) -> int:
+    """Copy every row of ``source`` into ``target`` VERBATIM; return the count.
+
+    For the foreign-key table rebuild (bd ReEquity-e9s.2): the staged table
+    must receive exactly what is on disk, so this is a single
+    ``INSERT ... SELECT`` of the named columns, never a producer write. It
+    lives here for the same reason as ``insert_experiment_run_rows``:
+    repository.py is the single owner of writes to the typed schema
+    (bd ReEquity-e9s.5). Never commits -- the caller owns the transaction.
+    """
+    for identifier in (source, target, *columns):
+        if not str(identifier).replace("_", "").isalnum():
+            raise ValueError(f"not a safe SQL identifier: {identifier!r}")
+    names = ", ".join(f'"{column}"' for column in columns)
+    _execute(db, f'INSERT INTO "{target}" ({names}) SELECT {names} FROM "{source}"', ())
+    cur = _cursor(db)
+    try:
+        cur.execute(f'SELECT COUNT(*) FROM "{target}"')
+        return int(tuple(cur.fetchone())[0])
+    finally:
+        cur.close()
+
+
 def insert_strategy_run(
     db: Any,
     *,
