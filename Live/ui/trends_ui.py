@@ -8,19 +8,10 @@ from __future__ import annotations
 from dash import dcc, html
 
 from services.research.trends.callbacks import build_trend_figure, option_value
-from services.research.trends.explorer import TRANSFORMS
+from services.research.trends.countries import MAX_COUNTRIES, country_sources, coverage_statement
+from services.research.trends.explorer import TRANSFORM_LABELS, TRANSFORMS
 from services.research.trends.key_series import WINDOW_YEARS
 from services.research.trends.registry import chartable_sources, choices_for
-
-_TRANSFORM_LABELS = {
-    "level": "Level",
-    "change": "Change from prior period",
-    "pct_change": "Percent change from prior period",
-    "yoy": "Percent change from year ago",
-    "rolling_mean": "Rolling mean",
-    "index_to_100": "Index to 100",
-}
-
 
 def _series_options() -> list[dict[str, str]]:
     return [
@@ -59,6 +50,78 @@ def _key_series_panel():
     )
 
 
+def _country_panel():
+    """One indicator across countries, for the sources whose ids carry a country."""
+    capable = country_sources()
+    indicators = [
+        {
+            "label": f"{source.selector_label or source.display_name} · {entry.group} · {entry.label}",
+            "value": option_value(source.key, entry.series_id),
+        }
+        for source in capable
+        if source.country_series
+        for entry in source.country_series.indicators
+    ]
+    countries = {
+        code: name
+        for source in capable
+        if source.country_series
+        for code, name in source.country_series.countries
+    }
+    # rolling_mean needs a window this panel has no box for.
+    transforms = [name for name in TRANSFORMS if name != "rolling_mean"]
+    return html.Div(
+        className="newsroom-panel",
+        children=[
+            html.H3("Compare countries", className="newsroom-panel-title"),
+            html.Div(coverage_statement(), className="newsroom-panel-subtitle"),
+            html.Label("Indicator", className="newsroom-label"),
+            dcc.Dropdown(
+                id="trends-country-indicator",
+                options=indicators,
+                value=indicators[0]["value"] if indicators else None,
+                clearable=False,
+                disabled=not indicators,
+                className="textColor field-lg",
+            ),
+            html.Label(f"Countries (up to {MAX_COUNTRIES})", className="newsroom-label"),
+            dcc.Dropdown(
+                id="trends-country-codes",
+                options=[{"label": f"{name} ({code})", "value": code} for code, name in countries.items()],
+                value=[],
+                multi=True,
+                disabled=not indicators,
+                className="textColor field-lg",
+                placeholder="Pick two or more countries",
+            ),
+            html.Label("Transform", className="newsroom-label"),
+            dcc.Dropdown(
+                id="trends-country-transform",
+                options=[{"label": TRANSFORM_LABELS[name], "value": name} for name in transforms],
+                value="level",
+                clearable=False,
+                searchable=False,
+                className="textColor field-sm",
+            ),
+            html.Div(
+                html.Button("Compare countries", id="trends-country-load", n_clicks=0,
+                            className="newsroom-btn", disabled=not indicators),
+                className="newsroom-button-row",
+            ),
+            dcc.Loading(
+                [
+                    html.Div(id="trends-country-errors", className="newsroom-status",
+                             style={"color": "var(--negative)"}),
+                    html.Div(id="trends-country-notes", className="newsroom-status",
+                             style={"color": "var(--warning)"}),
+                    dcc.Graph(id="trends-country-chart", figure=build_trend_figure()),
+                    html.Div(id="trends-country-series-list"),
+                ]
+            ),
+        ],
+    )
+
+
 def build_trends_layout():
     return html.Div(
         className="newsroom-page",
@@ -90,7 +153,7 @@ def build_trends_layout():
                     html.Label("Transform", className="newsroom-label"),
                     dcc.Dropdown(
                         id="trends-transform",
-                        options=[{"label": _TRANSFORM_LABELS[name], "value": name} for name in TRANSFORMS],
+                        options=[{"label": TRANSFORM_LABELS[name], "value": name} for name in TRANSFORMS],
                         value="level",
                         clearable=False,
                         searchable=False,
@@ -120,7 +183,20 @@ def build_trends_layout():
                             html.Div(id="trends-series-list"),
                         ]
                     ),
+                    dcc.Store(id="trends-handoff-items", data=[]),
+                    html.Div(
+                        html.Button("Add latest values to research brief", id="trends-handoff",
+                                    n_clicks=0, disabled=True, className="newsroom-btn"),
+                        className="newsroom-button-row",
+                    ),
+                    html.Div(
+                        "Adds the last point of each charted series, as transformed, to the "
+                        "Newsroom research brief. No AI is called.",
+                        className="newsroom-help-text",
+                    ),
+                    html.Div(id="trends-handoff-status", className="newsroom-status"),
                 ],
             ),
+            _country_panel(),
         ],
     )

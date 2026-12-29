@@ -66,6 +66,21 @@ class ChartableSeries:
 
 
 @dataclass(frozen=True)
+class CountrySeries:
+    """How a source names one indicator for one country (bd ReEquity-liz.12.3).
+
+    Only a source whose series id really is an (indicator, country) pair has
+    one. ``series_id`` builds that id, so the spelling stays with the fetcher
+    that parses it. ``indicators`` and ``countries`` are curated choices for
+    the comparison screen, not the source's whole catalogue.
+    """
+
+    series_id: Callable[[str, str], str]  # (country code, indicator) -> series id
+    indicators: tuple[ChartableSeries, ...]
+    countries: tuple[tuple[str, str], ...]  # (code, name)
+
+
+@dataclass(frozen=True)
 class FeedSpec:
     """One RSS/Atom feed published by a source.
 
@@ -159,6 +174,8 @@ class SourceDescriptor:
     fetch: EvidenceFetcher | None = None
     fetch_series: SeriesFetcher | None = None
     series_catalog: tuple[ChartableSeries, ...] = field(default_factory=tuple)
+    # Set only where one indicator can be fetched per country; None elsewhere.
+    country_series: CountrySeries | None = None
     feeds: tuple[FeedSpec, ...] = field(default_factory=tuple)
     health_check: HealthCheck | None = None
     aliases: tuple[str, ...] = field(default_factory=tuple)

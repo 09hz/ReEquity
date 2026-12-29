@@ -82,6 +82,16 @@ def clear_worldbank_cache() -> None:
     _CACHE.clear()
 
 
+def worldbank_series_id(country: str, indicator: str) -> str:
+    """The combined ``COUNTRY/INDICATOR`` id that ``fetch_worldbank_series`` returns.
+
+    The one place that spells it, so a comparison across countries asks for
+    exactly the id the fetcher stamps on its result.
+    """
+    resolved_country, resolved_indicator = _split(indicator, country)
+    return f"{resolved_country}/{resolved_indicator}"
+
+
 def fetch_worldbank_series(
     series_id: str,
     *,
@@ -113,7 +123,7 @@ def fetch_worldbank_series(
 
     return EconomicSeries(
         source="World Bank",
-        series_id=f"{resolved_country}/{indicator}",
+        series_id=worldbank_series_id(resolved_country, indicator),
         title=metadata.get("title", ""),
         units=metadata.get("units", ""),
         seasonal_adjustment="",
