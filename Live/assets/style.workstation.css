@@ -186,7 +186,18 @@ input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent
 .dash-input-element { background: var(--surface-input) !important; color: var(--control-ink) !important; }
 .dash-input-element:invalid { color: var(--negative) !important; }
 .dash-input-stepper { border-color: var(--line) !important; color: var(--control-ink) !important; }
-label, .control-label, .input-label, .analytics-label, .paper-control-label, .autolab-label, .newsroom-label, .strategy-ai-label, .research-analyst-label { display: block; margin: 0 0 5px; color: var(--muted-strong); font-size: var(--fs-sm); font-weight: 650; letter-spacing: .065em; text-transform: uppercase; }
+label:where(:not(.dash-options-list-option)), .control-label, .input-label, .analytics-label, .paper-control-label, .autolab-label, .newsroom-label, .strategy-ai-label, .research-analyst-label { display: block; margin: 0 0 5px; color: var(--muted-strong); font-size: var(--fs-sm); font-weight: 650; letter-spacing: .065em; text-transform: uppercase; }
+/* Dash 4.5 renders every option - Checklist, RadioItems AND the open
+   dropdown menu - as label.dash-options-list-option > span(input) +
+   span.<labelClassName>. Being a <label>, it matched the field-label rule
+   above: upper-cased, letter-spaced, weight 650, 35px per one-line option
+   (measured in the open #trends-transform menu and the Newsroom sources).
+   :where() keeps that rule's specificity at plain `label`. And labelClassName
+   lands on the TEXT span, so the gap the WIP put there never reached the
+   checkbox ("[x]FRED"). On the dark panels the option needs our ink colour,
+   not Dash's dark-on-white default (bd ReEquity-3d0.9). */
+.dash-checklist .dash-options-list-option, .dash-radioitems .dash-options-list-option { display: flex; align-items: center; gap: var(--s2); min-height: 24px; margin: 0; padding: 2px 0; background: transparent; color: var(--ink); font-size: var(--fs-sm); font-weight: 600; letter-spacing: .01em; line-height: 1.3; text-transform: none; cursor: pointer; }
+.dash-options-list-option.dash-radioitems-inline, .dash-options-list-option.dash-checklist-inline { display: inline-flex; margin-right: var(--s4); }
 
 /* Dash dropdowns — intentionally black text on white */
 .Select-control, .Select-menu-outer, .VirtualizedSelectOption, .VirtualizedSelectFocusedOption, .dash-dropdown .Select-control, .autolab-dropdown .Select-control, .data-library-dropdown .Select-control { min-height: calc(var(--control-h) - 2px) !important; border-radius: var(--radius-sm) !important; background: var(--surface-input) !important; color: var(--black) !important; border-color: var(--line-strong) !important; }
@@ -559,9 +570,16 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
 /* A checklist option is a source NAME, not a field label: the shared label
    rule was upper-casing and letter-spacing it, which also turned "OpenAlex"
    into "OPENALEX" and "World Bank" into "WORLD BANK". */
-.newsroom-check-label { display: flex; align-items: flex-start; gap: 7px; min-height: 24px; }
 .newsroom-check-label, .newsroom-result-label { margin: 0; font-size: var(--fs-sm); font-weight: 600; letter-spacing: .01em; line-height: 1.3; text-transform: none; }
 .newsroom-check-input { flex: 0 0 auto; margin: 0; }
+/* The option rule for every Dash 4.5 Checklist / RadioItems is with the
+   shared label rule above; result lists hold multi-line items. */
+.newsroom-result-checklist .dash-options-list-option { align-items: flex-start; }
+.newsroom-result-checklist .dash-options-list-option + .dash-options-list-option { margin-top: var(--s2); }
+/* Empty until a fetch or a recommendation run fills them: an empty bordered
+   box with padding rendered as a 26px bar with nothing in it. */
+.newsroom-result-checklist:empty, .newsroom-results-list:empty, .newsroom-recommendation-panel .newsroom-brief-preview:empty { display: none; }
+.newsroom-recommendation-panel { margin-top: var(--s3); padding: var(--s3); }
 .newsroom-result-selectable { color: var(--ink); cursor: pointer; }
 .newsroom-check-label, .newsroom-result-label { color: var(--ink); }
 .newsroom-result-selectable:hover { border-color: var(--line-strong); }
@@ -663,6 +681,11 @@ label, .control-label, .input-label, .analytics-label, .paper-control-label, .au
   .chart-card { min-height: 410px; padding: var(--s1); }
   .chart-graph, .js-plotly-plot, .plot-container, .svg-container { min-height: 390px; }
   .paper-table-grid { grid-template-columns: 1fr; }
+  /* The run table scrolls sideways here anyway. At its 980px floor the
+     wrapping columns were squeezed to 58-95px and rows averaged 206px
+     (8462px of table in a 630px box); at the width it has on a 1440 screen
+     rows average 74px. */
+  .experiments-run-table .experiments-table { min-width: 1390px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 

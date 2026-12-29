@@ -113,6 +113,15 @@ def test_run_table_wraps_long_cells_and_keeps_short_ones_on_a_line(rules) -> Non
     )
     fixed = declarations(rules, ".experiments-run-table td.experiments-cell-fixed")
     assert fixed.get("white-space") == "nowrap"
+    narrow = [
+        decls.get("min-width")
+        for media, selectors, decls in rules
+        if "760px" in media and ".experiments-run-table .experiments-table" in selectors
+    ]
+    assert narrow and narrow[-1] != "var(--table-wide-min)", (
+        "at 760px the run table scrolls sideways anyway; at its 980px floor the "
+        "wrapping columns were squeezed to 58px and rows averaged 206px"
+    )
     fields = declarations(rules, ".experiments-field-table td")
     assert fields.get("white-space") == "normal", (
         "the run detail's field table measured 1177px in a 1152px panel at 1200"

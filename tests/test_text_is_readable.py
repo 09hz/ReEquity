@@ -64,7 +64,7 @@ def test_only_pills_and_badges_go_below_12px(rules) -> None:
 def test_labels_table_headers_and_status_lines_are_readable(rules) -> None:
     tokens = root_tokens(rules)
     for selector in (
-        "label",
+        "label:where(:not(.dash-options-list-option))",
         ".autolab-label",
         ".newsroom-label",
         ".experiments-table th",
