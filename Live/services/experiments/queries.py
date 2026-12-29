@@ -33,12 +33,14 @@ __all__ = [
     "MISSING_TABLE",
     "RUN_KINDS",
     "ExperimentsPayload",
+    "count_run_symbols",
     "find_repo_root",
     "list_runs",
     "load_experiments",
     "load_run_detail",
     "parse_run_key",
     "run_key",
+    "symbols_of",
 ]
 
 
@@ -196,15 +198,30 @@ def _summary(spec: RunKind, row: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+def symbols_of(spec: RunKind, value: Any) -> list[str]:
+    """The symbols one run row records in ``spec.symbol_column``.
+
+    ONE reading of a run's symbol cell, shared by the master list and the
+    Symbols tile (bd ReEquity-3x0): a plain column holds one symbol, universe
+    runs hold a JSON list. A value that is not valid JSON is kept as written.
+    """
+    if not spec.symbol_column or value is None:
+        return []
+    items: Any = [value]
+    if spec.symbol_column == "symbols_json" and isinstance(value, str):
+        try:
+            items = json.loads(value) or []
+        except (ValueError, TypeError):
+            items = [value]
+        if not isinstance(items, list):
+            items = [items]
+    return [text for text in (str(item).strip() for item in items if item is not None) if text]
+
+
 def _master_row(kind: str, spec: RunKind, row: dict[str, Any]) -> dict[str, Any]:
     row_id = row.get(spec.id_column)
     experiment_id = row_id if kind == "experiment" else row.get("experiment_id")
-    symbol = row.get(spec.symbol_column) if spec.symbol_column else ""
-    if spec.symbol_column == "symbols_json" and isinstance(symbol, str):
-        try:
-            symbol = ",".join(str(item) for item in json.loads(symbol) or [])
-        except (ValueError, TypeError):
-            pass
+    symbol = ",".join(symbols_of(spec, row.get(spec.symbol_column) if spec.symbol_column else None))
     strategy = next((row.get(c) for c in spec.strategy_columns if row.get(c)), "")
     module = row.get("module") if kind == "experiment" else row.get("run_module")
     return {
@@ -493,6 +510,8 @@ class ExperimentsPayload:
     status_options: list[str]
     errors: list[str]
     message: str
+    #: Distinct symbols referenced by the runs (``count_run_symbols``).
+    run_symbol_count: int = MISSING_TABLE
 
     def to_dict(self) -> dict[str, Any]:
         from dataclasses import asdict
@@ -528,6 +547,37 @@ def _quant_counts(repo_root: Path) -> tuple[dict[str, int], list[str]]:
             if error:
                 errors.append(error)
     return counts, errors
+
+
+def count_run_symbols(conn: sqlite3.Connection) -> int:
+    """Distinct symbols the runs reference, across every run kind.
+
+    The Symbols tile (bd ReEquity-3x0). It used to show the ``symbols``
+    table's row count, but nothing on the run path fills that table: runs
+    record their symbols in their own rows, read through ``symbols_of``.
+    MISSING_TABLE when no run table with a symbol column exists, so a fresh
+    install reads "not created" rather than a reassuring 0.
+    """
+    tables = _tables(conn)
+    found: set[str] = set()
+    any_table = False
+    for spec in RUN_KINDS.values():
+        if not spec.symbol_column or spec.table not in tables:
+            continue
+        if spec.symbol_column not in _columns(conn, spec.table):
+            continue
+        any_table = True
+        for (value,) in conn.execute(
+            f"SELECT DISTINCT {spec.symbol_column} FROM {spec.table} "
+            f"WHERE {spec.symbol_column} IS NOT NULL AND {spec.symbol_column} != ''"
+        ):
+            found.update(symbols_of(spec, value))
+    return len(found) if any_table else MISSING_TABLE
+
+
+def _run_symbol_count(repo_root: Path) -> int:
+    with _connect(repo_root) as db:
+        return count_run_symbols(db.conn)
 
 
 def _catalog_counts(repo_root: Path) -> dict[str, int]:
@@ -616,6 +666,11 @@ def load_experiments(
     except Exception as exc:
         catalog_counts = {}
         errors.append(f"data catalog: {type(exc).__name__}: {exc}")
+    try:
+        run_symbol_count = _run_symbol_count(root)
+    except Exception as exc:
+        run_symbol_count = MISSING_TABLE
+        errors.append(f"run symbols: {type(exc).__name__}: {exc}")
     status_text = "PASS" if not errors else "WARN"
     return ExperimentsPayload(
         status_text,
@@ -627,4 +682,5 @@ def load_experiments(
         listed["status_options"],
         errors[:25],
         "Experiments loaded." if status_text == "PASS" else "Loaded with warnings.",
+        run_symbol_count,
     )
