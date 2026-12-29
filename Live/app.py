@@ -72,6 +72,7 @@ from ui.navigation import (
 )
 from services.experiments.ui import build_experiments_layout
 from services.jobs.leave_guard import build_leave_guard_layout
+from services.setup_keys import build_setup_keys_layout
 from ui.chart_theme import install_chart_theme
 from ui.index_page import INDEX_STRING
 
@@ -234,6 +235,10 @@ app.layout = html.Div(
         # Asks before the tab closes, only while a background job is running
         # (bd ReEquity-guc).
         build_leave_guard_layout(),
+
+        # First-run "Connect your data sources" dialog, also opened from
+        # Settings (bd ReEquity-bhp).
+        build_setup_keys_layout(),
 
         # The research brief lives here, not in the Newsroom tab: other screens
         # add to it, and a session Store inside an unmounted tab discards what
@@ -426,6 +431,11 @@ with STARTUP_HEALTH.guard("LEAVE GUARD"):
     from services.jobs.leave_guard import register_leave_guard_callbacks
 
     register_leave_guard_callbacks(app)
+
+with STARTUP_HEALTH.guard("SETUP KEYS"):
+    from services.setup_keys import register_setup_keys_callbacks
+
+    register_setup_keys_callbacks(app)
 
 # Registered last so its own outcome is in the report it renders. It renders
 # at request time, so it shows every guard above (bd ReEquity-ffe).

@@ -53,6 +53,10 @@ SAFETY_ENV = {
     "ALGOTRADER_ARTIFACT_DB_INGEST": "0",
     # Keep IBKR autostart off: Live/app.py only skips rt.start() for non-ibkr.
     "MARKET_DATA_PROVIDER": "csv",
+    # The first-run setup dialog (bd ReEquity-bhp) covers the page until setup
+    # is saved or skipped. Booted apps start "skipped" so it does not sit over
+    # the screens other tests drive; tests of the dialog set this themselves.
+    "REEQUITY_SETUP_STATUS": "skipped",
 }
 for _name, _value in SAFETY_ENV.items():
     os.environ.setdefault(_name, _value)
