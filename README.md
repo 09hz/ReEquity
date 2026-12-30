@@ -95,7 +95,7 @@ The Newsroom offers **ten selectable sources**. The checklist is defined in
 | Source | id | Provides | API key |
 | --- | --- | --- | --- |
 | FRED (St. Louis Fed) | `fred` | Macro time series — CPI, core CPI, PCE, fed funds, unemployment, payrolls, real GDP — as direct series cards plus a series search. Live series values are fetched by `fred_newsroom_adapter.py` / `fred_connector.py`. | `FRED_API_KEY` required for live values; without it only curated official series links are returned. |
-| SEC EDGAR | `sec` | Company filing search, and live XBRL company facts fetched via `sec_newsroom_adapter.py` / `sec_companyfacts_parser.py`. | None. All outbound research requests already declare `ReEquity/1.0 (+<project URL>)`; override with `REEQUITY_USER_AGENT` if you want your own contact. |
+| SEC EDGAR | `sec` | Company filing search, and live XBRL company facts fetched via `sec_newsroom_adapter.py` / `sec_companyfacts_parser.py`. | No key, but a **contact email is required**: SEC answers HTTP 403 without one. Set it in Settings > Setup (it is saved as `REEQUITY_USER_AGENT`); SEC then receives `ReEquity <your address>`. With none set, SEC lookups stop with that instruction instead of being sent. |
 | BLS | `bls` | CPI, core CPI, PPI, unemployment and nonfarm payroll series fetched live from the BLS v2 timeseries API by `bls_newsroom_adapter.py`, plus CPI/CPS topic pages and site search. | Optional `BLS_API_KEY` (the public API works without one). |
 | BEA | `bea` | GDP, PCE price index, personal consumption and corporate profits — topic pages and site search; NIPA tables are fetched by `series/bea_series.py`. | `BEA_API_KEY` needed for live API retrieval; link building works without it. |
 | Federal Reserve | `fed` | Board search, plus specific FOMC calendar, H.15 rates and G.17 industrial production pages. | None. |
@@ -305,7 +305,7 @@ Read at startup; restart the app after changing anything.
 | `BLS_API_KEY` | Optional BLS API registration key. |
 | `BEA_API_KEY` | Enables live BEA API retrieval. |
 | `REEQUITY_NEWS_FEEDS` | JSON list that changes or adds news feeds; see [Research sources](#research-sources). |
-| `REEQUITY_USER_AGENT` | Overrides the User-Agent sent to every external research source (SEC, BLS, FRED, RSS). Defaults to `ReEquity/1.0 (+https://github.com/09hz/ReEquity)`; defined once in `Live/services/research/http_identity.py`. |
+| `REEQUITY_USER_AGENT` | The contact for outbound research requests, written by Settings > Setup. BLS, FRED and RSS get the URL-only `ReEquity/1.0 (+https://github.com/09hz/ReEquity)` unless this is set; sec.gov always gets the contact form `ReEquity <address>` built from it, and no SEC request is sent when it holds no address. Defined once in `Live/services/research/http_identity.py`. |
 | `SEC_USER_AGENT` | Legacy alias for `REEQUITY_USER_AGENT`, still honoured. Prefer the new name. |
 | `ALGOTRADER_DB_BACKEND`, `ALGOTRADER_SQLITE_DB_PATH`, `ALGOTRADER_DATABASE_URL`, `ALGOTRADER_DB_*` | Database selection and connection. |
 | `AI_FEATURES_ENABLED`, `AI_ADVISORY_ONLY`, `AI_ALLOW_ORDER_PLACEMENT`, `AI_ALLOW_BROKER_ACCESS`, `AI_ALLOW_EXTERNAL_TOOLS`, `AI_REQUIRE_HUMAN_CONFIRMATION` | AI safety locks in `Live/services/safety/ai_policy.py`. Defaults: AI off, advisory-only on, order placement off, broker access off, external tools off, human confirmation required. |

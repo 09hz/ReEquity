@@ -88,6 +88,16 @@ def _check_all(monkeypatch, respond):
     return [health.check_source_health(source) for source in CHECKED]
 
 
+@pytest.fixture(autouse=True)
+def _sec_contact_is_configured(sec_contact_configured):
+    """These fakes answer sec.gov, and SEC requests need a contact email.
+
+    bd ReEquity-6ib: without one the app refuses to send the request at all,
+    so the module runs as a configured install. The unconfigured case has its
+    own tests in tests/test_sec_requests_carry_a_contact.py.
+    """
+
+
 def test_four_sources_declare_a_check():
     assert len(CHECKED) == 4
 
@@ -187,7 +197,9 @@ def test_every_probe_declares_who_is_asking_and_skips_the_cache(monkeypatch):
 
     assert len(calls) == 10
     for call in calls:
-        assert call["headers"]["User-Agent"].startswith("ReEquity/")
+        # "ReEquity/1.0 (+url)" for every source but SEC, which refuses that
+        # and gets SEC's own form, "ReEquity you@example.org" (bd ReEquity-6ib).
+        assert call["headers"]["User-Agent"].startswith("ReEquity")
         assert "If-None-Match" not in call["headers"]
 
 

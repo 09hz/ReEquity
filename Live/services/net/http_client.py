@@ -216,7 +216,11 @@ class HttpClient:
         """
         # Imported here: services.research's package init imports modules that
         # import this one.
-        from services.research.http_identity import research_user_agent
+        from services.research.http_identity import (
+            is_sec_url,
+            research_user_agent,
+            sec_user_agent,
+        )
 
         method = method.upper()
         if params:
@@ -225,7 +229,16 @@ class HttpClient:
             except requests.RequestException as exc:
                 raise _network_error(url, exc, attempt=0) from None
         sent = CaseInsensitiveDict(headers or {})
-        sent.setdefault("User-Agent", research_user_agent())
+        generic_agent = research_user_agent()
+        if is_sec_url(url) and sent.get("User-Agent", generic_agent) == generic_agent:
+            # SEC refuses the generic identity with HTTP 403 (bd ReEquity-6ib),
+            # so every sec.gov request leaves here with the contact form --
+            # including the ones whose caller only asked for research_headers()
+            # (the SEC press feed, the source-health probe). A caller that set
+            # its own, different User-Agent is left alone: that is an override.
+            sent["User-Agent"] = sec_user_agent()
+        else:
+            sent.setdefault("User-Agent", generic_agent)
         if not timeout or timeout <= 0:
             timeout = DEFAULT_TIMEOUT_SECONDS
 

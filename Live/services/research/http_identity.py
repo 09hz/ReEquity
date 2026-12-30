@@ -19,6 +19,12 @@ which is why the owner chose a project URL over an email. The format is the
 conventional bot form, ``Name/Version (+URL)``, so it parses the way operators'
 log tooling expects.
 
+SEC is the one exception, and not by preference: it answers HTTP 403 to that
+identity (bd ReEquity-6ib). Requests to sec.gov carry a contact email instead,
+built by :func:`sec_user_agent` from the address the setup panel saves. That
+builder lives here too, so there is still exactly one place a User-Agent is
+assembled.
+
 Read the environment at CALL time, never at import
 --------------------------------------------------
 ``sec_newsroom_adapter`` previously built its header dict at module import, so
@@ -28,6 +34,8 @@ placeholder was sent anyway. Everything here is a function for that reason.
 from __future__ import annotations
 
 import os
+import re
+from urllib.parse import urlsplit
 
 #: Where a source operator can find out what this traffic is. Contactable
 #: without publishing a personal address.
@@ -47,12 +55,11 @@ _ENV_VARS = ("REEQUITY_USER_AGENT", "SEC_USER_AGENT")
 
 
 def research_user_agent() -> str:
-    """The User-Agent to send to any external research data source."""
-    for name in _ENV_VARS:
-        value = os.getenv(name, "").strip()
-        if value:
-            return value
-    return DEFAULT_USER_AGENT
+    """The User-Agent to send to any external research data source but SEC.
+
+    SEC refuses this identity; see :func:`sec_user_agent`.
+    """
+    return configured_identity() or DEFAULT_USER_AGENT
 
 
 def research_headers(accept: str = "application/json", **extra: str) -> dict[str, str]:
@@ -65,3 +72,105 @@ def research_headers(accept: str = "application/json", **extra: str) -> dict[str
     headers = {"User-Agent": research_user_agent(), "Accept": accept}
     headers.update(extra)
     return headers
+
+
+# --------------------------------------------------------------------------
+# SEC EDGAR (bd ReEquity-6ib)
+# --------------------------------------------------------------------------
+# SEC answered HTTP 403 to the URL-only identity above: its fair-access policy
+# asks automated clients for a declared contact ADDRESS, in the form
+# ``Sample Company Name AdminContact@example.com``, and it enforces that. The
+# URL stays the right answer for every other source (owner decision,
+# bd ReEquity-c9v), so SEC gets its own builder here rather than a second
+# default -- this module is still the only place a User-Agent is assembled
+# (AGENTS.md rule 6).
+#
+# The contact comes from the SEC contact field of the setup panel
+# (bd ReEquity-bhp), which writes REEQUITY_USER_AGENT. With nothing configured
+# the callers raise SecContactMissing instead of sending a request SEC will
+# refuse: a clear instruction beats an opaque 403.
+
+#: The name half of SEC's ``Name email@domain`` form.
+SEC_PRODUCT_NAME = "ReEquity"
+
+#: Shown to the user, so it names the screen that fixes it.
+SEC_CONTACT_MISSING_MESSAGE = (
+    "SEC EDGAR needs a contact email: set it in Settings > Setup"
+)
+
+#: ``sec.gov`` and every subdomain of it (www., data.).
+SEC_HOST_SUFFIX = "sec.gov"
+
+_EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+#: Characters that mark the conventional bot form ``Name/Version (+URL)``. A
+#: configured value without them is already SEC's plain contact form.
+_BOT_FORM_CHARACTERS = "/()"
+
+
+class SecContactMissing(RuntimeError):
+    """No contact email is configured, so no SEC request may be sent.
+
+    Raised in place of the request itself. Every SEC caller already degrades on
+    an exception (the Symbol Explorer falls back to its catalog, the newsroom
+    writes an evidence card), so the message is what the user reads.
+    """
+
+
+def configured_identity() -> str:
+    """The identity string the user configured, or ``""`` when there is none."""
+    for name in _ENV_VARS:
+        value = os.getenv(name, "").strip()
+        if value:
+            return value
+    return ""
+
+
+def sec_contact_email() -> str:
+    """The contact address inside the configured identity, or ``""``.
+
+    The setup panel stores either a bare address or a whole User-Agent, so the
+    address is read out of whatever shape is there rather than assumed.
+    """
+    match = _EMAIL_PATTERN.search(configured_identity())
+    return match.group(0) if match else ""
+
+
+def sec_user_agent() -> str:
+    """The User-Agent for sec.gov: ``"ReEquity you@example.org"``.
+
+    A configured identity that is already SEC's plain ``Name email@domain``
+    form is sent verbatim -- an explicit override wins. The bot form the rest
+    of the app uses is rebuilt into the form SEC accepts.
+
+    :raises SecContactMissing: when no contact email is configured.
+    """
+    email = sec_contact_email()
+    if not email:
+        raise SecContactMissing(SEC_CONTACT_MISSING_MESSAGE)
+    configured = configured_identity()
+    if configured != email and not any(c in configured for c in _BOT_FORM_CHARACTERS):
+        return configured
+    return f"{SEC_PRODUCT_NAME} {email}"
+
+
+def sec_headers(accept: str = "application/json", **extra: str) -> dict[str, str]:
+    """Outbound headers for a request to sec.gov.
+
+    Raises before anything is sent when no contact is configured, so the caller
+    reports a reason instead of a 403.
+    """
+    headers = {
+        "User-Agent": sec_user_agent(),
+        "Accept": accept,
+        "Accept-Encoding": "gzip, deflate",
+    }
+    headers.update(extra)
+    return headers
+
+
+def is_sec_url(url: str) -> bool:
+    """True for sec.gov and its subdomains, so the client can enforce the above."""
+    host = urlsplit(str(url or "")).hostname or ""
+    host = host.lower()
+    return host == SEC_HOST_SUFFIX or host.endswith(f".{SEC_HOST_SUFFIX}")
