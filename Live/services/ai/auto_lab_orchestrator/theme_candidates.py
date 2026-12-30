@@ -15,6 +15,7 @@ from hashlib import sha256
 from typing import Any
 
 from .models import StrategyCandidate
+from .symbols import normalize_symbols
 
 #: Seed for the parameter variants. Kept at the value the Research Loop used so
 #: a Theme run explores the same parameter sets (it is a hash input, not a
@@ -102,18 +103,6 @@ def _variant_parameters(
     params["variant"] = index
     params["simulation_only"] = True
     return params
-
-
-def normalize_symbols(symbols: Any) -> list[str]:
-    """Upper-cased, de-duplicated symbols in their given order."""
-    if isinstance(symbols, str):
-        symbols = symbols.replace(";", ",").split(",")
-    out: list[str] = []
-    for symbol in symbols or []:
-        cleaned = str(symbol or "").strip().upper()
-        if cleaned and cleaned not in out:
-            out.append(cleaned)
-    return out
 
 
 def theme_token(theme: str) -> str:
