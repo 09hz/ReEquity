@@ -43,7 +43,7 @@ for two of them. None of the four is simply deletable.
 
 | Module | Lines | `__main__` | Verdict |
 | --- | --- | --- | --- |
-| `auto_lab_orchestrator/execution_quality_from_run.py` | 97 | yes | **TOOL** — hand-invoked CLI. Keep; it is undocumented, which is why it looked dead. |
+| ~~`auto_lab_orchestrator/execution_quality_from_run.py`~~ | 97 | yes | **DELETED** (bd ReEquity-0ih.5, 2026-12-29). Read as TOOL here — a hand-invoked CLI over the newest run directory — and the owner's later call was that nobody invokes it: the Auto Lab reaches `execution_quality` directly. `strategy_trace_from_run.py` went with it, for the same reason. |
 | `data_catalog/ingest_to_database.py` | 33 | yes | **TOOL** — thin CLI over `database_ingestion.ingest_catalog_to_database`. Keep. |
 | `ai/research_aware_advisor.py` | 98 | no | **ORPHANED** — a real feature (`AIAdvisorService` + `ResearchContextBuilder`). Needs an owner decision: wire or delete. |
 | `research/research_analyst_gap_fill.py` | 178 | no | **ORPHANED** — fills research gaps over the network, imports `research_analyst_scope`. Needs an owner decision. |
@@ -83,7 +83,7 @@ the runtime coverage walk before any verdict:
 - `services.ai.auto_lab_orchestrator.bootstrap_bars_and_run`
 - `services.ai.auto_lab_orchestrator.data_adapters`
 - `services.ai.auto_lab_orchestrator.execution_quality`
-- `services.ai.auto_lab_orchestrator.execution_quality_from_run`
+- ~~`services.ai.auto_lab_orchestrator.execution_quality_from_run`~~ DELETED (bd ReEquity-0ih.5, 2026-12-29): a CLI wrapper nobody invoked.
 - `services.ai.auto_lab_orchestrator.generation_control`
 - `services.ai.auto_lab_orchestrator.mutation_reporter`
 - `services.ai.auto_lab_orchestrator.mutator`
@@ -96,7 +96,7 @@ the runtime coverage walk before any verdict:
 - `services.ai.auto_lab_orchestrator.seed_library`
 - `services.ai.auto_lab_orchestrator.sizing`
 - `services.ai.auto_lab_orchestrator.strategy_trace`
-- `services.ai.auto_lab_orchestrator.strategy_trace_from_run`
+- ~~`services.ai.auto_lab_orchestrator.strategy_trace_from_run`~~ DELETED (bd ReEquity-0ih.5, 2026-12-29): a CLI wrapper nobody invoked.
 - `services.ai.auto_lab_orchestrator.templates`
 - `services.ai.auto_lab_orchestrator.universe_reporter`
 - `services.ai.auto_lab_orchestrator.universe_runner`

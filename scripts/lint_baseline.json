@@ -1,7 +1,7 @@
 {
  "_totals": {
   "ruff": 115,
-  "ruff-format": 262,
+  "ruff-format": 260,
   "mypy": 185
  },
  "ruff": {
@@ -292,9 +292,6 @@
   "Live/services/ai/auto_lab_orchestrator/execution_quality.py": {
    "unformatted": 1
   },
-  "Live/services/ai/auto_lab_orchestrator/execution_quality_from_run.py": {
-   "unformatted": 1
-  },
   "Live/services/ai/auto_lab_orchestrator/generation_control.py": {
    "unformatted": 1
   },
@@ -335,9 +332,6 @@
    "unformatted": 1
   },
   "Live/services/ai/auto_lab_orchestrator/strategy_trace.py": {
-   "unformatted": 1
-  },
-  "Live/services/ai/auto_lab_orchestrator/strategy_trace_from_run.py": {
    "unformatted": 1
   },
   "Live/services/ai/auto_lab_orchestrator/symbol_discovery.py": {
