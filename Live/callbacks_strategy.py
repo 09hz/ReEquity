@@ -20,6 +20,8 @@ from dash import Input, Output, State, html, dcc, no_update, ctx
 from config import DEFAULT_SYMBOL
 
 from callbacks_common import CallbackContext
+from ui.chart_theme import REFERENCE_LINE, SIGNED_LINE
+from ui.figures import accounting, figure_class, plain, signed
 
 try:
     from core.StrategyFunctionRegistry import get_function_reference_markdown
@@ -191,11 +193,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
         elif open_qty < 0:
             position_side = "Short"
 
-        pnl_class = (
-            "analytics-value analytics-positive"
-            if realized_pnl >= 0
-            else "analytics-value analytics-negative"
-        )
+        pnl_class = figure_class(realized_pnl, extra="analytics-value")
 
         cards = html.Div(
             className="analytics-card-grid",
@@ -221,7 +219,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                     className="analytics-card",
                     children=[
                         html.Div("Realized PnL", className="analytics-label"),
-                        html.Div(f"${realized_pnl:,.2f}", className=pnl_class),
+                        html.Div(signed(realized_pnl, prefix="$"), className=pnl_class),
                     ],
                 ),
                 html.Div(
@@ -286,7 +284,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
             df["cumulative_pnl"] = df["realized_pnl"].cumsum()
 
             final_pnl = float(df["cumulative_pnl"].iloc[-1])
-            line_color = "#34d399" if final_pnl >= 0 else "#ff6b6b"
+            line_color = SIGNED_LINE[final_pnl >= 0]
 
             fig.add_trace(
                 go.Scatter(
@@ -308,7 +306,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                 y=0,
                 line_width=1,
                 line_dash="dot",
-                line_color="rgba(148, 163, 184, 0.7)",
+                line_color=REFERENCE_LINE,
             )
 
             fig.update_layout(
@@ -396,7 +394,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                 df["cumulative_pnl"] = df["equity"] - float(initial_cash)
 
                 final_pnl = float(df["cumulative_pnl"].iloc[-1])
-                line_color = "#34d399" if final_pnl >= 0 else "#ff6b6b"
+                line_color = SIGNED_LINE[final_pnl >= 0]
 
                 fig.add_trace(
                     go.Scatter(
@@ -417,7 +415,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                     y=0,
                     line_width=1,
                     line_dash="dot",
-                    line_color="rgba(148, 163, 184, 0.7)",
+                    line_color=REFERENCE_LINE,
                 )
 
                 fig.update_layout(
@@ -471,11 +469,8 @@ def register_strategy_callbacks(app, context: CallbackContext):
         if backtest_result is None:
             return html.Div("No backtest result.", className="paper-empty")
 
-        pnl_class = (
-            "analytics-value analytics-positive"
-            if backtest_result.total_pnl >= 0
-            else "analytics-value analytics-negative"
-        )
+        pnl_class = figure_class(backtest_result.total_pnl, extra="analytics-value")
+        return_class = figure_class(backtest_result.total_return_pct, extra="analytics-value")
 
         cards = html.Div(
             className="analytics-card-grid backtest-card-grid",
@@ -485,8 +480,8 @@ def register_strategy_callbacks(app, context: CallbackContext):
                     children=[
                         html.Div("Final Equity", className="analytics-label"),
                         html.Div(
-                            f"${backtest_result.final_equity:,.2f}",
-                            className="analytics-value",
+                            accounting(backtest_result.final_equity, prefix="$"),
+                            className=figure_class(None, extra="analytics-value"),
                         ),
                     ],
                 ),
@@ -495,7 +490,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                     children=[
                         html.Div("Total PnL", className="analytics-label"),
                         html.Div(
-                            f"${backtest_result.total_pnl:,.2f}",
+                            signed(backtest_result.total_pnl, prefix="$"),
                             className=pnl_class,
                         ),
                     ],
@@ -505,8 +500,8 @@ def register_strategy_callbacks(app, context: CallbackContext):
                     children=[
                         html.Div("Return", className="analytics-label"),
                         html.Div(
-                            f"{backtest_result.total_return_pct:,.2f}%",
-                            className=pnl_class,
+                            signed(backtest_result.total_return_pct, suffix="%"),
+                            className=return_class,
                         ),
                     ],
                 ),
@@ -515,8 +510,13 @@ def register_strategy_callbacks(app, context: CallbackContext):
                     children=[
                         html.Div("Max Drawdown", className="analytics-label"),
                         html.Div(
-                            f"{backtest_result.max_drawdown_pct:,.2f}%",
-                            className="analytics-value analytics-negative",
+                            # Already negative or zero (BackTestEngine
+                            # _max_drawdown_pct), so the sign is the value's
+                            # own and 0.00% is not painted as a loss.
+                            signed(backtest_result.max_drawdown_pct, suffix="%"),
+                            className=figure_class(
+                                backtest_result.max_drawdown_pct, extra="analytics-value"
+                            ),
                         ),
                     ],
                 ),
@@ -526,7 +526,7 @@ def register_strategy_callbacks(app, context: CallbackContext):
                         html.Div("Trades", className="analytics-label"),
                         html.Div(
                             str(backtest_result.trade_count),
-                            className="analytics-value",
+                            className=figure_class(None, extra="analytics-value"),
                         ),
                     ],
                 ),
@@ -535,8 +535,10 @@ def register_strategy_callbacks(app, context: CallbackContext):
                     children=[
                         html.Div("Win Rate", className="analytics-label"),
                         html.Div(
-                            f"{backtest_result.win_rate_pct:,.2f}%",
-                            className="analytics-value",
+                            # A win rate has no direction and cannot be
+                            # negative: no sign, no parentheses.
+                            plain(backtest_result.win_rate_pct, suffix="%"),
+                            className=figure_class(None, extra="analytics-value"),
                         ),
                     ],
                 ),

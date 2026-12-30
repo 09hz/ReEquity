@@ -1,7 +1,7 @@
 {
  "_totals": {
   "ruff": 115,
-  "ruff-format": 262,
+  "ruff-format": 261,
   "mypy": 185
  },
  "ruff": {
@@ -668,9 +668,6 @@
    "unformatted": 1
   },
   "Live/services/research/sources/catalog.py": {
-   "unformatted": 1
-  },
-  "Live/services/research/trends/callbacks.py": {
    "unformatted": 1
   },
   "Live/services/research/trends/explorer.py": {

@@ -6,6 +6,7 @@ from typing import Optional
 import pandas as pd
 import plotly.graph_objects as go
 
+from ui.chart_theme import REFERENCE_LINE, SIGNED_LINE, TOKENS
 
 OHLCV_COLUMNS = ["time", "open", "high", "low", "close", "volume"]
 
@@ -175,10 +176,10 @@ def create_candlestick_figure(
                 low=df["low"],
                 close=df["close"],
                 name=f"{symbol} {timeframe}",
-                increasing_line_color="#22c55e",
-                increasing_fillcolor="#22c55e",
-                decreasing_line_color="#ef4444",
-                decreasing_fillcolor="#ef4444",
+                increasing_line_color=SIGNED_LINE[True],
+                increasing_fillcolor=SIGNED_LINE[True],
+                decreasing_line_color=SIGNED_LINE[False],
+                decreasing_fillcolor=SIGNED_LINE[False],
                 whiskerwidth=0.4,
             )
         )
@@ -191,13 +192,13 @@ def create_candlestick_figure(
             y=float(price_for_line),
             line_width=1.2,
             line_dash="dot",
-            line_color="white",
+            line_color=REFERENCE_LINE,
             opacity=0.95,
             annotation_text=f"{float(price_for_line):,.2f}",
             annotation_position="right",
-            annotation_font=dict(color="white", size=12),
-            annotation_bgcolor="black",
-            annotation_bordercolor="white",
+            annotation_font=dict(color=TOKENS["--ink"], size=12),
+            annotation_bgcolor=TOKENS["--surface-2"],
+            annotation_bordercolor=TOKENS["--line-strong"],
         )
 
     fig.update_layout(

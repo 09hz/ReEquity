@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dash import dcc, html
 
+from ui.figures import FIGURE_CLASS, figure_class, signed
+
 
 def _date_input(component_id: str, label: str, value: str):
     return html.Div(
@@ -194,9 +196,21 @@ def theme_candidate_row(item) -> html.Tr:
             html.Td(item.candidate.family),
             html.Td(render_evaluation_source(metrics.get("evaluation_source"))),
             html.Td(item.status),
-            html.Td("" if item.score is None else str(item.score)),
-            html.Td(str(metrics.get("avg_total_return", ""))),
-            html.Td(str(metrics.get("worst_drawdown", ""))),
+            html.Td(
+                "" if item.score is None else str(item.score),
+                className=FIGURE_CLASS,
+            ),
+            # Return and drawdown carry their sign in the text as well as in
+            # the colour (bd ReEquity-3d0.8); a metric the run never produced
+            # is written "--" rather than becoming a 0.00.
+            html.Td(
+                signed(metrics.get("avg_total_return", "")),
+                className=figure_class(metrics.get("avg_total_return", "")),
+            ),
+            html.Td(
+                signed(metrics.get("worst_drawdown", "")),
+                className=figure_class(metrics.get("worst_drawdown", "")),
+            ),
             html.Td(", ".join(item.rejection_reasons[:3])),
         ]
     )

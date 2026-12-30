@@ -112,9 +112,9 @@ def _country_panel():
             dcc.Loading(
                 [
                     html.Div(id="trends-country-errors", className="newsroom-status",
-                             style={"color": "var(--negative)"}),
+                             style={"color": "var(--negative-text)"}),
                     html.Div(id="trends-country-notes", className="newsroom-status",
-                             style={"color": "var(--warning)"}),
+                             style={"color": "var(--warning-text)"}),
                     dcc.Graph(id="trends-country-chart", figure=build_trend_figure()),
                     html.Div(id="trends-country-series-list"),
                 ]
@@ -177,9 +177,9 @@ def build_trends_layout():
                     dcc.Loading(
                         [
                             html.Div(id="trends-errors", className="newsroom-status",
-                                     style={"color": "var(--negative)"}),
+                                     style={"color": "var(--negative-text)"}),
                             html.Div(id="trends-notes", className="newsroom-status",
-                                     style={"color": "var(--warning)"}),
+                                     style={"color": "var(--warning-text)"}),
                             dcc.Graph(id="trends-chart", figure=build_trend_figure()),
                             html.Div(id="trends-series-list"),
                         ]
