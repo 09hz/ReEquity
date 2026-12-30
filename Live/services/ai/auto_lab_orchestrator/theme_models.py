@@ -24,7 +24,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .models import StrategyCandidate, local_run_timestamp, utc_now_iso
-from .theme_candidates import DEFAULT_THEME_SEED, normalize_symbols
+from .symbols import normalize_symbols
+from .theme_candidates import DEFAULT_THEME_SEED
 
 #: Run status when any symbol has no usable cached bars (bd ReEquity-1nh).
 NO_REAL_BARS_STATUS = "NO_REAL_BARS"

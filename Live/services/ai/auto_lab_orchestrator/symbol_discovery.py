@@ -18,10 +18,13 @@ Without a ``resolver`` this module is pure and offline: catalog only.
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict, replace
-import re
 from typing import TYPE_CHECKING, Any
 
 from services.ai.auto_lab_orchestrator.models import local_now_iso, utc_now_iso
+
+# Auto Lab's one symbol normaliser (bd ReEquity-2e8). Imported, not
+# re-implemented: this module used to carry its own, stricter copy.
+from services.ai.auto_lab_orchestrator.symbols import normalize_symbols
 
 if TYPE_CHECKING:
     from services.research.peers.resolver import PeerResolver
@@ -242,23 +245,6 @@ VALID_RESEARCH_SYMBOLS = {
     "LMT", "RTX", "NOC", "GD", "BA", "CAT", "DE",
     "RIVN", "GM", "F", "NIO", "LCID", "DIS", "WMT", "COST", "HD",
 }
-
-
-def normalize_symbols(value: str | list[str] | None) -> list[str]:
-    if isinstance(value, list):
-        raw_tokens = value
-    else:
-        raw_tokens = re.split(r"[,;\s]+", value or "")
-
-    out: list[str] = []
-    for raw in raw_tokens:
-        symbol = str(raw).strip().upper()
-        if not symbol:
-            continue
-        if not re.match(r"^[A-Z][A-Z0-9.\-]{0,9}$", symbol):
-            continue
-        out.append(symbol)
-    return list(dict.fromkeys(out))
 
 
 def _theme_tokens(theme: str | None) -> list[str]:

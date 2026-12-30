@@ -83,6 +83,15 @@ def run_theme(config: ThemeRunConfig) -> ThemeRunResult:
     live_root = Path(config.live_root).resolve() if config.live_root else default_live_root()
     config.live_root = str(live_root)
     symbols = config.normalized_symbols()
+    if not symbols:
+        # bd ReEquity-2e8: a run with nothing to test fails here, before any
+        # row is written. It used to record whatever the symbols input split
+        # into - the catalog has Theme runs whose only symbol is "]".
+        raise ValueError(
+            "Theme run needs at least one symbol: "
+            f"{config.symbols!r} resolved to no ticker. Enter symbols such as "
+            "AMD,NVDA (letters, digits, dot or dash; 10 characters at most)."
+        )
     run_id = make_theme_run_id()
     errors: list[str] = []
 
