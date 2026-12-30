@@ -34,6 +34,7 @@ must be in place before any Live import. Do not move them into a fixture.
 from __future__ import annotations
 
 import os
+import tempfile
 
 # MUST run before any `Live/` import. pytest imports conftest first, so this is
 # the only reliable place for it.
@@ -57,6 +58,16 @@ SAFETY_ENV = {
     # is saved or skipped. Booted apps start "skipped" so it does not sit over
     # the screens other tests drive; tests of the dialog set this themselves.
     "REEQUITY_SETUP_STATUS": "skipped",
+    # Never load the owner's real .env. Without this, any test that boots the
+    # app (load_app_env) copies the real keys into os.environ for the rest of
+    # the run -- a saved SEC contact then turns every later "sends the default
+    # User-Agent" assertion red, and only in a checkout that has a .env, which
+    # agent worktrees never do. REEQUITY_ENV_FILE names the ONE file to load;
+    # this one does not exist, so nothing is loaded. Tests of the setup form
+    # point it at their own tmp_path file.
+    "REEQUITY_ENV_FILE": os.path.join(
+        tempfile.gettempdir(), f"reequity-test-suite-{os.getpid()}", "absent.env"
+    ),
 }
 for _name, _value in SAFETY_ENV.items():
     os.environ.setdefault(_name, _value)
