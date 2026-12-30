@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any
 import pandas as pd
 from dash import html, no_update
 
+from ui.figures import figure_class, plain, signed
+
 if TYPE_CHECKING:
     from core.BackTestEngine import BackTestEngine
     from core.StrategyEngine import StrategyEngine
@@ -43,12 +45,14 @@ def _build_metrics_strip(symbol: str, company: str, last, open_, updated_at, pre
     open_f = float(open_) if open_ not in (None, 0) else last_f
     change = last_f - open_f
     pct = (change / open_f * 100) if open_f else 0.0
-    cls = "metric-positive" if change >= 0 else "metric-negative"
+    # The sign is written as well as coloured (bd ReEquity-3d0.8): a red
+    # number is not a readable "down" on its own.
+    cls = figure_class(change, extra="metric-positive" if change >= 0 else "metric-negative")
     updated_text = updated_at.strftime("%A, %I:%M %p") if updated_at else "--"
 
     return [
-        html.Div(f"{last_f:,.2f} {prefix}", className="metric-price"),
-        html.Div(f"{change:+.2f} ({pct:+.2f}%)", className=cls),
+        html.Div(f"{plain(last_f)} {prefix}", className="metric-price"),
+        html.Div(f"{signed(change)} ({signed(pct, suffix='%')})", className=cls),
         html.Div(f"{symbol} · {company}", className="metric-muted"),
         html.Div(f"Updated {updated_text}", className="metric-muted"),
     ]
@@ -100,11 +104,11 @@ def _build_stats_grid_from_bars(df):
         )
 
     return [
-        _stat_tile("Open", f"{open_v:,.2f}"),
-        _stat_tile("High", f"{high_v:,.2f}"),
-        _stat_tile("Low", f"{low_v:,.2f}"),
-        _stat_tile("Close", f"{close_v:,.2f}"),
-        _stat_tile("Volume", f"{volume_v:,.0f}"),
+        _stat_tile("Open", plain(open_v)),
+        _stat_tile("High", plain(high_v)),
+        _stat_tile("Low", plain(low_v)),
+        _stat_tile("Close", plain(close_v)),
+        _stat_tile("Volume", plain(volume_v, decimals=0)),
     ]
 
 

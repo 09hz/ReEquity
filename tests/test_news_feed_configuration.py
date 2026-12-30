@@ -54,6 +54,16 @@ def mine(**overrides):
     return {"key": "mine", "source": "My Feed", "url": MINE, "publisher": "news", **overrides}
 
 
+@pytest.fixture(autouse=True)
+def _sec_contact_is_configured(sec_contact_configured):
+    """These fakes answer sec.gov, and SEC requests need a contact email.
+
+    bd ReEquity-6ib: without one the app refuses to send the request at all,
+    so the module runs as a configured install. The unconfigured case has its
+    own tests in tests/test_sec_requests_carry_a_contact.py.
+    """
+
+
 class Clock:
     now = 1000.0
 

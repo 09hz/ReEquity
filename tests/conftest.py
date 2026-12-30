@@ -34,6 +34,7 @@ must be in place before any Live import. Do not move them into a fixture.
 from __future__ import annotations
 
 import os
+import tempfile
 
 # MUST run before any `Live/` import. pytest imports conftest first, so this is
 # the only reliable place for it.
@@ -57,6 +58,16 @@ SAFETY_ENV = {
     # is saved or skipped. Booted apps start "skipped" so it does not sit over
     # the screens other tests drive; tests of the dialog set this themselves.
     "REEQUITY_SETUP_STATUS": "skipped",
+    # Never load the owner's real .env. Without this, any test that boots the
+    # app (load_app_env) copies the real keys into os.environ for the rest of
+    # the run -- a saved SEC contact then turns every later "sends the default
+    # User-Agent" assertion red, and only in a checkout that has a .env, which
+    # agent worktrees never do. REEQUITY_ENV_FILE names the ONE file to load;
+    # this one does not exist, so nothing is loaded. Tests of the setup form
+    # point it at their own tmp_path file.
+    "REEQUITY_ENV_FILE": os.path.join(
+        tempfile.gettempdir(), f"reequity-test-suite-{os.getpid()}", "absent.env"
+    ),
 }
 for _name, _value in SAFETY_ENV.items():
     os.environ.setdefault(_name, _value)
@@ -107,6 +118,30 @@ def app_module():
     except Exception as exc:  # pragma: no cover - this IS the failure we report
         pytest.fail(f"Live/app.py failed to import: {type(exc).__name__}: {exc}")
     return app_module
+
+
+#: The contact the suite runs as. SEC requires a contact email in the
+#: User-Agent (bd ReEquity-6ib) and the app now refuses to send an SEC request
+#: without one, so a test whose fake answers sec.gov needs one configured.
+#: Kept in the bot form the setup panel writes, so the generic identity the
+#: other sources see still looks like a real install.
+TEST_SEC_CONTACT = "tests@example.invalid"
+TEST_RESEARCH_IDENTITY = f"ReEquity/1.0 ({TEST_SEC_CONTACT})"
+
+
+@pytest.fixture
+def sec_contact_configured(monkeypatch) -> str:
+    """Run as an install whose SEC contact has been set; returns the address.
+
+    Requested (usually by a module-level autouse fixture) in the test files
+    whose fakes answer sec.gov. It is deliberately NOT global: the tests that
+    assert BLS, FRED, Treasury and World Bank still get the URL-only
+    DEFAULT_USER_AGENT must run with nothing configured, because that is the
+    behaviour they protect.
+    """
+    monkeypatch.setenv("REEQUITY_USER_AGENT", TEST_RESEARCH_IDENTITY)
+    monkeypatch.delenv("SEC_USER_AGENT", raising=False)
+    return TEST_SEC_CONTACT
 
 
 @pytest.fixture(scope="session")

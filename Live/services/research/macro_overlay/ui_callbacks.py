@@ -16,6 +16,7 @@ from services.research.macro_overlay.sim_guard import (
     assert_simulation_only,
     safety_banner,
 )
+from ui.figures import FIGURE_CLASS, figure_class, signed
 
 
 def _run_timestamp() -> str:
@@ -193,17 +194,37 @@ def _build_table(rows: list[dict[str, Any]]) -> Any:
         body.append(
             html.Tr(
                 [
-                    html.Td(str(idx)),
+                    html.Td(str(idx), className=FIGURE_CLASS),
                     html.Td(row["hypothesis_id"]),
                     html.Td(row["symbol"]),
-                    html.Td(str(row["lookback"])),
-                    html.Td(str(row["holding_days"])),
-                    html.Td(f"{row['baseline_return_pct']:.4f}"),
-                    html.Td(f"{row['macro_return_pct']:.4f}"),
-                    html.Td(f"{row['return_delta']:.4f}"),
-                    html.Td(f"{row['baseline_max_drawdown_pct']:.4f}"),
-                    html.Td(f"{row['macro_max_drawdown_pct']:.4f}"),
-                    html.Td(f"{row['baseline_trades']:.0f} -> {row['macro_trades']:.0f}"),
+                    html.Td(str(row["lookback"]), className=FIGURE_CLASS),
+                    html.Td(str(row["holding_days"]), className=FIGURE_CLASS),
+                    # Returns and drawdowns are signed: the sign is written,
+                    # and the colour only repeats it (bd ReEquity-3d0.8).
+                    html.Td(
+                        signed(row["baseline_return_pct"], decimals=4),
+                        className=figure_class(row["baseline_return_pct"]),
+                    ),
+                    html.Td(
+                        signed(row["macro_return_pct"], decimals=4),
+                        className=figure_class(row["macro_return_pct"]),
+                    ),
+                    html.Td(
+                        signed(row["return_delta"], decimals=4),
+                        className=figure_class(row["return_delta"]),
+                    ),
+                    html.Td(
+                        signed(row["baseline_max_drawdown_pct"], decimals=4),
+                        className=figure_class(row["baseline_max_drawdown_pct"]),
+                    ),
+                    html.Td(
+                        signed(row["macro_max_drawdown_pct"], decimals=4),
+                        className=figure_class(row["macro_max_drawdown_pct"]),
+                    ),
+                    html.Td(
+                        f"{row['baseline_trades']:.0f} -> {row['macro_trades']:.0f}",
+                        className=FIGURE_CLASS,
+                    ),
                 ]
             )
         )

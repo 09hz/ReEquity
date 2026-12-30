@@ -8,7 +8,8 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, html
 
 from services.research.series import EconomicSeries
-from ui.chart_theme import empty_figure
+from ui.chart_theme import SERIES_COLORS, empty_figure
+from ui.figures import figure_class, plain, signed
 
 from .countries import compare_countries
 from .explorer import Fetch, TrendRequest, TrendResult, load_trend
@@ -16,11 +17,8 @@ from .handoff import add_to_brief, observation_items
 from .key_series import WINDOW_YEARS, KeySeriesCard, build_key_series
 from .registry import KNOWN_SERIES
 
-#: Fixed hue order, dark-surface steps. Never cycled: it also caps the chart.
-SERIES_COLORS = (
-    "#338ced", "#e76624", "#00a888", "#d28e05",
-    "#e24d8b", "#0aac23", "#9887ef", "#eb6263",
-)
+#: The chart's hue order is the theme's one series palette (bd ReEquity-3d0.8);
+#: its length is what caps the number of comparable series.
 MAX_SERIES = len(SERIES_COLORS)
 
 _LABELS = {(choice.source_key, choice.series_id): choice.label for choice in KNOWN_SERIES}
@@ -137,8 +135,12 @@ def _render_result(result: TrendResult, notes: list[str], errors: list[str]):
     listed = [
         html.Div(
             [
-                html.A(series_label(item), href=item.source_url, target="_blank",
-                       className="newsroom-source-link"),
+                html.A(
+                    series_label(item),
+                    href=item.source_url,
+                    target="_blank",
+                    className="newsroom-source-link",
+                ),
                 html.Span(f" {item.units}" if item.units else ""),
             ]
         )
@@ -159,8 +161,10 @@ def render_key_series(*, fetch: Fetch | None = None) -> list:
         groups.setdefault(card.group, []).append(_key_card(card))
     return [
         html.Div(
-            [html.Div(group, className="newsroom-label"),
-             html.Div(cards, className="newsroom-source-grid")]
+            [
+                html.Div(group, className="newsroom-label"),
+                html.Div(cards, className="newsroom-source-grid"),
+            ]
         )
         for group, cards in groups.items()
     ]
@@ -174,25 +178,45 @@ def _key_card(card: KeySeriesCard) -> html.Div:
 
     warning = {"color": "var(--warning)"}
     # Monthly job changes are whole thousands; everything else is a rate.
-    signed = card.measure == "change"
-    digits = 0 if signed else 2
+    is_change = card.measure == "change"
+    digits = 0 if is_change else 2
     if card.value is None:
         lines.append(html.Div(f"UNKNOWN: {card.value_unknown}.", style=warning))
     else:
-        number = f"{card.value:+,.0f}" if signed else f"{card.value:,.2f}"
-        lines.append(html.Div(f"{number} {card.unit}", className="newsroom-panel-title"))
+        # A level is written unsigned; a change carries its sign, and the
+        # colour only repeats it (bd ReEquity-3d0.8).
+        number = signed(card.value, decimals=0) if is_change else plain(card.value)
+        lines.append(
+            html.Div(
+                f"{number} {card.unit}",
+                className=figure_class(
+                    card.value if is_change else None, extra="newsroom-panel-title"
+                ),
+            )
+        )
     lines.append(html.Div(f"As of {card.as_of}"))
 
     if card.change is None:
         lines.append(html.Div("Change: UNKNOWN", style=warning))
     else:
         lines.append(
-            html.Div(f"Change: {card.change:+,.{digits}f} {card.change_unit} since {card.change_from}")
+            html.Div(
+                [
+                    "Change: ",
+                    html.Span(
+                        signed(card.change, decimals=digits),
+                        className=figure_class(card.change),
+                    ),
+                    f" {card.change_unit} since {card.change_from}",
+                ]
+            )
         )
 
     if card.percentile is None:
         lines.append(
-            html.Div(f"{WINDOW_YEARS}-year percentile: UNKNOWN ({card.range_unknown}).", style=warning)
+            html.Div(
+                f"{WINDOW_YEARS}-year percentile: UNKNOWN ({card.range_unknown}).", style=warning
+            )
         )
     else:
         lines.append(
@@ -206,7 +230,9 @@ def _key_card(card: KeySeriesCard) -> html.Div:
     lines.append(
         html.A(
             f"{card.source_key.upper()} {card.series_id} (revised-latest, fetched {card.retrieved_at})",
-            href=card.source_url, target="_blank", className="newsroom-source-link",
+            href=card.source_url,
+            target="_blank",
+            className="newsroom-source-link",
         )
     )
     return html.Div(lines, className="newsroom-source-card")

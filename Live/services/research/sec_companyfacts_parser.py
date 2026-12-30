@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from services.net import http_client
-from services.research.http_identity import research_headers, research_user_agent
+from services.research.http_identity import sec_headers
 
 
 SEC_TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json"
@@ -99,7 +99,10 @@ class SecFactPoint:
 
 
 def _http_json(url: str, *, user_agent: str = "") -> Any:
-    headers = research_headers()
+    # Every URL here is sec.gov, so these are the SEC headers: a contact email
+    # in the User-Agent (bd ReEquity-6ib). With none configured this raises
+    # before the request and the caller reports why.
+    headers = sec_headers()
     if user_agent:
         headers["User-Agent"] = user_agent
     return http_client.get(url, headers=headers, timeout=45).json()
@@ -264,8 +267,8 @@ def main() -> int:
     parser.add_argument("--out-csv", type=Path, default=Path("data/autolab_payload/sec_companyfacts_points.csv"))
     parser.add_argument(
         "--user-agent",
-        default=research_user_agent(),
-        help="override the declared identity; defaults to the shared project User-Agent",
+        default="",
+        help="override the declared identity; defaults to the configured SEC contact",
     )
     args = parser.parse_args()
 
