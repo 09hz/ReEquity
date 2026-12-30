@@ -283,12 +283,14 @@ def _package_dir() -> Path:
 
 
 def _clean_symbols(value: str | None) -> str:
-    symbols = []
-    for raw in (value or "").replace(";", ",").split(","):
-        token = raw.strip().upper()
-        if token and token.replace(".", "").replace("-", "").isalnum():
-            symbols.append(token)
-    return ",".join(dict.fromkeys(symbols)) or "AMD,NVDA,MSFT,AAPL,TSLA"
+    """Auto Lab's one symbol normaliser, as runner-CLI text (bd ReEquity-2e8).
+
+    Falls back to the Symbols box default when nothing resolves, so a Universe
+    or Walk-Forward run never starts on a punctuation token.
+    """
+    from services.ai.auto_lab_orchestrator.symbols import DEFAULT_SYMBOLS_CSV, symbols_csv
+
+    return symbols_csv(value, default=DEFAULT_SYMBOLS_CSV)
 
 
 def _normalize_holdout_pct(value) -> int:
@@ -572,7 +574,7 @@ def register_auto_lab_main_callbacks(app, paper_trading_service=None, ibkr_clien
             raise PreventUpdate
 
         from services.ai.auto_lab_orchestrator.symbol_discovery import discover_symbol_universe
-        from services.ai.auto_lab_orchestrator.symbol_discovery import normalize_symbols
+        from services.ai.auto_lab_orchestrator.symbols import normalize_symbols
         from services.ai.auto_lab_orchestrator.symbol_discovery_reporter import write_symbol_discovery_reports
 
         discovery_state = dict(discovery_state or {})

@@ -37,12 +37,10 @@ def _bootstrap_import_path() -> Path:
 
 
 def _parse_symbols(text: str) -> list[str]:
-    symbols = []
-    for part in (text or "").replace(";", ",").split(","):
-        item = part.strip().upper()
-        if item and item not in symbols:
-            symbols.append(item)
-    return symbols
+    """Auto Lab's one symbol normaliser (bd ReEquity-2e8)."""
+    from services.ai.auto_lab_orchestrator.symbols import normalize_symbols
+
+    return normalize_symbols(text)
 
 
 def resolve_universe_candidate_packet(

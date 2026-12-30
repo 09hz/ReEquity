@@ -24,12 +24,10 @@ from services.ai.auto_lab_orchestrator.models import local_now_iso
 
 
 def _safe_symbols(value: str) -> str:
-    cleaned = []
-    for part in (value or "").replace(";", ",").split(","):
-        token = part.strip().upper()
-        if token and token.replace(".", "").replace("-", "").isalnum():
-            cleaned.append(token)
-    return ",".join(dict.fromkeys(cleaned))
+    """Auto Lab's one symbol normaliser, as runner-CLI text (bd ReEquity-2e8)."""
+    from services.ai.auto_lab_orchestrator.symbols import symbols_csv
+
+    return symbols_csv(value)
 
 
 def _run_command(cmd: list[str], cwd: Path) -> str:
@@ -234,7 +232,9 @@ def create_app():
 
         safe_symbols = _safe_symbols(symbols)
         if not safe_symbols:
-            safe_symbols = "AMD,NVDA,MSFT,AAPL,TSLA"
+            from services.ai.auto_lab_orchestrator.symbols import DEFAULT_SYMBOLS_CSV
+
+            safe_symbols = DEFAULT_SYMBOLS_CSV
 
         if triggered == "al-run-universe":
             cmd = [
