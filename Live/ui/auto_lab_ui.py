@@ -294,7 +294,7 @@ def register_theme_run_callbacks(app) -> None:
     )
     def run_theme_from_browser(n_clicks, theme, symbols_text, max_candidates, capital_store):
         from services.ai.auto_lab_orchestrator.capital_controls import normalize_capital_with_warnings
-        from services.ai.auto_lab_orchestrator.theme_candidates import normalize_symbols
+        from services.ai.auto_lab_orchestrator.symbols import normalize_symbols
         from services.ai.auto_lab_orchestrator.theme_models import ThemeRunConfig
         from services.ai.auto_lab_orchestrator.theme_runner import run_theme
 
@@ -316,7 +316,12 @@ def register_theme_run_callbacks(app) -> None:
             cash_exposure_pct=capital.cash_exposure_pct,
         )
         if not config.normalized_symbols():
-            return "Enter at least one symbol above before running a theme.", ""
+            # bd ReEquity-2e8: say the value was rejected, not just "enter one".
+            return (
+                "No usable symbol in the Symbols box, so no Theme run was started. "
+                "Enter tickers such as AMD,NVDA.",
+                "",
+            )
         try:
             result = run_theme(config)
         except Exception as exc:
