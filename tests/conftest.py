@@ -109,6 +109,30 @@ def app_module():
     return app_module
 
 
+#: The contact the suite runs as. SEC requires a contact email in the
+#: User-Agent (bd ReEquity-6ib) and the app now refuses to send an SEC request
+#: without one, so a test whose fake answers sec.gov needs one configured.
+#: Kept in the bot form the setup panel writes, so the generic identity the
+#: other sources see still looks like a real install.
+TEST_SEC_CONTACT = "tests@example.invalid"
+TEST_RESEARCH_IDENTITY = f"ReEquity/1.0 ({TEST_SEC_CONTACT})"
+
+
+@pytest.fixture
+def sec_contact_configured(monkeypatch) -> str:
+    """Run as an install whose SEC contact has been set; returns the address.
+
+    Requested (usually by a module-level autouse fixture) in the test files
+    whose fakes answer sec.gov. It is deliberately NOT global: the tests that
+    assert BLS, FRED, Treasury and World Bank still get the URL-only
+    DEFAULT_USER_AGENT must run with nothing configured, because that is the
+    behaviour they protect.
+    """
+    monkeypatch.setenv("REEQUITY_USER_AGENT", TEST_RESEARCH_IDENTITY)
+    monkeypatch.delenv("SEC_USER_AGENT", raising=False)
+    return TEST_SEC_CONTACT
+
+
 @pytest.fixture(scope="session")
 def safety_env() -> dict[str, str]:
     """The env guards above, for tests that spawn the app in a subprocess."""

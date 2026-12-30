@@ -50,6 +50,16 @@ PRESS_RELEASE = "https://www.federalreserve.gov/newsevents/pressreleases/monetar
 FED_HEADLINE = "Federal Reserve issues FOMC statement on monetary policy"
 
 
+@pytest.fixture(autouse=True)
+def _sec_contact_is_configured(sec_contact_configured):
+    """These fakes answer sec.gov, and SEC requests need a contact email.
+
+    bd ReEquity-6ib: without one the app refuses to send the request at all,
+    so the module runs as a configured install. The unconfigured case has its
+    own tests in tests/test_sec_requests_carry_a_contact.py.
+    """
+
+
 def item(title: str, source: str, url: str = "", **extra) -> dict[str, object]:
     return {"title": title, "source": source, "url": url, **extra}
 

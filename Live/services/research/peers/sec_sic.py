@@ -9,9 +9,11 @@ Data
 * ``https://data.sec.gov/submissions/CIK##########.json`` -- one filer's
   ``sic`` and ``sicDescription``.
 
-Requests go through the shared HTTP client with the SEC headers the newsroom
-adapter already sends (:func:`~services.research.sec_newsroom_adapter.sec_headers`);
-this module is a consumer of that client, not a second one.
+Requests go through the shared HTTP client with the shared SEC headers
+(:func:`~services.research.http_identity.sec_headers`, which carry the contact
+email SEC requires); this module is a consumer of that client, not a second
+one. With no contact configured nothing is sent at all: the lookup fails as
+:class:`SecUnavailable` carrying the instruction to set one (bd ReEquity-6ib).
 
 Peers and their ranking
 -----------------------
@@ -73,9 +75,24 @@ def default_cache_path(live_root: Path) -> Path:
 
 def default_fetch_json(url: str) -> Any:
     from services.net import http_client
-    from services.research.sec_newsroom_adapter import sec_headers
+    from services.research.http_identity import sec_headers
 
     return http_client.get(url, headers=sec_headers(), timeout=REQUEST_TIMEOUT_SECONDS).json()
+
+
+def fetch_failure_text(exc: BaseException) -> str:
+    """How a failed SEC fetch is described to the user.
+
+    A missing contact email is a setup instruction, not a network fault, so it
+    is passed through verbatim (bd ReEquity-6ib); anything else keeps its
+    exception class, which is what distinguishes a timeout from a 403 in the
+    Symbol Explorer note.
+    """
+    from services.research.http_identity import SecContactMissing
+
+    if isinstance(exc, SecContactMissing):
+        return str(exc)
+    return f"{type(exc).__name__}: {exc}"
 
 
 class RateLimiter:
@@ -202,7 +219,7 @@ class SecSicPeerIndex:
         try:
             mapped = parse_company_tickers(self._fetch(SEC_TICKERS_URL))
         except Exception as exc:
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = fetch_failure_text(exc)
             if cached.get("rows"):
                 return cached["rows"]
             raise SecUnavailable(self.last_error) from None
@@ -236,7 +253,7 @@ class SecSicPeerIndex:
         try:
             raw = self._fetch(SEC_SUBMISSIONS_URL.format(cik=int(cik)))
         except Exception as exc:
-            self.last_error = f"{type(exc).__name__}: {exc}"
+            self.last_error = fetch_failure_text(exc)
             stale = self._cached_company(cik)
             if stale is not None:
                 return stale

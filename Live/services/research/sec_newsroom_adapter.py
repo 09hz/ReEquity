@@ -6,18 +6,14 @@ import time
 from typing import Any
 
 from services.net import http_client
-from services.research.http_identity import research_headers
+# sec_headers lives in http_identity (bd ReEquity-6ib): SEC needs a contact
+# email in the User-Agent, and one module builds every outbound identity. It
+# stays a function, never a module constant -- the old SEC_HEADERS was built at
+# import time, so an override set afterwards was ignored and the placeholder
+# example.com contact went to sec.gov anyway.
+from services.research.http_identity import sec_headers
 
 _SEC_TICKER_MAP_CACHE: dict[str, Any] = {"loaded_at": 0.0, "data": {}}
-
-def sec_headers() -> dict[str, str]:
-    """Headers for SEC endpoints (bd ReEquity-zna.5, bd ReEquity-c9v).
-
-    A function, not a module constant: the old SEC_HEADERS was built at import
-    time, so setting SEC_USER_AGENT afterwards had no effect and the
-    placeholder example.com contact went to sec.gov anyway.
-    """
-    return research_headers(accept="application/json", **{"Accept-Encoding": "gzip, deflate"})
 
 METRIC_SPECS: list[dict[str, Any]] = [
     {
